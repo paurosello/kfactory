@@ -25,8 +25,6 @@ It will check the target and show a plan before making live changes.
 ### Install the CLI locally
 
 Check [GitHub Releases](https://github.com/paurosello/kfactory/releases) for prebuilt binaries.
-Before the first release, build from a checkout with Go using `go build -o kfactory .`
-and run `./kfactory version`. The installation prompt below requires a published release.
 
 ```text
 Install the prebuilt kfactory CLI locally from paurosello/kfactory GitHub Releases.
