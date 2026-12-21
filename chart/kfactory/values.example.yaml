@@ -12,6 +12,8 @@ github:
 model:
   name: example-model
 substrate:
+  # Installed by Argo CD, or anything else that renders without the cluster? Also set caBundle.
+  # See README.md, Substrate's CA without cluster access.
   workerPool:
     image: registry.example/substrate/ateworker-gvisor:v0.0.0
   snapshotLocation: s3://example-bucket/kfactory

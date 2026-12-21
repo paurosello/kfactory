@@ -83,6 +83,10 @@ The controller keeps the Agent in `SessionOpen` with an error starting `waiting:
 again on later passes, up to the turn's time limit, after checking GitHub for the turn's effect.
 No action is needed unless it reaches the limit.
 
+**An Agent's error starts with `waiting:` and names a connection error, a 5xx or a rate limit.**
+kagent, GitHub or Kubernetes is unavailable. The Agent keeps its session and attempt and goes on
+once the service answers. See [Outages](../controller#outages).
+
 ## Exit codes
 
 | Command | 0 | 1 | 2 |

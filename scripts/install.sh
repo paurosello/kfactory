@@ -45,7 +45,9 @@ command -v helm >/dev/null || fail "helm is required"
 chart=$(cd "$(dirname "$0")/../chart/kfactory" && pwd)
 args=(kfactory "$chart" -n "$namespace" -f "$values")
 helm lint "$chart" -n "$namespace" -f "$values"
-helm template "${args[@]}" >/dev/null
+# Without the cluster the chart cannot copy Substrate's CA. This output is discarded, so let it
+# render a placeholder. Do not add the setting to args: the later calls reach the cluster.
+helm template "${args[@]}" --set substrate.allowPlaceholderCA=true >/dev/null
 if [[ $offline == true ]]; then
   echo "Local checks passed. Cluster checks skipped."
   exit 0

@@ -104,7 +104,8 @@ carries the trailer `Kfactory-Round: <n>`. The issue goes to a person, with the
 
 Names are cut to 63 characters by shortening the repository part. A turn that does not finish
 within `controller.turnTimeoutSeconds` is retried on a new session, up to
-`controller.maxAttempts`. See [Agents](../../reference/agents) for labels, annotations and phases.
+`controller.maxAttempts`. A short outage of kagent, GitHub or Kubernetes uses up no attempt: see
+[Outages](../../operations/controller#outages). See [Agents](../../reference/agents) for labels, annotations and phases.
 
 ## Definition changes while issues are in flight
 

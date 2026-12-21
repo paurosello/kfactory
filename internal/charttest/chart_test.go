@@ -659,7 +659,7 @@ func TestNetworkPolicy(t *testing.T) {
 	example := filepath.Join(chartDir, "values.example.yaml")
 	render := func(flags ...string) []doc {
 		t.Helper()
-		out, stderr, ok := helmTemplate(t, append([]string{"-f", example}, flags...)...)
+		out, stderr, ok := helmTemplate(t, append([]string{"-f", example, "--set", "substrate.allowPlaceholderCA=true"}, flags...)...)
 		if !ok {
 			t.Fatal(stderr)
 		}

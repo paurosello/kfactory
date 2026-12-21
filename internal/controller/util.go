@@ -90,7 +90,7 @@ type response struct {
 
 // doHTTP makes one request. body may be nil, []byte (sent as is) or anything JSON can encode
 // (sent as JSON, with Content-Type application/json unless a header sets it). Only a failure to
-// get any answer is an error.
+// get any answer is an error, and that one is transient.
 func doHTTP(parent context.Context, client *http.Client, method, url string, body any, headers map[string]string, timeout time.Duration) (response, error) {
 	var reader io.Reader
 	contentType := ""
@@ -123,12 +123,12 @@ func doHTTP(parent context.Context, client *http.Client, method, url string, bod
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return response{}, err
+		return response{}, transientError{err}
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return response{}, err
+		return response{}, transientError{err}
 	}
 	return response{Status: resp.StatusCode, Header: resp.Header, Body: raw}, nil
 }

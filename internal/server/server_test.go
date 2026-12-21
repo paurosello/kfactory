@@ -433,6 +433,19 @@ func TestAskAfterAPersonsNewerCommentIsAllowed(t *testing.T) {
 	}
 }
 
+// Another bot's comment after the person's reply does not close the turn the reply opened.
+func TestAcceptAfterAReplyFollowedByAnotherBotIsAllowed(t *testing.T) {
+	h := newHarness(t)
+	h.ok("ask", "spec-gate", map[string]any{"questions": "Which page?"})
+	personReplies(h, "The setup page.")
+	h.gh.IssueComments[testIssue] = append(h.gh.IssueComments[testIssue],
+		map[string]any{"id": 301, "user": map[string]any{"login": "tracker-sync[bot]", "type": "Bot"}, "body": "Synced to TRACKER-12"})
+	h.ok("accept", "spec-gate", map[string]any{"summary": "A guide.", "acceptance_criteria": "- setup page exists"})
+	if !strings.Contains(lastIssueComment(h, testIssue), "- setup page exists") {
+		t.Fatal(lastIssueComment(h, testIssue))
+	}
+}
+
 func TestAcceptAfterAskInTheSameTurnIsRefused(t *testing.T) {
 	h := newHarness(t)
 	h.ok("ask", "spec-gate", map[string]any{"questions": "Which page?"})

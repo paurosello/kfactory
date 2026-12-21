@@ -188,6 +188,12 @@ helm install kfactory chart/kfactory -n kfactory -f ../my-values.yaml
 
 The chart refuses to install, naming the value, when a required value is missing.
 
+Helm copies Substrate's CA from the cluster. Rendering without cluster access (Argo CD, `helm
+template`, `--dry-run=client`) cannot, so it needs
+[`substrate.caBundle`](../../operations/platform#substrates-ca). Preview an install with
+`--dry-run=server` instead. To check only the chart, add `--set substrate.allowPlaceholderCA=true`
+to `helm template`, and never apply its output.
+
 ## What gets installed
 
 | Object | Purpose |

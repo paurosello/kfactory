@@ -62,16 +62,22 @@ func isApp(user *ghUser) bool {
 	return user.Type == "Bot" || strings.HasSuffix(user.Login, "[bot]")
 }
 
-// personReply is the id of the newest comment by a person that is newer than every App comment,
-// or "", and when that comment was made (seconds since the epoch). With the needsInfo label this
-// is the reply to the gate's questions.
-func personReply(comments []ghComment) (string, float64) {
+// personReply is the id of the newest comment by a person that is newer than every comment of
+// the factory's, or "", and when that comment was made (seconds since the epoch). With the
+// needsInfo label this is the reply to the gate's questions. factory is the login of the author
+// App, the only one of the factory's Apps that comments on issues. A comment by any other bot is
+// skipped: it is no reply, and it does not hide one. When factory is "" (GitHub gave no
+// app_slug) the factory's comments cannot be told from another bot's, so every bot's comment
+// counts as the factory's: that can hide a reply, but never takes an old comment for the answer
+// to a newer question.
+func personReply(comments []ghComment, factory string) (string, float64) {
 	reply, at := "", 0.0
 	for _, c := range comments {
-		if isApp(c.User) {
-			reply, at = "", 0
-		} else {
+		switch {
+		case !isApp(c.User):
 			reply, at = strconv.FormatInt(c.ID, 10), parseISO(c.CreatedAt)
+		case factory == "" || c.User.Login == factory:
+			reply, at = "", 0
 		}
 	}
 	return reply, at

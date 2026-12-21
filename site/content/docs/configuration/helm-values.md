@@ -28,9 +28,14 @@ The chart refuses to install, with a message naming the value, until these are s
 - `github.apps.author.botLogin`, `github.apps.reviewer.botLogin`
 - `model.name`, or `model.existingModelConfig` (neither with `createModels: false`)
 - `substrate.workerPool.image` and `substrate.snapshotLocation`, unless `existingHarness` is set
+- `substrate.caBundle`, when the chart is rendered without cluster access, as Argo CD and
+  `helm template` do
 
 You also create the Secrets the values name: the three GitHub App private keys and the model
 provider's API key. The chart never creates a Secret.
+
+An App ID may be written with or without quotes. The chart refuses one that is not a positive
+whole number in plain digits.
 
 ## GitHub
 
@@ -156,7 +161,8 @@ stepModels:
 | `substrate.idp.port` | `443` | Port of the issuer. |
 | `substrate.idp.jwksPath` | `/openid/v1/jwks` | Path of the issuer's JWKS. |
 | `substrate.trustBundle` | `servicedns.podcert.ate.dev:identity:primary-bundle` | ClusterTrustBundle with the CA that signs the issuer's certificate. Copied into a ConfigMap at install and upgrade. |
-| `substrate.caBundle` | `""` | PEM CA bundle. When set, the ClusterTrustBundle lookup is skipped. |
+| `substrate.caBundle` | `""` | PEM CA bundle. When set, the ClusterTrustBundle lookup is skipped. Required when the chart is rendered without cluster access (Argo CD, `helm template`, `--dry-run=client`); [read it from the cluster](../../operations/platform#substrates-ca) and update it when the CA rotates. Public, not a secret. |
+| `substrate.allowPlaceholderCA` | `false` | Only for checking the chart offline: without `caBundle`, render a placeholder instead of failing. Never apply that output, since the MCP server would deny every tool call. An install that reaches the cluster still copies the CA. |
 | `substrate.workerPool.replicas` | `3` | Sandboxes at once. A busy issue holds the author plus one per reviewer (three with the starter definition). |
 | `substrate.workerPool.image` | `""` | Worker image of your Substrate version, for example `ghcr.io/kagent-dev/substrate/ateworker-gvisor:<version>`. |
 | `substrate.workerPool.sandboxClass` | `gvisor` | Sandbox class of the worker pool. |

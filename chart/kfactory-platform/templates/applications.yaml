@@ -8,6 +8,7 @@
 {{- $profile := required "registration requires profile" $registration.profile }}
 {{- if not (hasKey $.Values.profiles $profile) }}{{ fail (printf "unknown profile %s" $profile) }}{{ end }}
 {{- $values := mergeOverwrite (deepCopy $.Values.defaults) (deepCopy (index $.Values.profiles $profile)) (dict "github" (dict "repositories" (list $repo))) }}
+{{- if not ($values.substrate | default dict).caBundle }}{{ fail (printf "%s: substrate.caBundle is required in defaults or profile %s: Argo CD renders without access to the cluster, so the chart cannot copy Substrate's CA, and without it the MCP server denies every tool call. Set it to the PEM in the ClusterTrustBundle's spec.trustBundle" $ns $profile) }}{{ end }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application

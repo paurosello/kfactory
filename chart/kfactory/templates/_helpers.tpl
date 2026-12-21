@@ -6,9 +6,16 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 {{- end }}
 
+{{/* A value as text, with a number in plain digits. Helm reads the numbers of a values file as
+     floats, which toString and quote print as 1.234567e+06 from seven digits up; toJson does not.
+     A string stays as it is, and an unset value is empty. */}}
+{{- define "kfactory.plain" -}}
+{{- if kindIs "string" . }}{{ . }}{{ else if not (kindIs "invalid" .) }}{{ toJson . }}{{ end -}}
+{{- end }}
+
 {{/* The image all kfactory workloads run; the tag defaults to the chart's appVersion. */}}
 {{- define "kfactory.image" -}}
-{{- printf "%s:%s" (.Values.image.repository | default "") (.Values.image.tag | default .Chart.AppVersion | toString) -}}
+{{- printf "%s:%s" (.Values.image.repository | default "") (include "kfactory.plain" (.Values.image.tag | default .Chart.AppVersion)) -}}
 {{- end }}
 {{- define "kfactory.imagePullPolicy" -}}
 {{- .Values.image.pullPolicy | default "IfNotPresent" -}}
@@ -143,6 +150,7 @@ jwtAuthentication:
 {{- range $app := list "author" "reviewer" "merger" }}
 {{- $a := index $.Values.github.apps $app }}
 {{- if not $a.appId }}{{ fail (printf "github.apps.%s.appId is required: the numeric ID of the %s GitHub App" $app $app) }}{{ end }}
+{{- if not (regexMatch "^[1-9][0-9]*$" (include "kfactory.plain" $a.appId)) }}{{ fail (printf "github.apps.%s.appId must be a positive whole number in plain digits, for example 1234567: got %q" $app (include "kfactory.plain" $a.appId)) }}{{ end }}
 {{- if not (and $a.keySecret $a.keySecret.name $a.keySecret.key) }}{{ fail (printf "github.apps.%s.keySecret needs name and key: the existing Secret with the App's private key" $app) }}{{ end }}
 {{- end }}
 {{- if not .Values.github.apps.author.botLogin }}{{ fail "github.apps.author.botLogin is required: the author App's login, \"<app-slug>[bot]\"" }}{{ end }}

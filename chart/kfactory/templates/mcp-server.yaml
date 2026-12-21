@@ -70,7 +70,7 @@ spec:
             - {name: KFACTORY_JWKS_URL, value: {{ printf "https://%s:%d%s" .Values.substrate.idp.host (.Values.substrate.idp.port | int) .Values.substrate.idp.jwksPath | quote }}}
             - {name: KFACTORY_JWKS_CA, value: /etc/kfactory/substrate-ca/ca.crt}
             - {name: KFACTORY_KUBE_API, value: {{ .Values.kubeApi | quote }}}
-            - {name: KFACTORY_AGENT_RESYNC_SECONDS, value: {{ .Values.mcpServer.agentResyncSeconds | quote }}}
+            - {name: KFACTORY_AGENT_RESYNC_SECONDS, value: {{ include "kfactory.plain" .Values.mcpServer.agentResyncSeconds | quote }}}
             - {name: KFACTORY_AUTHOR_BOT_LOGIN, value: {{ .Values.github.apps.author.botLogin | quote }}}
             - {name: KFACTORY_REVIEW_BOT_LOGIN, value: {{ .Values.github.apps.reviewer.botLogin | quote }}}
             # Written into get_task's submit command, as the sandbox reaches the gateway.
