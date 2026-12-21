@@ -454,10 +454,10 @@ func (c *Controller) pointAtIssueBranch(agent map[string]any) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if _, err := c.kube.PatchAgent(name, nil, nil, map[string]any{"workspace": map[string]any{"repositories": []any{source}}}); err != nil {
-		return false, err
-	}
-	if err := c.setPhase(agent, phasePending, nil, nil); err != nil {
+	// One patch: were the phase a second one and lost, the next pass would find the workspace
+	// moved and open a session before kagent prepared it.
+	if _, err := c.kube.PatchAgent(name, nil, map[string]any{aPhase: phasePending, aSince: iso(c.now())},
+		map[string]any{"workspace": map[string]any{"repositories": []any{source}}}); err != nil {
 		return false, err
 	}
 	c.logf(fmt.Sprintf("%s#%d: Agent %s workspace moved to kfactory/issue-%d at %s for a new session",
@@ -478,6 +478,48 @@ func firstWorkspaceRef(agent map[string]any) *string {
 	return &ref
 }
 
+// expired says whether the Agent has been in its phase for longer than seconds. The backoff
+// before a retry does not count, so every attempt gets the whole limit.
+func (c *Controller) expired(a agentState, seconds int) bool {
+	from := a.Since
+	if a.Retry.After(from) {
+		from = a.Retry
+	}
+	now := time.Unix(0, int64(c.now()*float64(time.Second)))
+	return now.Sub(from) > time.Duration(seconds)*time.Second
+}
+
+// stepFailed decides what a failed step costs. A transient error says nothing about the turn, so
+// until the turn's time limit the Agent keeps its phase, session, task and attempt, and a later
+// pass takes the step again. Everything else, and an outage that outlasts the limit, fails the
+// attempt. Pending has no attempt to fail: step ends it at its own limit.
+func (c *Controller) stepFailed(agent map[string]any, cause error) error {
+	a := c.readState(agent)
+	if isTransient(cause) && (a.Phase == phasePending || !c.expired(a, c.cfg.TurnTimeout)) {
+		return c.keep(agent, cause)
+	}
+	return c.fail(agent, cause)
+}
+
+// keep records a transient error and changes nothing else. Not even the phase is written: the
+// failed call may be a phase patch that was applied although its answer was lost.
+func (c *Controller) keep(agent map[string]any, cause error) error {
+	a := c.readState(agent)
+	text := truncate(waiting+oneLine(cause.Error()), 300)
+	if a.Error == text {
+		return nil
+	}
+	if _, err := c.kube.PatchAgent(a.Name, nil, map[string]any{aError: text}, nil); err != nil {
+		return err
+	}
+	ref := a.IssueRef
+	if ref == "" {
+		ref = a.Name
+	}
+	c.logf(fmt.Sprintf("%s: Agent %s stays in %s (attempt %d): %s", ref, a.Name, a.Phase, a.Attempt, text))
+	return nil
+}
+
 // fail: the current attempt failed. Retry on a new session after a backoff, or give up.
 func (c *Controller) fail(agent map[string]any, cause error) error {
 	name, _, notes := meta(agent)
@@ -486,8 +528,8 @@ func (c *Controller) fail(agent map[string]any, cause error) error {
 	if text == "" {
 		text = fmt.Sprintf("%T", cause)
 	}
-	if notes[aPhase] == phaseSessionOpen || notes[aPhase] == phaseTurnSent {
-		// the turn may have done its work anyway (a lost answer, a late reply)
+	if notes[aPhase] == phaseSessionOpen || notes[aPhase] == phaseTurnSent || (notes[aPhase] == phaseReady && attempt > 1) {
+		// the turn, or an earlier attempt's, may have done its work anyway (a lost answer, a late reply)
 		done, err := c.outcome(agent)
 		if err != nil {
 			ref := notes[aIssue]
@@ -495,6 +537,11 @@ func (c *Controller) fail(agent map[string]any, cause error) error {
 				ref = name
 			}
 			c.logf(fmt.Sprintf("%s: could not check GitHub for the turn's effect: %v", ref, err))
+			// A retry checks again before its session. Giving up does not, so it waits for GitHub
+			// to answer, for one more time limit at most.
+			if attempt >= c.cfg.MaxAttempts && isTransient(err) && !c.expired(c.readState(agent), 2*c.cfg.TurnTimeout) {
+				return c.keep(agent, err)
+			}
 		} else if done {
 			return c.turnEnded(agent)
 		}
@@ -543,8 +590,6 @@ func (c *Controller) readState(agent map[string]any) agentState {
 func (c *Controller) step(agent map[string]any) error {
 	a := c.readState(agent)
 	role, kind, name, attempt := a.Role, a.Kind, a.Name, a.Attempt
-	now := func() time.Time { return time.Unix(0, int64(c.now()*float64(time.Second))) }
-	expired := func(seconds int) bool { return now().Sub(a.Since) > time.Duration(seconds)*time.Second }
 	switch a.Phase {
 	case phasePending:
 		status, _ := agent["status"].(map[string]any)
@@ -575,14 +620,14 @@ func (c *Controller) step(agent map[string]any) error {
 		if str(ready["status"]) == "True" && current {
 			return c.setPhase(agent, phaseReady, nil, nil)
 		}
-		if expired(c.cfg.ReadyTimeout) {
+		if c.expired(a, c.cfg.ReadyTimeout) {
 			why := strings.TrimSpace(fmt.Sprintf("Agent not Ready after %ds: %s %s", c.cfg.ReadyTimeout, str(ready["reason"]), str(ready["message"])))
 			return c.setPhase(agent, phaseFailed, nil, map[string]any{aError: truncate(why, 300)})
 		}
 		return nil
 
 	case phaseReady:
-		if now().Before(a.Retry) {
+		if c.now() < float64(a.Retry.Unix()) {
 			return nil
 		}
 		if attempt > 1 { // the last attempt may have done it after all
@@ -623,30 +668,19 @@ func (c *Controller) step(agent map[string]any) error {
 		if sid == "" {
 			return errors.New("phase SessionOpen but no session-id label")
 		}
-		waited := strings.HasPrefix(a.Error, waiting)
-		if waited { // the turn that was in the way was this one
-			done, err := c.outcome(agent)
-			if err != nil {
-				return err
-			}
-			if done {
-				return c.turnEnded(agent)
-			}
+		// An earlier send may have been accepted although its answer, or the TurnSent patch after
+		// it, was lost, and nothing in the cluster would say so. While that turn runs kagent
+		// refuses this send; once it has ended only GitHub knows.
+		done, err := c.outcome(agent)
+		if err != nil {
+			return err
+		}
+		if done {
+			return c.turnEnded(agent)
 		}
 		text := turnText(kind, role, a.TurnFor, a.Round)
 		taskID, err := c.kagent.Send(name, sid, text)
-		if isTurnActive(err) {
-			// kagent refuses a send while a turn runs on the session. A new session would drop
-			// what the Agent knows, so wait and send again to this one, up to the turn's time limit.
-			if expired(c.cfg.TurnTimeout) {
-				return err
-			}
-			if !waited {
-				return c.setPhase(agent, phaseSessionOpen, nil, map[string]any{aError: truncate(waiting+err.Error(), 300)})
-			}
-			return nil
-		}
-		if err != nil {
+		if err != nil { // a refusal because a turn runs is transient: the next send is to this session too
 			return err
 		}
 		return c.setPhase(agent, phaseTurnSent, nil, map[string]any{aTask: taskID, aError: nil})
@@ -660,8 +694,11 @@ func (c *Controller) step(agent map[string]any) error {
 		if err != nil {
 			return err
 		}
-		timedOut := expired(c.cfg.TurnTimeout)
+		timedOut := c.expired(a, c.cfg.TurnTimeout)
 		if !doneStates[state] && !timedOut {
+			if strings.HasPrefix(a.Error, waiting) { // kagent answers again
+				return c.setPhase(agent, phaseTurnSent, nil, map[string]any{aError: nil})
+			}
 			return nil
 		}
 		last := "(none)"

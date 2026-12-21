@@ -587,7 +587,7 @@ half an hour costs no GitHub request until it ends. With no Agent unfinished and
 the controller waits for a delivery.
 
 The controller also checks App access when refreshing installation tokens and checks for a
-turn's effect when the turn ends or is retried. A repository skipped during token refresh
+turn's effect before the turn is sent or retried and when it ends. A repository skipped during token refresh
 schedules a [retry](#several-repositories-in-one-install) even when resync is disabled.
 
 What changes and what does not:
