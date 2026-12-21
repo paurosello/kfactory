@@ -169,7 +169,7 @@ func parseGRPCWeb(method string, header http.Header, raw []byte) ([]byte, error)
 		if err != nil {
 			unquoted = text
 		}
-		return nil, fmt.Errorf("kagent %s: gRPC status %s: %s", method, code, truncate(unquoted, 300))
+		return nil, transientIf(transientGRPC[code], fmt.Errorf("kagent %s: gRPC status %s: %s", method, code, truncate(unquoted, 300)))
 	}
 	return answer, nil
 }
@@ -234,7 +234,7 @@ func (k *Kagent) grpcWeb(method string, message []byte) ([]byte, error) {
 		return nil, err
 	}
 	if resp.Status != 200 {
-		return nil, fmt.Errorf("kagent %s: HTTP %d", method, resp.Status)
+		return nil, transientIf(transientStatus(resp.Status), fmt.Errorf("kagent %s: HTTP %d", method, resp.Status))
 	}
 	return parseGRPCWeb(method, resp.Header, resp.Body)
 }
@@ -278,10 +278,12 @@ func (k *Kagent) a2a(agent, method string, params map[string]any) (map[string]an
 		return nil, err
 	}
 	var answer map[string]any
-	if json.Unmarshal(resp.Body, &answer) != nil || answer == nil {
-		return nil, fmt.Errorf("kagent %s: HTTP %d", method, resp.Status)
+	notJSON := json.Unmarshal(resp.Body, &answer) != nil || answer == nil
+	rawErr, refused := answer["error"]
+	if notJSON || (resp.Status >= 300 && !refused) { // a proxy's error page may be JSON too
+		return nil, transientIf(transientStatus(resp.Status), fmt.Errorf("kagent %s: HTTP %d", method, resp.Status))
 	}
-	if rawErr, ok := answer["error"]; ok {
+	if refused {
 		e, _ := rawErr.(map[string]any)
 		reason := ""
 		if data, ok := e["data"].([]any); ok {
@@ -304,7 +306,14 @@ func (k *Kagent) a2a(agent, method string, params map[string]any) (map[string]an
 		if reason == "KAGENT_TURN_ACTIVE" {
 			return nil, &ErrTurnActive{Text: text}
 		}
-		return nil, errors.New(text)
+		code := str(e["code"])
+		transient := transientStatus(resp.Status) || code == rpcInternal
+		if method == "SendMessage" && code != "" && resp.Status != http.StatusTooManyRequests && resp.Status != http.StatusServiceUnavailable {
+			// kagent itself answered, so it may have started the turn before it failed. Sending
+			// again on every pass could start a paid turn each time: this uses up an attempt.
+			transient = false
+		}
+		return nil, transientIf(transient, errors.New(text))
 	}
 	result, _ := answer["result"].(map[string]any)
 	if result == nil {

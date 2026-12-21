@@ -116,8 +116,9 @@ func (c *Controller) ghHeaders(token string) map[string]string {
 		"X-GitHub-Api-Version": "2022-11-28", "User-Agent": "kfactory-controller"}
 }
 
-func ghError(method, p string, status int, raw []byte) error {
-	return errors.New(strings.TrimSpace(fmt.Sprintf("GitHub %s %s: %d %s", method, p, status, message(raw))))
+func ghError(method, p string, resp response) error {
+	return transientIf(transientStatus(resp.Status) || rateLimited(resp),
+		errors.New(strings.TrimSpace(fmt.Sprintf("GitHub %s %s: %d %s", method, p, resp.Status, message(resp.Body)))))
 }
 
 func (c *Controller) token(t string) string {
@@ -160,7 +161,7 @@ func (c *Controller) github(method, p string, body any, token string, into any) 
 		return err
 	}
 	if resp.Status >= 300 {
-		return ghError(method, p, resp.Status, resp.Body)
+		return ghError(method, p, resp)
 	}
 	if into != nil && len(resp.Body) > 0 {
 		if err := json.Unmarshal(resp.Body, into); err != nil {
@@ -220,7 +221,7 @@ func (c *Controller) githubCached(p string) ([]byte, error) {
 		return kept.body, nil
 	}
 	if resp.Status >= 300 {
-		return nil, ghError("GET", p, resp.Status, resp.Body)
+		return nil, ghError("GET", p, resp)
 	}
 	if !json.Valid(resp.Body) {
 		return nil, fmt.Errorf("GitHub GET %s: the answer is not JSON", p)
