@@ -6,12 +6,8 @@ labels:
   needsInfo: kfactory:needs-info
   ready: kfactory:ready
   needsHuman: kfactory:needs-human
-  # The preview cluster's Argo CD ApplicationSet filters pull requests on this label.
-  preview: preview
 checks:
   required: [ci, security-scan]
-  # The commit status the preview cluster's Argo CD notifications set.
-  preview: argocd/preview
 limits:
   rounds: 3
   checksTimeoutSeconds: 1800

@@ -49,7 +49,7 @@ var controllerEnv = []string{
 	"KFACTORY_WEBHOOK_PORT", "KFACTORY_WEBHOOK_SECRET_FILE", "KFACTORY_RESYNC_SECONDS",
 	"KFACTORY_TOKEN_REFRESH_SECONDS", "KFACTORY_TURN_TIMEOUT_SECONDS", "KFACTORY_READY_TIMEOUT_SECONDS",
 	"KFACTORY_MAX_ATTEMPTS", "KFACTORY_RETRY_BACKOFF_SECONDS",
-	"KFACTORY_PREVIEW_URL", "KFACTORY_AUTO_CLASSES", "KFACTORY_GATEWAY_URL", "KFACTORY_AGENT_TEMPLATES", "KFACTORY_MODEL_CONFIG", "KFACTORY_SECURITY_MODEL_CONFIG", "KFACTORY_STEP_MODELS", "KFACTORY_TOOLING_IMAGES", "KFACTORY_HARNESS_NAME", "KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME", "KFACTORY_ISSUE_WORKERS",
+	"KFACTORY_AUTO_CLASSES", "KFACTORY_GATEWAY_URL", "KFACTORY_AGENT_TEMPLATES", "KFACTORY_MODEL_CONFIG", "KFACTORY_SECURITY_MODEL_CONFIG", "KFACTORY_STEP_MODELS", "KFACTORY_TOOLING_IMAGES", "KFACTORY_HARNESS_NAME", "KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME", "KFACTORY_ISSUE_WORKERS",
 }
 
 // Every environment variable the MCP server reads (kfactory mcp-server), three without the prefix.
@@ -281,7 +281,6 @@ func TestEnvValues(t *testing.T) {
 	wantEnv(t, ctl, "KFACTORY_KAGENT_URL", "http://kagent-controller.kagent.svc.cluster.local:8083")
 	wantEnv(t, ctl, "KFACTORY_KAGENT_TOKEN_FILE", "/var/run/secrets/kagent/token")
 	wantEnv(t, ctl, "KFACTORY_GATEWAY_URL", gatewayURL)
-	wantEnv(t, ctl, "KFACTORY_PREVIEW_URL", "https://pr-{number}.preview.example")
 	contains(t, ctl, "- name: KFACTORY_NAMESPACE\n              valueFrom: {fieldRef: {fieldPath: metadata.namespace}}", "controller")
 	for _, app := range []string{"author", "reviewer", "merger"} {
 		wantEnv(t, ctl, "KFACTORY_"+strings.ToUpper(app)+"_APP_KEY", "/etc/kfactory/"+app+"/private-key.pem")

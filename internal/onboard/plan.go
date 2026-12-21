@@ -141,7 +141,7 @@ func (o options) planFiles(d *definition.Definition) error {
 		return o.reportPlan(d, results[0], pull{}, false)
 	}
 	for i, c := range results {
-		fmt.Fprintf(o.out, "%d. %s | %s | preview=%t | %s\n", i+1, o.files[i], c.Floor, c.Preview, strings.Join(c.Reasons, ", "))
+		fmt.Fprintf(o.out, "%d. %s | %s | %s\n", i+1, o.files[i], c.Floor, strings.Join(c.Reasons, ", "))
 	}
 	return nil
 }
@@ -196,13 +196,10 @@ func (o options) plan(d *definition.Definition, explain bool) error {
 
 func (o options) reportPlan(d *definition.Definition, c policy.Classification, p pull, explain bool) error {
 	checks := d.Checks.Required
-	if c.Preview {
-		checks = append(checks, d.Checks.Preview)
-	}
 	if p.Number != 0 {
 		fmt.Fprintf(o.out, "Issue #%d, PR #%d at %s\n", o.issue, p.Number, p.HeadRefOid)
 	}
-	fmt.Fprintf(o.out, "Rule floor: %s\nPreview required by policy: %t\nReasons: %s\nChecks: %s\nReviewers: %s\n", c.Floor, c.Preview, strings.Join(c.Reasons, ", "), strings.Join(checks, ", "), strings.Join(d.Stages.Review, ", "))
+	fmt.Fprintf(o.out, "Rule floor: %s\nReasons: %s\nChecks: %s\nReviewers: %s\n", c.Floor, strings.Join(c.Reasons, ", "), strings.Join(checks, ", "), strings.Join(d.Stages.Review, ", "))
 	if d.Stages.Route != "" {
 		fmt.Fprintln(o.out, "The router evaluates the patches on the pull request. This plan shows only the policy floor.")
 	}
@@ -275,5 +272,5 @@ func (i issueView) estimate(d *definition.Definition, p pull) string {
 			return "review, inspect kfactory/" + role
 		}
 	}
-	return "decision, inspect preview requirements and kfactory/decision"
+	return "decision, inspect kfactory/decision"
 }

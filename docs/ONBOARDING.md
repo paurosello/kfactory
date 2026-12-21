@@ -47,8 +47,8 @@ exceeds the required-check limit, the starter's required checks stay. The router
 Leave path and manifest lists unset unless the project requires an unconditional rule. See
 [the definition files](CONTRACT.md#13-the-definition-in-the-repository).
 
-Plan uses the policy classifier to estimate the minimum class and preview
-requirement. A router can escalate either, and merge decisions require live
+Plan uses the policy classifier to estimate the minimum class.
+A router can escalate it, and merge decisions require live
 evidence and install settings. Use comma-separated relative paths for a
 one-added-line-per-file estimate. Repeat `--files` to compare independent changes
 in a single invocation. For a revision range, Git supplies actual line

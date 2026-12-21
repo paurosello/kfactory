@@ -32,10 +32,8 @@ labels:
   needsInfo: kfactory:needs-info
   ready: kfactory:ready
   needsHuman: kfactory:needs-human
-  preview: preview
 checks:
   required: [test, security]
-  preview: argocd/preview
 limits:
   rounds: 3
   checksTimeoutSeconds: 1800
@@ -83,11 +81,9 @@ labels:
   needsInfo: kfactory:needs-info # the gate asked questions
   ready: kfactory:ready          # the gate accepted the issue
   needsHuman: kfactory:needs-human
-  preview: preview               # on a pull request: deploy a preview
 
 checks:
   required: [ci, security-scan]  # exact CI check names that must pass on the head
-  preview: argocd/preview        # the preview's status context
 
 limits:
   rounds: 3                      # author rounds before a person takes over
@@ -118,17 +114,15 @@ Unknown keys are errors everywhere, so a typo cannot silently fall back to a def
 | `needsInfo` | `kfactory:needs-info` | The gate asked questions. Unused without a `gate` stage. |
 | `ready` | `kfactory:ready` | The gate accepted the issue. Unused without a `gate` stage. |
 | `needsHuman` | `kfactory:needs-human` | The issue was handed to a person. |
-| `preview` | `preview` | On a pull request: deploy a preview. Must match the preview cluster's `applicationset.yaml`. |
 
 Set any of them; the others keep their defaults. Each label is non-empty, one line, at most 50
-characters, without commas, and all five differ.
+characters, without commas, and all four differ.
 
 ## `checks`
 
 | Key | Default | Rule |
 | --- | --- | --- |
 | `required` | `[ci, security-scan]` | Exact CI check names that must pass on the head. At most 10, each at most 50 characters, no duplicates. |
-| `preview` | `argocd/preview` | The preview's status context, required only when the route asks for a preview. Must match the preview cluster's `notifications.yaml`. |
 
 Use the names a pull request actually reports. Watch matrix jobs, reusable workflows,
 conditional jobs and external providers.
@@ -138,7 +132,7 @@ conditional jobs and external providers.
 | Key | Default | Range | Meaning |
 | --- | --- | --- | --- |
 | `rounds` | `3` | 1 to 10 | Author rounds before the issue goes to a person. |
-| `checksTimeoutSeconds` | `1800` | 60 to 86400 | How long to wait for the required checks after the route is set, and for the preview after the security review passed. |
+| `checksTimeoutSeconds` | `1800` | 60 to 86400 | How long to wait for the required checks after the route is set. |
 | `replyWaitSeconds` | `60` | 0 to 3600 | How long the gate waits after a person's newest comment on the issue before it reads the reply, so that the answer can span several comments. Each new comment restarts the wait; `0` reads it at once. |
 
 ## `stages`
@@ -151,7 +145,7 @@ roles. `author`, `checks` and `decide` are required.
 | --- | --- | --- |
 | `gate` | one role of kind `gate` | A labelled issue goes straight to the author. The issue body, as it was when the first author turn was queued, is posted as the acceptance criteria. |
 | `author` | one role of kind `author` | Required. |
-| `route` | one role of kind `router` | The class and preview are exactly what the policy rules give. |
+| `route` | one role of kind `router` | The class is exactly what the policy rules give. |
 | `checks` | (bare) | Required. |
 | `review` | a list of 0 to 6 roles of kind `reviewer` | `review: []` or no stage: the change goes from checks to decide. With no `security: true` reviewer the route is always human. |
 | `decide` | (bare) | Required. |
@@ -193,7 +187,7 @@ examples.
 ## Policy
 
 The route policy, in `.kfactory/policy.yaml`: which paths are protected or sensitive, which are
-dependency manifests or need a preview, and what may take the `low` class. The file is optional,
+dependency manifests, and what may take the `low` class. The file is optional,
 keys you leave out keep their defaults, and a list you give replaces the default list. See
 [Route policy](../policy).
 

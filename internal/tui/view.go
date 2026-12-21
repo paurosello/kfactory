@@ -594,10 +594,9 @@ func (m *Model) agentDetails(a *Agent, w int) []string {
 
 // stage is one of the six stages as the configuration view shows it.
 type stage struct {
-	name, what     string
-	roles, checks  []string
-	present        bool
-	previewCaption string
+	name, what    string
+	roles, checks []string
+	present       bool
 }
 
 func stages(d *Definition) []stage {
@@ -615,10 +614,6 @@ func stages(d *Definition) []stage {
 	if d.ChecksTimeoutSeconds != nil {
 		wait = fmt.Sprintf(" Gives up after %d minutes.", *d.ChecksTimeoutSeconds/60)
 	}
-	checks := append([]string{}, d.ChecksRequired...)
-	if d.ChecksPreview != "" && len(d.Review) == 0 {
-		checks = append(checks, d.ChecksPreview)
-	}
 	out := make([]stage, 0, 6)
 	if d.Gate != "" {
 		out = append(out, stage{name: "Gate", what: "Asks whether the issue is clear enough to build.", roles: one(d.Gate), present: true})
@@ -627,22 +622,14 @@ func stages(d *Definition) []stage {
 	}
 	out = append(out, stage{name: "Author", what: "Writes the change, one commit per round." + rounds, roles: one(d.Author), present: true})
 	if d.Route != "" {
-		out = append(out, stage{name: "Route", what: "Proposes the change's class and whether it needs a preview.", roles: one(d.Route), present: true})
+		out = append(out, stage{name: "Route", what: "Proposes the change's class.", roles: one(d.Route), present: true})
 	} else {
 		out = append(out, stage{name: "Route", what: "Left out: the class comes from the route policy alone."})
 	}
-	checksStage := stage{name: "Checks", what: "Waits for the required checks on the pull request head." + wait, checks: checks, present: true}
+	checksStage := stage{name: "Checks", what: "Waits for the required checks on the pull request head." + wait, checks: d.ChecksRequired, present: true}
 	review := stage{name: "Review", what: "Left out: the change goes from checks to decide."}
 	if len(d.Review) > 0 {
 		review = stage{name: "Review", what: "Reviewers run together on each head; each posts a verdict.", roles: d.Review, present: true}
-	}
-	if d.ChecksPreview != "" {
-		// The preview deploys only once the security reviewers passed the head.
-		if len(d.Review) > 0 {
-			review.previewCaption = "When the route asks for a preview: [" + d.ChecksPreview + "], deployed once the security review passed."
-		} else {
-			checksStage.previewCaption = d.ChecksPreview + " only when the route asks for a preview."
-		}
 	}
 	out = append(out, checksStage, review)
 	out = append(out, stage{name: "Decide", what: "Merges automatically when the route allows it, else hands over to a person.", present: true})
@@ -713,12 +700,6 @@ func (m *Model) configurationContent(repo *Repo, w, bodyH int) ([]string, int, i
 			for _, ch := range s.checks {
 				c.lines = append(c.lines, cut("["+ch+"]", inner))
 			}
-		}
-		if s.previewCaption != "" {
-			if len(s.checks) == 0 {
-				c.lines = append(c.lines, "")
-			}
-			c.lines = append(c.lines, styleLines(st.faint, wrap(s.previewCaption, inner))...)
 		}
 		cards = append(cards, c)
 	}
@@ -887,10 +868,6 @@ func (m *Model) settings(d *Definition, w int) []string {
 		labels.lines = append(labels.lines, st.faint.Render("none"))
 	}
 
-	var preview []string
-	if d.ChecksPreview != "" {
-		preview = []string{d.ChecksPreview}
-	}
 	timeout := "-"
 	if d.ChecksTimeoutSeconds != nil {
 		timeout = fmt.Sprintf("%d s", *d.ChecksTimeoutSeconds)
@@ -901,8 +878,6 @@ func (m *Model) settings(d *Definition, w int) []string {
 	}
 	checks := card{title: st.bold.Render("Checks and limits"), note: "factory.yaml"}
 	checks.lines = append(checks.lines, list("Required checks", "Must pass on the pull request head.", d.ChecksRequired)...)
-	checks.lines = append(checks.lines, "")
-	checks.lines = append(checks.lines, list("Preview check", "Also required when the route asks for a preview.", preview)...)
 	checks.lines = append(checks.lines, "", pair("Rounds", number(d.Rounds)), pair("Checks timeout", timeout),
 		pair("Reply wait", replyWait))
 
@@ -912,7 +887,6 @@ func (m *Model) settings(d *Definition, w int) []string {
 		list("Protected", "Any change here makes the class sensitive.", p.ProtectedPaths),
 		list("Sensitive", "Code a person must review.", p.SensitivePaths),
 		list("Dependency manifests", "Changed alone: a security patch candidate.", p.DependencyManifests),
-		list("Preview", "A change here always gets a preview deployment.", p.PreviewPaths),
 	} {
 		if i > 0 {
 			paths.lines = append(paths.lines, "")

@@ -27,7 +27,6 @@ Start with [How it works](../concepts/how-it-works). Report vulnerabilities
 | `internal/tui/` | `kfactory tui` |
 | `internal/charttest/` | The tests of both Helm charts and `scripts/install.sh` |
 | `chart/kfactory/`, `chart/kfactory-platform/` | Helm charts |
-| `preview/` | Argo CD manifests for the preview cluster |
 | `skills/` | A skill for agents writing a repository's `.kfactory/` |
 | `docs/CONTRACT.md` | The contract for names and interfaces |
 | `site/` | This documentation site |

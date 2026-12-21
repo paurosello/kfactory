@@ -24,7 +24,7 @@ skill needs the `kfactory` binary on the path (`go build -o kfactory .` in a kfa
 Platform AgentTemplate bindings are [installation settings](../chart/kfactory/README.md#platform-managed-agents);
 they apply on top of any repository's definition.
 
-The four GitHub Apps are not covered by a skill: a person creates and installs them by hand, as
+The three GitHub Apps are not covered by a skill: a person creates and installs them by hand, as
 the prerequisites in [the chart README](../chart/kfactory/README.md) describe.
 
 A repository without `.kfactory/factory.yaml` is not run by the factory. Begin with

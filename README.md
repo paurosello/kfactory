@@ -119,7 +119,7 @@ it. With no `.kfactory/` yet, run `kfactory init`. It writes the starter definit
 repository owns from then on: `factory.yaml` with the stages and required checks, `policy.yaml`,
 and one complete file under `.kfactory/roles/` per role. For a repository whose CI reports
 `test` and `security`, the parts of `factory.yaml` you edit most look like this (the file also
-sets labels, the preview check and limits).
+sets labels and limits).
 
 ```yaml
 version: 1
@@ -134,7 +134,7 @@ stages:
   - decide
 ```
 
-Review detected job names against a real PR, check protected and preview paths, then run
+Review detected job names against a real PR, check protected paths, then run
 
 ```sh
 kfactory validate --hints
@@ -236,7 +236,7 @@ Preview it with `cd site && hugo server` (needs Hugo extended).
 | Task | Guides |
 | --- | --- |
 | Configure a repository | [Onboarding and issue inspection](docs/ONBOARDING.md) · [Definition files](docs/CONTRACT.md#13-the-definition-in-the-repository) · [Setup skills](skills/README.md) |
-| Operate the controller | [Scheduling and recovery](docs/CONTROLLER.md) · [Web dashboard](internal/web/README.md) · [Terminal UI](internal/tui/README.md) · [Preview environments](preview/README.md) |
+| Operate the controller | [Scheduling and recovery](docs/CONTROLLER.md) · [Web dashboard](internal/web/README.md) · [Terminal UI](internal/tui/README.md) |
 | Manage multiple repositories | [Platform chart](chart/kfactory-platform/README.md) · [Shared AgentTemplates](chart/kfactory/README.md#platform-managed-agents) |
 | Review permissions and merge rules | [Security](SECURITY.md) · [Automatic merging](chart/kfactory/README.md#the-automatic-route) · [Configuration contract](docs/CONTRACT.md) |
 | Plan an upgrade | [Live test matrix and upgrade policy](docs/RELEASE-READINESS.md) · [Helm upgrades](chart/kfactory/README.md#upgrade-and-uninstall) |

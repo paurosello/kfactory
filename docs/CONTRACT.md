@@ -58,8 +58,6 @@ was written from are not part of this repository. What has run on a cluster is i
   its own issues, Agents (`kfactory.dev/repo-key`), definition and commit statuses; the token
   Secrets cover the repositories that pass all three App checks. The MCP server serves an Agent only when its issue and
   pull request are in one listed repository, and every call it makes is for that repository.
-  `checks.previewUrl` takes `{owner}` and `{repo}` besides `{number}`, so that each repository's
-  proof bundles link its own previews.
 - [Controller scheduling](CONTROLLER.md) allows 1 to 16 issue workers per pass
   (`controller.issueWorkers`, `KFACTORY_ISSUE_WORKERS`, default 1). TUI Agent details
   read the Harness and AgentTemplate reference names directly from the Agent.
@@ -72,7 +70,6 @@ was written from are not part of this repository. What has run on a cluster is i
 | Agent tools and scope | **Ours**: one MCP server behind agentgateway, as in kreview 0.3.0 | Stock GitHub MCP servers cannot be held to one issue or pull request |
 | Writing the commit | **GitHub's API** (GraphQL `createCommitOnBranch` for submissions, REST Git data for conflict resolutions), called by our server | No Git protocol in the sandbox, no `git` binary in the server image |
 | Enforcing the merge gate | **GitHub branch protection**: required status checks and one approval | GitHub refuses a merge that does not meet them; we do not re-implement that |
-| Previews | **Argo CD** ApplicationSet (pull request generator) and Notifications | Decided |
 | Does the change fix the advisory? | Security reviewers inspect the checkout and authoritative sources | Every security reviewer must attest to the same advisory on this head |
 | Scanners in CI | **Off-the-shelf** tools in the workflow of the demo repository, which is a separate repository (dependency, secret, static analysis, manifest policy) | Required checks the agents cannot edit |
 | Human approval of protected paths | **GitHub CODEOWNERS** in the demo repository, as a second lock next to our policy file | Native |
@@ -112,7 +109,6 @@ internal/testdata/                   fixtures several packages share: golden/, a
 Dockerfile                           the one image; a repository's CI runs it as `validate /repo`
 chart/kfactory/                      Chart.yaml, values.yaml, templates/, README.md
 chart/kfactory-platform/             Argo CD Applications that register repositories, one namespace each
-preview/                             Argo CD manifests for the preview cluster
 scripts/                             install.sh, e2e.sh, release.sh, checksums.sh
 tooling/                             build.sh and the Dockerfile of the tooling images
 skills/                              skills for an agent setting up a repository
@@ -158,8 +154,7 @@ The install may name existing ModelConfigs in their place (`KFACTORY_MODEL_CONFI
 The install's step models (section 13) replace both for the steps they name, and the Harness
 when they name one.
 
-The `checks` stage waits for the required checks. The preview, when the route asks for one,
-deploys only after the security reviewers passed the head (section 5). The `acceptance-tester` runs
+The `checks` stage waits for the required checks. The `acceptance-tester` runs
 afterwards as a reviewer in a separate per-head Agent sandbox. It compares the
 checkout to the head from `get_pr`, creates a detached scratch worktree, writes
 and runs its own tests there and, when feasible, repeats a bug probe at the
@@ -204,9 +199,7 @@ kreview does; a retry replaces the label.
 Label names come from the definition's `labels` (defaults shown). Issue labels: `kfactory`
 (`trigger`; applied by a person), `kfactory:needs-info` (`needsInfo`), `kfactory:ready`
 (`ready`), `kfactory:needs-human` (`needsHuman`); with no `gate` stage the needs-info and ready
-labels are not used. Pull request label: `preview` (`preview`; Argo CD deploys only pull requests
-that carry it; the controller adds it when the route asks for a preview and every security
-reviewer passed the head, and removes it from a head that has not got there yet).
+labels are not used.
 
 Branch: `kfactory/issue-<n>`. Pull request: draft, body ends with `Closes #<n>`.
 
@@ -217,25 +210,20 @@ or `failure`; `pending` while running):
 
 | Context | Set by | Token | `description` |
 |---|---|---|---|
-| `kfactory/route` | server, on `set_route`; with no `route` stage, the controller (the rule floor) | reviewer; merger when set by the controller | `class=<low\|security-patch\|normal\|sensitive> preview=<yes\|no>` |
+| `kfactory/route` | server, on `set_route`; with no `route` stage, the controller (the rule floor) | reviewer; merger when set by the controller | `class=<low\|security-patch\|normal\|sensitive>` |
 | `kfactory/<role>`, one per reviewer of the `review` stage (default `kfactory/acceptance-tester`, `kfactory/security`) | server, on `post_review` | reviewer | `pass` or `changes` (state `success` / `failure`) |
 | `kfactory/decision` | controller | merger | `ready: <class>, <human\|automatic\|automatic (shadow)>` or the first thing missing |
 | `kfactory/definition`, on the default branch head | controller | merger | `valid: repository`, or the error message (state `failure`; without `.kfactory/factory.yaml`: `.kfactory/factory.yaml: missing; run kfactory init to create the definition`) |
 | CI contexts | the repository's workflow | Actions | named in the definition: `checks.required` (default `ci`, `security-scan`) |
-| preview context | Argo CD Notifications | preview App | named in the definition: `checks.preview` (default `argocd/preview`) |
 
 A push makes a new head with no statuses; nothing carries over.
-
-With `argocd/preview` set to `success`, the preview App also comments on the pull request
-(`Preview deployed: <url>`, then `Preview updated: <url>` for later heads). The controller does
-not read that comment.
 
 For each required name the controller reads every page of the latest check runs and commit
 status history. It takes the newest status per context. Every run and status sharing the name
 must pass. A failure takes precedence over pending, which takes precedence over success.
 For factory contexts in the table it checks the status creator against the installed App's
 bot login. A check run cannot supply a factory status. A conflicting run or unexpected
-creator blocks the decision. External CI and preview producers are configured through GitHub
+creator blocks the decision. External CI producers are configured through GitHub
 branch protection.
 
 A passing reviewer status also requires exactly one matching `COMMENTED` review on this head
@@ -267,28 +255,16 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
 2. `ready` (or no `gate` stage), no pull request: author turn, round 1.
 3. Pull request head without `kfactory/route`: the `route` stage's router Agent for that head; no
    `route` stage: the controller sets `kfactory/route` to the rule floor of `policy.classify`.
-   On every head, before any other step (also while the author's turn runs, the issue is with a
-   person, or a decision is published): a pull request that carries the `preview` label while the
-   head has no route asking for a preview, or not yet a `pass` from every security reviewer of the
-   `review` stage, loses the label. The label also comes off before the controller sends the
-   author a further round, so that round's head never exists on a labelled pull request. Agent
-   code reaches the preview cluster only after its security review.
 4. Route set: wait for the `checks.required` contexts. A failed check or a pending check at the
    checks deadline requests another author round. If a required context never appeared
    by `limits.checksTimeoutSeconds` after `kfactory/route`, hand off to a person instead of
    requesting a round for that absence.
 5. Checks green: one Agent per reviewer of the `review` stage for that head (all at once). No
-   reviewers: go to 7 (by way of 6a). Once every security reviewer (none: right away) is at
-   `pass` and `preview=yes`, add the `preview` label, while the other reviewers may still run.
+   reviewers: go to 7.
 6. Any verdict `changes` starts the next author round. After all reviews pass, the controller
    also starts a revision for any inline security finding on this head. Missing or conflicting
    advisory evidence alone leaves the merge to a person. Round limit `limits.rounds` (default
    3): when the limit is reached, go to 7 with a hand-off to a person.
-6a. Every reviewer at `pass` and `preview=yes`: wait for `checks.preview`. The deadline is
-   `limits.checksTimeoutSeconds` after the newest of `kfactory/route`, the required contexts
-   and the security reviewers' statuses. A preview failure waits until the deadline, then
-   requests another author round; a preview context that never appeared by the deadline hands
-   off to a person.
    In round 2 or later the author may answer with `decline` instead of a commit: go to 7 with a
    hand-off ("the author declined round <N>"); no further round.
 7. Every reviewer of the `review` stage at `pass`, the limit reached, or a decline: take the
@@ -354,16 +330,15 @@ load(text, parse) -> policy
     parser; an empty document means every default) and fills defaults; ".kfactory/**" is always
     added to protected_paths. Fails with a readable message.
 
-classify(policy, files) -> {floor: <class>, preview: bool, reasons: [string],
+classify(policy, files) -> {floor: <class>, reasons: [string],
                             security_patch_candidate: bool}
     files: [{path, status (added|modified|removed|renamed), additions, deletions}].
     floor is the least strict class the rules allow for this diff.
 
-accept_route(floor, proposed, preview) -> {class, preview, accepted: bool, reason}
+accept_route(floor, proposed) -> {class, accepted: bool, reason}
     The router may only tighten. A proposal less strict than the floor is not accepted; the
     result then carries the floor. "security-patch" is accepted only when the floor's
-    security_patch_candidate is true. preview can be turned on by the router, never off when the
-    rules require it.
+    security_patch_candidate is true.
 ```
 
 Policy file, read from the default branch only (`.kfactory/policy.yaml`, YAML, optional; loaded
@@ -373,7 +348,6 @@ through `internal/definition` as part of the definition). Every key may be left 
 protected_paths: []
 sensitive_paths: []
 dependency_manifests: []
-preview_paths: ["deploy/**"]
 low: {max_files: 5, max_lines: 80, paths: ["docs/**", "**/*.md", "tests/**"], bugfix_needs_test: true,
       test_paths: ["tests/**"]}
 ```
@@ -389,7 +363,6 @@ otherwise. A low floor with only modified files permits a security-patch proposa
 any ecosystem. The router checks actual effects and relevant tests for fixes when
 `bugfix_needs_test` is true. Without a router, a small diff needs all paths in
 `low.paths`, a `low.test_paths` match or `bugfix_needs_test: false` for low.
-Normal, sensitive and `preview_paths` hits always require preview.
 
 For routers, `get_pr.changed_files[]` includes `patch` (64 KiB total, omitted content
 represented by an empty string) and `previous_path` on renames. `policy_floor` includes
@@ -492,7 +465,7 @@ on HTTP); there are no built-in rules to fall back to.
 | `resolve_base` | author | `resolutions: object` | Conflict rounds only. Map each path in `get_feedback.base_conflicts.files` to its full merged text. Returns `commit` and `round`. |
 | `decline` | author | `reason: str` | rounds 2 and later only: pull request comment `**kfactory author: no change in round <N>**`, a blank line, the reason (at most 2000 characters); once per round |
 | `get_pr` | router, reviewer | none | kreview's `get_pr` plus the issue, the accepted criteria, the caller's profile (its role name), and for the router the policy floor, patches and previous paths. Security reviewers receive `security_patch` for their head. |
-| `set_route` | router | `route_class: str`, `preview: bool`, `reasons: str` | `policy.accept_route` with the definition's policy; sets `kfactory/route`; one per head |
+| `set_route` | router | `route_class: str`, `reasons: str` | `policy.accept_route` with the definition's policy; sets `kfactory/route`; one per head |
 | `read_security_source` | current security reviewer | `url: str` | Anonymous HTTPS GET of a public record. Returns `url` and `untrusted_record`. |
 | `post_review` | reviewer | `body: str`, `verdict: "pass" \| "changes"`, `comments`, optional `verified_patch` | kreview's `post_review` (event forced to COMMENT) plus the status `kfactory/<role>`; one per head and role; refused for a role not in the current `review` stage |
 
@@ -598,13 +571,13 @@ two in step.
 
 ## 11. Credentials
 
-Four GitHub Apps. The controller holds all three factory-cluster keys and mints hourly tokens
+Three GitHub Apps. The controller holds all three keys and mints hourly tokens
 into Secrets, patched and never deleted, as in kreview. The author, reviewer and merger Apps each check
 `GET /repos/{owner}/{repo}/installation` before minting. Only repositories accessible
 to all three share the five tokens and receive controller passes. No token is minted for
 an empty list. Partial coverage is retried after at most 300 seconds plus polling delay.
 A failed refresh can reuse prior tokens except for repositories denied with 403, 404 or a
-suspended installation. The preview App is managed separately.
+suspended installation.
 
 | Secret | From App | Read by | Permissions |
 |---|---|---|---|
@@ -612,9 +585,6 @@ suspended installation. The preview App is managed separately.
 | `kfactory-author-token` | author | the gateway, `/author/*` | issues write, contents write, pull requests write, statuses, checks and actions read (actions only when the App has it) |
 | `kfactory-review-token` | reviewer | the gateway, `/review/*` | contents read, issues read, pull requests write, statuses write |
 | (in memory) | merger | the controller's merge step only | pull requests write, contents write, statuses write |
-
-The preview App's key lives in the preview cluster only. Its permissions: contents read, pull
-requests write (the deployed comment), commit statuses write.
 
 ## 12. Rules for everyone writing files here
 
@@ -672,10 +642,8 @@ labels:
   needsInfo: kfactory:needs-info
   ready: kfactory:ready
   needsHuman: kfactory:needs-human
-  preview: preview
 checks:
   required: [ci, security-scan]
-  preview: argocd/preview
 limits:
   rounds: 3
   checksTimeoutSeconds: 1800
@@ -712,7 +680,7 @@ A fixed vocabulary in a fixed order: `gate`, `author`, `route`, `checks`, `revie
   body as it was when the first author turn was queued: the controller then posts it as the
   author App's "Acceptance criteria" comment, and the server reads only that comment, never the
   live body; the `needsInfo` and `ready` labels are not used.
-- no `route`: the class and the preview answer are the rule floor of `policy.classify`; the
+- no `route`: the class is the rule floor of `policy.classify`; the
   controller sets `kfactory/route` itself.
 - `review`: a list of 0 to 6 reviewer roles, started together per head. No `review` stage or an
   empty list: the change goes from `checks` to `decide`.
@@ -746,7 +714,7 @@ go test ./internal/server -run '^TestDiffAwareRoutes$' -count=1 -v | sed -n 's/^
 ```
 
 Give each line, as the result of `get_pr`, to a fresh session with the repository's
-`.kfactory/roles/router.yaml` prompt, and compare its first `set_route` class and preview with
+`.kfactory/roles/router.yaml` prompt, and compare its first `set_route` class with
 the examples in order. Count sensitive changes given an automatic class separately from
 unnecessary escalations. The advisories and packages are fictional.
 
@@ -775,8 +743,8 @@ The definition, as returned (and as published, in JSON):
 ```
 {"version": 1,
  "source": {"kind": "repository", "sha": "<default branch head>" | null},   (set by the caller)
- "labels": {"trigger", "needsInfo", "ready", "needsHuman", "preview"},
- "checks": {"required": [string], "preview": string},
+ "labels": {"trigger", "needsInfo", "ready", "needsHuman"},
+ "checks": {"required": [string]},
  "limits": {"rounds": int, "checksTimeoutSeconds": int, "replyWaitSeconds": int},
  "stages": {"gate": string | null, "author": string, "route": string | null, "review": [string]},
  "roles": {name: {"kind", "description", "model", "security": bool, "prompt"}},
@@ -874,11 +842,7 @@ A step bound to an AgentTemplate takes the copy too: the template does not name 
 Without an allowed image the controller makes no Harness call. Changes apply at Agent creation; an image built for
 one kagent release is rebuilt from the runtime image of the next.
 
-### What stays in the install
-
-`checks.previewUrl` (`KFACTORY_PREVIEW_URL`; `{number}` is replaced by the pull
-request number, `{owner}` and `{repo}` by its repository's owner and name). Nothing
-is installed when a pod starts: the YAML parser is part of the binary.
+Nothing is installed when a pod starts: the YAML parser is part of the binary.
 
 ### Seams (binding for controller, server, merge and chart)
 

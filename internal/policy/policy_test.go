@@ -28,7 +28,6 @@ func load(t *testing.T, text string) *policy.Policy {
 const example = `protected_paths: [".github/**", Dockerfile, Makefile, "deploy/templates/rbac*.yaml", ".kfactory/**", CODEOWNERS]
 sensitive_paths: ["app/auth/**"]
 dependency_manifests: [requirements.txt]
-preview_paths: ["deploy/**"]
 low:
   max_files: 5
   max_lines: 80
@@ -208,36 +207,36 @@ func TestClassify(t *testing.T) {
 		six = append(six, f(fmt.Sprintf("docs/%d.md", i)))
 	}
 	cases := []struct {
-		name               string
-		files              []policy.File
-		floor              string
-		preview, candidate bool
+		name      string
+		files     []policy.File
+		floor     string
+		candidate bool
 	}{
-		{"docs only", []policy.File{fx("docs/guide.md", "modified", 10, 0, "")}, "low", false, false},
-		{"readme", []policy.File{f("README.md")}, "low", false, false},
-		{"tests only", []policy.File{fx("tests/test_x.py", "modified", 30, 0, "")}, "low", false, false},
-		{"small fix with test", []policy.File{fx("app/x.py", "modified", 3, 2, ""), fx("tests/test_x.py", "modified", 10, 0, "")}, "low", false, false},
-		{"small fix without test", []policy.File{fx("app/x.py", "modified", 3, 0, "")}, "normal", true, false},
-		{"big docs", []policy.File{fx("docs/a.md", "modified", 81, 0, "")}, "normal", true, false},
-		{"too many files", six, "normal", true, false},
-		{"fix with test too big", []policy.File{fx("app/x.py", "modified", 60, 0, ""), fx("tests/t.py", "modified", 30, 0, "")}, "normal", true, false},
-		{"protected Dockerfile", []policy.File{f("Dockerfile")}, "sensitive", true, false},
-		{"protected workflow", []policy.File{f(".github/workflows/ci.yml")}, "sensitive", true, false},
-		{"protected rbac", []policy.File{f("deploy/templates/rbac-role.yaml")}, "sensitive", true, false},
-		{"protected policy", []policy.File{f(".kfactory/policy.yaml")}, "sensitive", true, false},
-		{"sensitive auth", []policy.File{f("app/auth/login.py"), f("tests/t.py")}, "sensitive", true, false},
-		{"rename out of auth", []policy.File{fx("app/login.py", "renamed", 1, 0, "app/auth/login.py")}, "sensitive", true, false},
-		{"rename into protected", []policy.File{fx("Makefile", "renamed", 1, 0, "docs/make.md")}, "sensitive", true, false},
-		{"manifest only", []policy.File{fx("requirements.txt", "modified", 1, 1, "")}, "security-patch", false, true},
-		{"manifest and code", []policy.File{f("requirements.txt"), f("app/x.py")}, "sensitive", true, false},
-		{"manifest and docs", []policy.File{f("requirements.txt"), f("docs/a.md")}, "sensitive", true, false},
-		{"manifest added", []policy.File{fx("requirements.txt", "added", 1, 0, "")}, "sensitive", true, false},
-		{"manifest removed", []policy.File{fx("requirements.txt", "removed", 1, 0, "")}, "sensitive", true, false},
-		{"manifest renamed away", []policy.File{fx("reqs.txt", "renamed", 1, 0, "requirements.txt")}, "sensitive", true, false},
-		{"nested requirements is not the manifest", []policy.File{f("app/requirements.txt")}, "normal", true, false},
-		{"deploy values", []policy.File{f("deploy/values.yaml")}, "normal", true, false},
-		{"deploy readme is low with preview", []policy.File{f("deploy/README.md")}, "low", true, false},
-		{"empty diff", []policy.File{}, "normal", true, false},
+		{"docs only", []policy.File{fx("docs/guide.md", "modified", 10, 0, "")}, "low", false},
+		{"readme", []policy.File{f("README.md")}, "low", false},
+		{"tests only", []policy.File{fx("tests/test_x.py", "modified", 30, 0, "")}, "low", false},
+		{"small fix with test", []policy.File{fx("app/x.py", "modified", 3, 2, ""), fx("tests/test_x.py", "modified", 10, 0, "")}, "low", false},
+		{"small fix without test", []policy.File{fx("app/x.py", "modified", 3, 0, "")}, "normal", false},
+		{"big docs", []policy.File{fx("docs/a.md", "modified", 81, 0, "")}, "normal", false},
+		{"too many files", six, "normal", false},
+		{"fix with test too big", []policy.File{fx("app/x.py", "modified", 60, 0, ""), fx("tests/t.py", "modified", 30, 0, "")}, "normal", false},
+		{"protected Dockerfile", []policy.File{f("Dockerfile")}, "sensitive", false},
+		{"protected workflow", []policy.File{f(".github/workflows/ci.yml")}, "sensitive", false},
+		{"protected rbac", []policy.File{f("deploy/templates/rbac-role.yaml")}, "sensitive", false},
+		{"protected policy", []policy.File{f(".kfactory/policy.yaml")}, "sensitive", false},
+		{"sensitive auth", []policy.File{f("app/auth/login.py"), f("tests/t.py")}, "sensitive", false},
+		{"rename out of auth", []policy.File{fx("app/login.py", "renamed", 1, 0, "app/auth/login.py")}, "sensitive", false},
+		{"rename into protected", []policy.File{fx("Makefile", "renamed", 1, 0, "docs/make.md")}, "sensitive", false},
+		{"manifest only", []policy.File{fx("requirements.txt", "modified", 1, 1, "")}, "security-patch", true},
+		{"manifest and code", []policy.File{f("requirements.txt"), f("app/x.py")}, "sensitive", false},
+		{"manifest and docs", []policy.File{f("requirements.txt"), f("docs/a.md")}, "sensitive", false},
+		{"manifest added", []policy.File{fx("requirements.txt", "added", 1, 0, "")}, "sensitive", false},
+		{"manifest removed", []policy.File{fx("requirements.txt", "removed", 1, 0, "")}, "sensitive", false},
+		{"manifest renamed away", []policy.File{fx("reqs.txt", "renamed", 1, 0, "requirements.txt")}, "sensitive", false},
+		{"nested requirements is not the manifest", []policy.File{f("app/requirements.txt")}, "normal", false},
+		{"deploy values", []policy.File{f("deploy/values.yaml")}, "normal", false},
+		{"deploy readme is low", []policy.File{f("deploy/README.md")}, "low", false},
+		{"empty diff", []policy.File{}, "normal", false},
 	}
 	for _, c := range cases {
 		r, err := policy.Classify(p, c.files)
@@ -245,7 +244,7 @@ func TestClassify(t *testing.T) {
 			t.Errorf("%s: %v", c.name, err)
 			continue
 		}
-		if r.Floor != c.floor || r.Preview != c.preview || r.SecurityPatchCandidate != c.candidate || len(r.Reasons) == 0 {
+		if r.Floor != c.floor || r.SecurityPatchCandidate != c.candidate || len(r.Reasons) == 0 {
 			t.Errorf("%s: %+v", c.name, r)
 		}
 	}
@@ -333,54 +332,47 @@ func TestClassifyBadFiles(t *testing.T) {
 	}
 }
 
-func floor(class string, preview bool, candidate bool) policy.Classification {
-	return policy.Classification{Floor: class, Preview: preview, Reasons: []string{}, SecurityPatchCandidate: candidate}
+func floor(class string, candidate bool) policy.Classification {
+	return policy.Classification{Floor: class, Reasons: []string{}, SecurityPatchCandidate: candidate}
 }
 
 func TestAcceptRoute(t *testing.T) {
 	cases := []struct {
-		floor       policy.Classification
-		proposed    string
-		preview     bool
-		class       string
-		wantPreview bool
-		accepted    bool
+		floor    policy.Classification
+		proposed string
+		class    string
+		accepted bool
 	}{
-		{floor("low", false, false), "low", false, "low", false, true},
-		{floor("low", false, false), "low", true, "low", true, true},
-		{floor("low", false, false), "normal", false, "normal", true, false},
-		{floor("low", false, false), "normal", true, "normal", true, true},
-		{floor("low", false, false), "sensitive", true, "sensitive", true, true},
-		{floor("low", false, false), "security-patch", false, "low", false, false},
-		{floor("low", true, false), "low", false, "low", true, false},
-		{floor("low", true, false), "low", true, "low", true, true},
-		{floor("normal", true, false), "low", false, "normal", true, false},
-		{floor("normal", true, false), "low", true, "normal", true, false},
-		{floor("normal", true, false), "normal", false, "normal", true, false},
-		{floor("normal", true, false), "sensitive", true, "sensitive", true, true},
-		{floor("sensitive", true, false), "normal", true, "sensitive", true, false},
-		{floor("sensitive", true, false), "security-patch", true, "sensitive", true, false},
-		{floor("security-patch", false, true), "security-patch", false, "security-patch", false, true},
-		{floor("security-patch", false, true), "low", false, "security-patch", false, false},
-		{floor("security-patch", false, true), "normal", true, "normal", true, true},
-		{floor("security-patch", false, true), "sensitive", true, "sensitive", true, true},
-		{floor("security-patch", false, false), "security-patch", false, "security-patch", false, false},
-		{floor("normal", true, false), "urgent", true, "normal", true, false},
+		{floor("low", false), "low", "low", true},
+		{floor("low", false), "normal", "normal", true},
+		{floor("low", false), "sensitive", "sensitive", true},
+		{floor("low", false), "security-patch", "low", false},
+		{floor("normal", false), "low", "normal", false},
+		{floor("normal", false), "normal", "normal", true},
+		{floor("normal", false), "sensitive", "sensitive", true},
+		{floor("sensitive", false), "normal", "sensitive", false},
+		{floor("sensitive", false), "security-patch", "sensitive", false},
+		{floor("security-patch", true), "security-patch", "security-patch", true},
+		{floor("security-patch", true), "low", "security-patch", false},
+		{floor("security-patch", true), "normal", "normal", true},
+		{floor("security-patch", true), "sensitive", "sensitive", true},
+		{floor("security-patch", false), "security-patch", "security-patch", false},
+		{floor("normal", false), "urgent", "normal", false},
 	}
 	for _, c := range cases {
-		r, err := policy.AcceptRoute(c.floor, c.proposed, c.preview)
+		r, err := policy.AcceptRoute(c.floor, c.proposed)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r.Class != c.class || r.Preview != c.wantPreview || r.Accepted != c.accepted || r.Reason == "" ||
+		if r.Class != c.class || r.Accepted != c.accepted || r.Reason == "" ||
 			policy.Rank[r.Class] < policy.Rank[c.floor.Floor] {
-			t.Errorf("floor %s proposed %s preview %v: %+v", c.floor.Floor, c.proposed, c.preview, r)
+			t.Errorf("floor %s proposed %s: %+v", c.floor.Floor, c.proposed, r)
 		}
 	}
 }
 
 func TestAcceptRouteBadFloor(t *testing.T) {
-	if _, err := policy.AcceptRoute(policy.Classification{Floor: "none"}, "low", false); err == nil {
+	if _, err := policy.AcceptRoute(policy.Classification{Floor: "none"}, "low"); err == nil {
 		t.Fatal("no error")
 	}
 }
@@ -429,7 +421,6 @@ func TestGoldenClassify(t *testing.T) {
 			Classify    policy.Classification `json:"classify"`
 			AcceptRoute []struct {
 				Proposed string       `json:"proposed"`
-				Preview  bool         `json:"preview"`
 				Result   policy.Route `json:"result"`
 			} `json:"accept_route"`
 		} `json:"cases"`
@@ -454,9 +445,9 @@ func TestGoldenClassify(t *testing.T) {
 			t.Errorf("%s: classify %+v, want %+v", c.Name, got, c.Classify)
 		}
 		for _, a := range c.AcceptRoute {
-			r, err := policy.AcceptRoute(got, a.Proposed, a.Preview)
+			r, err := policy.AcceptRoute(got, a.Proposed)
 			if err != nil || r != a.Result {
-				t.Errorf("%s: accept_route(%s, %v) = %+v %v, want %+v", c.Name, a.Proposed, a.Preview, r, err, a.Result)
+				t.Errorf("%s: accept_route(%s) = %+v %v, want %+v", c.Name, a.Proposed, r, err, a.Result)
 			}
 			n++
 		}
@@ -467,20 +458,20 @@ func TestGoldenClassify(t *testing.T) {
 func TestRouterFloor(t *testing.T) {
 	p := policy.Defaults()
 	for _, tc := range []struct {
-		file              policy.File
-		floor             string
-		preview, eligible bool
+		file     policy.File
+		floor    string
+		eligible bool
 	}{
-		{f("app/auth/login.py"), policy.Low, false, true},
-		{f("Dockerfile"), policy.Low, false, true},
-		{f("requirements.txt"), policy.Low, false, true},
-		{f("deploy/service.yaml"), policy.Low, true, true},
-		{fx("new.txt", "added", 1, 0, ""), policy.Low, false, false},
-		{fx("large.txt", "modified", 81, 0, ""), policy.Normal, true, false},
-		{fx("moved.yaml", "renamed", 1, 1, ".kfactory/factory.yaml"), policy.Sensitive, true, false},
+		{f("app/auth/login.py"), policy.Low, true},
+		{f("Dockerfile"), policy.Low, true},
+		{f("requirements.txt"), policy.Low, true},
+		{f("deploy/service.yaml"), policy.Low, true},
+		{fx("new.txt", "added", 1, 0, ""), policy.Low, false},
+		{fx("large.txt", "modified", 81, 0, ""), policy.Normal, false},
+		{fx("moved.yaml", "renamed", 1, 1, ".kfactory/factory.yaml"), policy.Sensitive, false},
 	} {
 		got, err := policy.RouterFloor(&p, []policy.File{tc.file})
-		if err != nil || got.Floor != tc.floor || got.Preview != tc.preview || got.SecurityPatchCandidate != tc.eligible {
+		if err != nil || got.Floor != tc.floor || got.SecurityPatchCandidate != tc.eligible {
 			t.Errorf("%s: %+v %v", tc.file.Path, got, err)
 		}
 	}
@@ -506,7 +497,7 @@ func TestAddedSuppressionIsNeverLow(t *testing.T) {
 		for name, classify := range map[string]func(*policy.Policy, []policy.File) (policy.Classification, error){
 			"router": policy.RouterFloor, "rules": policy.Classify} {
 			got, err := classify(&p, []policy.File{file})
-			if err != nil || got.Floor != policy.Normal || !got.Preview || got.SecurityPatchCandidate ||
+			if err != nil || got.Floor != policy.Normal || got.SecurityPatchCandidate ||
 				!strings.Contains(strings.Join(got.Reasons, "; "), "main.go adds the suppression") {
 				t.Errorf("%s %q: %+v %v", name, patch, got, err)
 			}

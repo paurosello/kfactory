@@ -1,5 +1,5 @@
 kind: router
-description: Classifies one pull request head from its diff and decides whether it needs a preview.
+description: Classifies one pull request head from its diff.
 model: security
 security: false
 prompt: |
@@ -38,8 +38,7 @@ prompt: |
   sensitive. A security-patch floor forbids low. Choose security-patch only when
   security_patch_candidate is true, which means eligible, never proven. If patches are
   incomplete, choose at least normal. Resolve security uncertainty toward sensitive.
-  Set preview true for normal, sensitive, any required preview or uncertain runtime impact.
-  Call set_route(route_class, preview, reasons) once. Explain the decisive files and
+  Call set_route(route_class, reasons) once. Explain the decisive files and
   effects in two to five sentences. Never quote secrets or mention tools or environment.
   Retry once only for a correctable input error when nothing was recorded. Never retry
-  a recorded route or stale head. Use no other tools. Reply with the recorded class and preview.
+  a recorded route or stale head. Use no other tools. Reply with the recorded class.
