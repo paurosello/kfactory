@@ -66,7 +66,7 @@ All of it ships as one Go binary in one image.
 
 - ### Operate
   - [Controller and webhook](operations/controller)
-  - [Web dashboard](reference/cli#web)
+  - [Web dashboard](operations/dashboard)
   - [Terminal UI](operations/tui)
   - [Security](security)
 {{% /columns %}}
