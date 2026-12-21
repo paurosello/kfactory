@@ -102,11 +102,11 @@ spec:
               valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
             - {name: KFACTORY_REPOS, value: {{ join "," .Values.github.repositories | quote }}}
             - {name: KFACTORY_REVIEW_BOT_LOGIN, value: {{ .Values.github.apps.reviewer.botLogin | quote }}}
-            - {name: KFACTORY_AUTHOR_APP_ID, value: {{ .Values.github.apps.author.appId | toString | quote }}}
+            - {name: KFACTORY_AUTHOR_APP_ID, value: {{ include "kfactory.plain" .Values.github.apps.author.appId | quote }}}
             - {name: KFACTORY_AUTHOR_APP_KEY, value: /etc/kfactory/author/private-key.pem}
-            - {name: KFACTORY_REVIEWER_APP_ID, value: {{ .Values.github.apps.reviewer.appId | toString | quote }}}
+            - {name: KFACTORY_REVIEWER_APP_ID, value: {{ include "kfactory.plain" .Values.github.apps.reviewer.appId | quote }}}
             - {name: KFACTORY_REVIEWER_APP_KEY, value: /etc/kfactory/reviewer/private-key.pem}
-            - {name: KFACTORY_MERGER_APP_ID, value: {{ .Values.github.apps.merger.appId | toString | quote }}}
+            - {name: KFACTORY_MERGER_APP_ID, value: {{ include "kfactory.plain" .Values.github.apps.merger.appId | quote }}}
             - {name: KFACTORY_MERGER_APP_KEY, value: /etc/kfactory/merger/private-key.pem}
             - {name: KFACTORY_GITHUB_API, value: {{ .Values.github.apiUrl | quote }}}
             - {name: KFACTORY_KUBE_API, value: {{ .Values.kubeApi | quote }}}
@@ -115,16 +115,16 @@ spec:
             - {name: KFACTORY_RUNS_ENABLED, value: {{ .Values.runs.enabled | quote }}}
             - {name: KFACTORY_RUNS_RETENTION_DAYS, value: {{ .Values.runs.retentionDays | quote }}}
             - {name: KFACTORY_RUNS_INCLUDE_TITLES, value: {{ .Values.runs.includeTitles | quote }}}
-            - {name: KFACTORY_POLL_SECONDS, value: {{ .Values.controller.pollSeconds | quote }}}
+            - {name: KFACTORY_POLL_SECONDS, value: {{ include "kfactory.plain" .Values.controller.pollSeconds | quote }}}
             # Webhook mode (controller.webhook.enabled). Port 0 means polling only.
             - {name: KFACTORY_WEBHOOK_PORT, value: {{ ternary .Values.controller.webhook.port 0 .Values.controller.webhook.enabled | toString | quote }}}
             - {name: KFACTORY_WEBHOOK_SECRET_FILE, value: /etc/kfactory/webhook/secret}
-            - {name: KFACTORY_RESYNC_SECONDS, value: {{ .Values.controller.webhook.resyncSeconds | quote }}}
-            - {name: KFACTORY_TOKEN_REFRESH_SECONDS, value: {{ .Values.controller.tokenRefreshSeconds | quote }}}
-            - {name: KFACTORY_TURN_TIMEOUT_SECONDS, value: {{ .Values.controller.turnTimeoutSeconds | quote }}}
-            - {name: KFACTORY_READY_TIMEOUT_SECONDS, value: {{ .Values.controller.readyTimeoutSeconds | quote }}}
-            - {name: KFACTORY_MAX_ATTEMPTS, value: {{ .Values.controller.maxAttempts | quote }}}
-            - {name: KFACTORY_RETRY_BACKOFF_SECONDS, value: {{ .Values.controller.retryBackoffSeconds | quote }}}
+            - {name: KFACTORY_RESYNC_SECONDS, value: {{ include "kfactory.plain" .Values.controller.webhook.resyncSeconds | quote }}}
+            - {name: KFACTORY_TOKEN_REFRESH_SECONDS, value: {{ include "kfactory.plain" .Values.controller.tokenRefreshSeconds | quote }}}
+            - {name: KFACTORY_TURN_TIMEOUT_SECONDS, value: {{ include "kfactory.plain" .Values.controller.turnTimeoutSeconds | quote }}}
+            - {name: KFACTORY_READY_TIMEOUT_SECONDS, value: {{ include "kfactory.plain" .Values.controller.readyTimeoutSeconds | quote }}}
+            - {name: KFACTORY_MAX_ATTEMPTS, value: {{ include "kfactory.plain" .Values.controller.maxAttempts | quote }}}
+            - {name: KFACTORY_RETRY_BACKOFF_SECONDS, value: {{ include "kfactory.plain" .Values.controller.retryBackoffSeconds | quote }}}
             # The only switch for the automatic route. Empty: a person merges everything.
             - {name: KFACTORY_AUTO_CLASSES, value: {{ join "," (.Values.merge.autoClasses | default list) | quote }}}
             - {name: KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME, value: {{ .Values.acceptanceTesterHarness | quote }}}
