@@ -29,7 +29,6 @@
 //	KFACTORY_READY_TIMEOUT_SECONDS  360
 //	KFACTORY_MAX_ATTEMPTS           3
 //	KFACTORY_RETRY_BACKOFF_SECONDS  60
-//	KFACTORY_PREVIEW_URL            "" ({number} is the pull request number, {owner} and {repo} its repository)
 //	KFACTORY_AUTO_CLASSES           "" (comma separated: low, security-patch)
 //	KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME optional local Harness for reviewer/acceptance-tester
 //	KFACTORY_HARNESS_NAME          kfactory (existing local Harness)
@@ -61,5 +60,5 @@
 // the JWT is verified with the public key. kubeClient's requests (methods, paths, merge patches, the create and patch
 // fallbacks) are checked against an httptest server in the http:// mode. Not tested: the
 // in-cluster https:// mode, a real API server, and anything against the real GitHub or kagent. On a cluster this package has taken one issue to kfactory/decision
-// (no gate stage, class low, no preview, round 1, shadow merge); the other paths have not run there.
+// (no gate stage, class low, round 1, shadow merge); the other paths have not run there.
 package controller

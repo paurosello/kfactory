@@ -18,8 +18,7 @@ A webhook delivery from any of them starts a full pass of all of them.
 Before minting tokens at startup and on refresh, the controller checks each watched repository
 with the author, reviewer and merger Apps. It names each failed check in the log. Only repositories
 that pass all three checks share the five new tokens and receive full passes and ticks. A missing
-installation on the first repository has the same effect as one on the last. The preview App
-belongs to the preview cluster. Check its selected repositories separately.
+installation on the first repository has the same effect as one on the last.
 
 When some checks fail, the controller retries after five minutes or the configured token refresh
 interval, whichever comes first, even with webhook resync disabled. The poll interval can delay
@@ -57,8 +56,8 @@ number, head, reason, UTC deadline (`until`) and `needsHuman`. Other operational
 A decision describes intent. Check subsequent messages and GitHub for the outcome.
 
 When the checks time out and a required context has never appeared on the current head,
-the factory hands off to a person. Check CI triggers, exact context names and preview
-infrastructure before pushing the next head and removing the needs-human label. Reported
+the factory hands off to a person. Check CI triggers and exact context names
+before pushing the next head and removing the needs-human label. Reported
 failures and checks still pending at timeout follow the configured author round policy.
 
 A required check that GitHub skipped does not count as passed. The factory hands off to a person

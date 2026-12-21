@@ -20,7 +20,7 @@ kfactory plan --files docs/greeting.md
 ```
 
 The plan shows only the policy floor: a single Markdown file matches `low.paths`, so the floor
-is `low` with no preview. The router makes the final call from the patches on the pull request.
+is `low`. The router makes the final call from the patches on the pull request.
 
 ## 2. Apply the `kfactory` label
 
@@ -50,7 +50,7 @@ Both read Kubernetes only. The controller records new runs when
 
 Then:
 
-- The router reads the patches and proposes a class and preview. The server applies policy and records `kfactory/route` (for example, `class=low preview=no`).
+- The router reads the patches and proposes a class. The server applies policy and records `kfactory/route` (for example, `class=low`).
 - CI runs. A failure sends the author into the next round with the failed check's output.
 - The acceptance tester writes and runs its own tests in a separate sandbox; the security reviewer reads
   the diff. Each posts a review and the status `kfactory/<role>`.

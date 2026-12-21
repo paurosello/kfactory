@@ -125,7 +125,6 @@ spec:
             - {name: KFACTORY_READY_TIMEOUT_SECONDS, value: {{ .Values.controller.readyTimeoutSeconds | quote }}}
             - {name: KFACTORY_MAX_ATTEMPTS, value: {{ .Values.controller.maxAttempts | quote }}}
             - {name: KFACTORY_RETRY_BACKOFF_SECONDS, value: {{ .Values.controller.retryBackoffSeconds | quote }}}
-            - {name: KFACTORY_PREVIEW_URL, value: {{ .Values.checks.previewUrl | default "" | quote }}}
             # The only switch for the automatic route. Empty: a person merges everything.
             - {name: KFACTORY_AUTO_CLASSES, value: {{ join "," (.Values.merge.autoClasses | default list) | quote }}}
             - {name: KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME, value: {{ .Values.acceptanceTesterHarness | quote }}}

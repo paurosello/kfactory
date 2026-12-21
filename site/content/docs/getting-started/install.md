@@ -33,7 +33,7 @@ cannot verify Secret contents, model access, network isolation or GitHub permiss
 ## Overview
 
 1. Prepare the stack: kagent, Agent Substrate and agentgateway.
-2. Create four GitHub Apps and install them on the repository.
+2. Create three GitHub Apps and install them on the repository.
 3. Protect the default branch and create the labels.
 4. Create the Secrets and a values file.
 5. Install the Helm chart and check it.
@@ -69,7 +69,7 @@ Configure the stack as follows:
 
 ## GitHub Apps
 
-Create four GitHub Apps and install each on every watched repository. Each needs Metadata: read plus
+Create three GitHub Apps and install each on every watched repository. Each needs Metadata: read plus
 the repository permissions below.
 
 | App | Permissions | Used for |
@@ -77,7 +77,6 @@ the repository permissions below.
 | **Author** | Issues: write, Contents: write, Pull requests: write, Commit statuses: read, Checks: read, Actions: read. **No Workflows permission.** | The controller's own calls; the Secret `kfactory-git-read` (checkouts); the Secret `kfactory-author-token` (the `/author/*` route) |
 | **Reviewer** | Contents: read, Issues: read, Pull requests: write, Commit statuses: write | The Secret `kfactory-review-token` (the `/review/*` route) |
 | **Merger** | Pull requests: write, Contents: write, Commit statuses: write | `kfactory/decision`, `kfactory/definition`, `kfactory/route` when there is no router, the approval and the merge. Kept in the controller's memory only. |
-| **Preview** | Contents: read, Pull requests: read, Commit statuses: write | Argo CD in the preview cluster. Its key never enters the factory cluster. Only needed for [previews](../../operations/previews). |
 
 The reviewer App needs Issues: read so that reviewers can see the issue and its acceptance
 criteria. Without it the default acceptance tester answers `changes` on every head.
@@ -86,8 +85,8 @@ The author App needs Actions: read so that the author sees why a GitHub Actions 
 failed step and the end of its log). Without it the author sees the failed check with no reason.
 
 Note each App's ID and the logins of the author and reviewer Apps (`<app-slug>[bot]`), and
-download a private key for the first three. See [Credentials](../../concepts/credentials) for
-why there are four.
+download a private key for each. See [Credentials](../../concepts/credentials) for
+why there are three.
 
 ## The repository
 
@@ -98,7 +97,7 @@ why there are four.
   factory's. You may also require the reviewer contexts (`kfactory/acceptance-tester`,
   `kfactory/security`).
 - **Labels** the definition names. By default: `kfactory`, `kfactory:needs-info`,
-  `kfactory:ready`, `kfactory:needs-human` and `preview`. `kfactory onboard --apply` creates them.
+  `kfactory:ready` and `kfactory:needs-human`. `kfactory onboard --apply` creates them.
 - **A CI workflow** whose jobs report the contexts in `checks.required`. They must run on every
   pull request, drafts included: a skipped required check does not count as passed.
 - **The definition**, `.kfactory/` on the default branch: a

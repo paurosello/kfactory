@@ -47,7 +47,6 @@ type Policy struct {
 	ProtectedPaths      []string `json:"protected_paths"`
 	SensitivePaths      []string `json:"sensitive_paths"`
 	DependencyManifests []string `json:"dependency_manifests"`
-	PreviewPaths        []string `json:"preview_paths"`
 	Low                 LowRule  `json:"low"`
 }
 
@@ -68,15 +67,14 @@ func Defaults() Policy {
 		ProtectedPaths:      []string{AlwaysProtected},
 		SensitivePaths:      []string{},
 		DependencyManifests: []string{},
-		PreviewPaths:        []string{"deploy/**"},
 		Low: LowRule{MaxFiles: 5, MaxLines: 80, Paths: []string{"docs/**", "**/*.md", "tests/**"},
 			BugfixNeedsTest: true, TestPaths: []string{"tests/**"}},
 	}
 }
 
 var (
-	topKeys  = []string{"protected_paths", "sensitive_paths", "dependency_manifests", "preview_paths", "low"}
-	listKeys = []string{"protected_paths", "sensitive_paths", "dependency_manifests", "preview_paths"}
+	topKeys  = []string{"protected_paths", "sensitive_paths", "dependency_manifests", "low"}
+	listKeys = []string{"protected_paths", "sensitive_paths", "dependency_manifests"}
 	lowKeys  = []string{"max_files", "max_lines", "paths", "bugfix_needs_test", "test_paths"}
 )
 
@@ -123,7 +121,7 @@ func FromValue(raw any) (*Policy, error) {
 	def := Defaults()
 	defLists := map[string][]string{
 		"protected_paths": def.ProtectedPaths, "sensitive_paths": def.SensitivePaths,
-		"dependency_manifests": def.DependencyManifests, "preview_paths": def.PreviewPaths,
+		"dependency_manifests": def.DependencyManifests,
 	}
 	lists := map[string][]string{}
 	for _, key := range listKeys {
@@ -139,7 +137,7 @@ func FromValue(raw any) (*Policy, error) {
 		lists[key] = l
 	}
 	out := &Policy{ProtectedPaths: lists["protected_paths"], SensitivePaths: lists["sensitive_paths"],
-		DependencyManifests: lists["dependency_manifests"], PreviewPaths: lists["preview_paths"]}
+		DependencyManifests: lists["dependency_manifests"]}
 	if !slices.Contains(out.ProtectedPaths, AlwaysProtected) {
 		out.ProtectedPaths = append(out.ProtectedPaths, AlwaysProtected)
 	}
@@ -356,7 +354,6 @@ type File struct {
 // Classification is the rule floor of a diff.
 type Classification struct {
 	Floor                  string   `json:"floor"`
-	Preview                bool     `json:"preview"`
 	Reasons                []string `json:"reasons"`
 	SecurityPatchCandidate bool     `json:"security_patch_candidate"`
 }
@@ -364,7 +361,7 @@ type Classification struct {
 // checkPatterns refuses a policy with a glob that does not compile: the whole classification is
 // refused rather than letting the pattern match nothing.
 func checkPatterns(p *Policy) error {
-	for _, list := range [][]string{p.ProtectedPaths, p.SensitivePaths, p.DependencyManifests, p.PreviewPaths, p.Low.Paths, p.Low.TestPaths} {
+	for _, list := range [][]string{p.ProtectedPaths, p.SensitivePaths, p.DependencyManifests, p.Low.Paths, p.Low.TestPaths} {
 		for _, pat := range list {
 			if _, err := regexp.Compile(globRegex(pat)); err != nil {
 				return errf("policy pattern %s is not a valid glob", strconv.Quote(pat))
@@ -437,12 +434,9 @@ func Suppressions(files []File) []string {
 	return out
 }
 
-// RequiresPreview reports the class requirement independent of path overrides.
-func RequiresPreview(class string) bool { return class == Normal || class == Sensitive }
-
 // RouterFloor leaves the meaning of a small diff to the router. A comment
 // and a bug fix in the same source file need different evidence. Keep hard
-// path, manifest, size and preview constraints even when a model is present.
+// path, manifest and size constraints even when a model is present.
 func RouterFloor(p *Policy, files []File) (Classification, error) {
 	rules := *p
 	rules.Low.BugfixNeedsTest = false
@@ -460,8 +454,8 @@ func RouterFloor(p *Policy, files []File) (Classification, error) {
 	return c, nil
 }
 
-// Classify gives the least strict class the rules allow for a diff, whether it needs a preview,
-// the reasons, and whether it is a security patch candidate.
+// Classify gives the least strict class the rules allow for a diff, the reasons,
+// and whether it is a security patch candidate.
 func Classify(p *Policy, files []File) (Classification, error) {
 	if err := checkFiles(files); err != nil {
 		return Classification{}, err
@@ -484,22 +478,8 @@ func Classify(p *Policy, files []File) (Classification, error) {
 	}
 	nFiles := len(files)
 
-	var previewHits []string
-	for _, q := range all {
-		if rule := firstMatch(p.PreviewPaths, q.path); rule != "" {
-			previewHits = append(previewHits, fmt.Sprintf("%s matches preview path %s", q.path, rule))
-		}
-	}
 	result := func(floor string, candidate bool) (Classification, error) {
-		strict := RequiresPreview(floor)
-		if strict {
-			reasons = append(reasons, fmt.Sprintf("preview: class %s needs a preview", floor))
-		}
-		for _, h := range previewHits {
-			reasons = append(reasons, "preview: "+h)
-		}
-		return Classification{Floor: floor, Preview: strict || len(previewHits) > 0, Reasons: reasons,
-			SecurityPatchCandidate: candidate}, nil
+		return Classification{Floor: floor, Reasons: reasons, SecurityPatchCandidate: candidate}, nil
 	}
 
 	if len(files) == 0 {
@@ -619,23 +599,18 @@ func Classify(p *Policy, files []File) (Classification, error) {
 // Route is the router's proposal as accepted or corrected by the rules.
 type Route struct {
 	Class    string `json:"class"`
-	Preview  bool   `json:"preview"`
 	Accepted bool   `json:"accepted"`
 	Reason   string `json:"reason"`
 }
 
 // AcceptRoute lets the router only tighten. A proposal less strict than the floor is not
 // accepted; the result then carries the floor. "security-patch" is accepted only when the floor
-// is a security patch candidate. Preview can be turned on by the router, never off when the rules
-// require it. Only an eligible low floor may move to security-patch. The result's
-// preview is on when the floor needs it, the router asks for it, or the resulting class is normal
-// or sensitive.
-func AcceptRoute(floor Classification, proposed string, preview bool) (Route, error) {
+// is a security patch candidate. Only an eligible low floor may move to security-patch.
+func AcceptRoute(floor Classification, proposed string) (Route, error) {
 	floorClass := floor.Floor
 	if !slices.Contains(Classes, floorClass) {
 		return Route{}, errf("floor has no valid class: %s", strconv.Quote(floorClass))
 	}
-	floorPreview := floor.Preview
 	candidate := floor.SecurityPatchCandidate
 
 	refusal := ""
@@ -653,13 +628,8 @@ func AcceptRoute(floor Classification, proposed string, preview bool) (Route, er
 	if refusal != "" {
 		class = floorClass
 	}
-	required := floorPreview || RequiresPreview(class)
-	if required && !preview && refusal == "" {
-		refusal = fmt.Sprintf("preview cannot be turned off: the rules require it for %s", class)
-	}
-	finalPreview := required || preview
 	if refusal != "" {
-		return Route{Class: class, Preview: finalPreview, Accepted: false, Reason: refusal}, nil
+		return Route{Class: class, Accepted: false, Reason: refusal}, nil
 	}
 	var reason string
 	if proposed == SecurityPatch && floorClass == Low {
@@ -669,10 +639,7 @@ func AcceptRoute(floor Classification, proposed string, preview bool) (Route, er
 	} else {
 		reason = fmt.Sprintf("class %s is stricter than the floor %s", class, floorClass)
 	}
-	if finalPreview && !floorPreview {
-		reason += "; preview on"
-	}
-	return Route{Class: class, Preview: finalPreview, Accepted: true, Reason: reason}, nil
+	return Route{Class: class, Accepted: true, Reason: reason}, nil
 }
 
 // InputFields returns accepted keys for policy and policy.low.

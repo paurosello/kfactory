@@ -15,14 +15,13 @@ import (
 
 // Tool arguments are checked leniently, because models send them in more than one form: a string
 // that holds JSON for a field that is not a string is parsed first (models often send a list or
-// an object as JSON text), and booleans and integers are also accepted as strings ("true",
-// "yes", "12") or numbers (1, 0, 12.0).
+// an object as JSON text), and integers are also accepted as strings ("12") or numbers without a
+// fraction (12.0). An argument the tool does not have is ignored.
 
 type fieldKind int
 
 const (
 	kindStr fieldKind = iota
-	kindBool
 	kindPatch
 	kindResolutions
 	kindComments // a list of review comments, or null; optional
@@ -46,7 +45,6 @@ type toolArgs struct {
 	resolutions map[string]string
 	patch       *policy.PatchEvidence
 	strs        map[string]string
-	bools       map[string]bool
 	comments    []reviewComment
 }
 
@@ -74,7 +72,7 @@ func validate(fields []field, raw wp.Obj) (toolArgs, string) {
 			data[i].V = parsed
 		}
 	}
-	out := toolArgs{strs: map[string]string{}, bools: map[string]bool{}}
+	out := toolArgs{strs: map[string]string{}}
 	var errs []string
 	fail := func(loc, msg string) { errs = append(errs, loc+": "+msg) }
 	for _, f := range fields {
@@ -92,12 +90,6 @@ func validate(fields []field, raw wp.Obj) (toolArgs, string) {
 				out.strs[f.name] = s
 			} else {
 				fail(f.name, "must be a string")
-			}
-		case kindBool:
-			if b, ok := laxBool(v); ok {
-				out.bools[f.name] = b
-			} else {
-				fail(f.name, "must be a boolean")
 			}
 		case kindPatch:
 			if v == nil {
@@ -184,32 +176,6 @@ func validate(fields []field, raw wp.Obj) (toolArgs, string) {
 		return out, ""
 	}
 	return out, "invalid arguments: " + strings.Join(errs, "; ")
-}
-
-// laxBool accepts a boolean, the strings 0/1, true/false, t/f, yes/no, y/n, on/off (any case),
-// and the numbers 0 and 1.
-func laxBool(v any) (bool, bool) {
-	switch x := v.(type) {
-	case bool:
-		return x, true
-	case string:
-		switch strings.ToLower(x) {
-		case "0", "off", "f", "false", "n", "no":
-			return false, true
-		case "1", "on", "t", "true", "y", "yes":
-			return true, true
-		}
-	case json.Number:
-		if f, err := x.Float64(); err == nil {
-			if f == 0 {
-				return false, true
-			}
-			if f == 1 {
-				return true, true
-			}
-		}
-	}
-	return false, false
 }
 
 var intStringRE = regexp.MustCompile(`^[+-]?[0-9]+(_[0-9]+)*(\.0+)?$`)

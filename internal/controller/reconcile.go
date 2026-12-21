@@ -50,7 +50,7 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 			if v.Statuses, err = c.headStatuses(head); err != nil {
 				return v, err
 			}
-			if err = c.settleSkipped(v.Statuses, append(slices.Clone(d.Checks.Required), d.Checks.Preview)); err != nil {
+			if err = c.settleSkipped(v.Statuses, d.Checks.Required); err != nil {
 				return v, err
 			}
 		}
@@ -172,7 +172,7 @@ func (c *Controller) setRouteByRules(v View) error {
 	if err != nil {
 		return err
 	}
-	description := fmt.Sprintf("class=%s preview=%s", floor.Floor, yesNo(floor.Preview))
+	description := "class=" + floor.Floor
 	if err := c.github("POST", fmt.Sprintf("/repos/%s/statuses/%s", c.cfg.Repo, pr.Head),
 		map[string]any{"state": "success", "context": cRoute, "description": description}, c.tokens["merger"], nil); err != nil {
 		return err
@@ -193,15 +193,11 @@ func (c *Controller) finish(v View, s Step) error {
 		return err
 	}
 	if !hasPrefixAny(own, marker) {
-		previewURL := ""
-		if c.cfg.PreviewURL != "" && route.Preview {
-			previewURL = c.cfg.previewURL(pr.Number)
-		}
 		var reviews []RoleReview
 		if v.MergeInputs != nil {
 			reviews = v.MergeInputs.Reviews
 		}
-		body := proofBundle(c.cfg.Repo, issue, pr, v.Commits, v.Statuses, route, decision, reviews, previewURL, s.Handoff, d, s.Declined)
+		body := proofBundle(c.cfg.Repo, issue, pr, v.Commits, v.Statuses, route, decision, reviews, s.Handoff, d, s.Declined)
 		if err := c.github("POST", fmt.Sprintf("/repos/%s/issues/%d/comments", c.cfg.Repo, pr.Number), map[string]any{"body": body}, "", nil); err != nil {
 			return err
 		}
@@ -338,13 +334,6 @@ func (c *Controller) execute(v View, s Step, agents []map[string]any) error {
 		}
 		return c.queueTurn(s.Role, "gate", n, agents, d, nil, s.TurnFor, 0)
 	case actionAuthorTurn:
-		// First, so no head of the new round exists while the pull request carries a label an
-		// earlier head earned: the preview cluster deploys whatever head a labelled pull request has.
-		if v.PR != nil && slices.Contains(v.PR.Labels, d.Labels.Preview) {
-			if err := c.removeLabel(v.PR.Number, d.Labels.Preview); err != nil {
-				return err
-			}
-		}
 		if d.Stages.Gate == nil {
 			if err := c.postCriteria(v); err != nil {
 				return err
@@ -362,10 +351,6 @@ func (c *Controller) execute(v View, s Step, agents []map[string]any) error {
 				return err
 			}
 		}
-	case actionRemovePreviewLabel:
-		return c.removeLabel(v.PR.Number, d.Labels.Preview)
-	case actionAddPreviewLabel:
-		return c.addLabels(v.PR.Number, []string{d.Labels.Preview})
 	case actionUpdateBranch:
 		return c.github("PUT", fmt.Sprintf("/repos/%s/pulls/%d/update-branch", c.cfg.Repo, v.PR.Number),
 			map[string]any{"expected_head_sha": s.Head}, "", nil)

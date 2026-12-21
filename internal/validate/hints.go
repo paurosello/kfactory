@@ -25,11 +25,11 @@ func writeSummary(out io.Writer, d *definition.Definition) {
 	s := d.Stages
 	fmt.Fprintf(out, "  stages:   gate=%s author=%s route=%s review=[%s]\n",
 		cmp.Or(s.Gate, "none"), s.Author, cmp.Or(s.Route, "none"), strings.Join(s.Review, ", "))
-	fmt.Fprintf(out, "  checks:   required=[%s] preview=%s\n", strings.Join(d.Checks.Required, ", "), d.Checks.Preview)
+	fmt.Fprintf(out, "  checks:   required=[%s]\n", strings.Join(d.Checks.Required, ", "))
 	fmt.Fprintf(out, "  limits:   rounds=%d checksTimeoutSeconds=%d replyWaitSeconds=%d\n", d.Limits.Rounds,
 		d.Limits.ChecksTimeoutSeconds, d.Limits.ReplyWaitSeconds)
 	l := d.Labels
-	fmt.Fprintf(out, "  labels:   %s\n", strings.Join([]string{l.Trigger, l.NeedsInfo, l.Ready, l.NeedsHuman, l.Preview}, ", "))
+	fmt.Fprintf(out, "  labels:   %s\n", strings.Join([]string{l.Trigger, l.NeedsInfo, l.Ready, l.NeedsHuman}, ", "))
 	contexts := []string{"kfactory/decision", "kfactory/route"}
 	for _, r := range s.Review {
 		contexts = append(contexts, "kfactory/"+r)
@@ -264,7 +264,7 @@ func ProjectHints(repo string, d *definition.Definition, jobs map[string]bool, f
 		key   string
 		globs []string
 	}{{"protected_paths", p.ProtectedPaths}, {"sensitive_paths", p.SensitivePaths},
-		{"dependency_manifests", p.DependencyManifests}, {"preview_paths", p.PreviewPaths}} {
+		{"dependency_manifests", p.DependencyManifests}} {
 		for _, g := range kv.globs {
 			if !anyMatch(g) {
 				out = append(out, fmt.Sprintf("%s: %s matches no file in the repository today", kv.key, strconv.Quote(g)))

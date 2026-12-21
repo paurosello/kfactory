@@ -45,7 +45,7 @@ func (o options) labels(d *definition.Definition) ([]string, error) {
 	existing := strings.Split(string(data), "\n")
 	l := d.Labels
 	var missing []string
-	for _, name := range []string{l.Trigger, l.Ready, l.NeedsInfo, l.NeedsHuman, l.Preview} {
+	for _, name := range []string{l.Trigger, l.Ready, l.NeedsInfo, l.NeedsHuman} {
 		if slices.ContainsFunc(existing, func(s string) bool { return strings.EqualFold(s, name) }) {
 			continue
 		}

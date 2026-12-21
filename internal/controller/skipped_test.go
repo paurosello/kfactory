@@ -143,7 +143,7 @@ func TestSkippedStep(t *testing.T) {
 	skipped := st(stateSkipped, "skipped")
 	unsettled := skipped
 	unsettled.Unsettled = true
-	late := map[string]StatusView{cRoute: st("success", "class=low preview=no", now0-1801)}
+	late := map[string]StatusView{cRoute: st("success", "class=low", now0-1801)}
 	view := func(route map[string]StatusView, ci, scan StatusView) View {
 		statuses := merged(route, map[string]StatusView{"ci": ci, "security-scan": scan})
 		if ci.State == "" {
@@ -163,12 +163,6 @@ func TestSkippedStep(t *testing.T) {
 	check(t, view(late, st("success", ""), unsettled), "finish", handoff(skipReason))
 	check(t, view(late, st("pending", ""), skipped), "finish", handoff(skipReason+"; no result within 1800s: ci"))
 	check(t, view(late, StatusView{}, skipped), "finish",
-		handoff(skipReason+"; no result within 1800s: ci never reported; check the configured names and CI or preview provider"))
+		handoff(skipReason+"; no result within 1800s: ci never reported; check the configured names and CI"))
 	check(t, view(late, st("failure", ""), skipped), "author_turn")
-
-	// The preview is a required result as well once the route asks for it.
-	passed := merged(green, map[string]StatusView{cRoute: st("success", "class=normal preview=yes"), "kfactory/security": st("success", ""),
-		"kfactory/acceptance-tester": st("success", ""), "argocd/preview": skipped})
-	check(t, readyView(d, passed, withInputs(inputs), withPR(prv(func(p *PRView) { p.Labels = []string{"preview"} }))), "finish",
-		handoff(strings.Replace(skipReason, "security-scan", "argocd/preview", 1)))
 }

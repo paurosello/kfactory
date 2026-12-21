@@ -6,20 +6,20 @@ weight: 30
 # Routing and classes
 
 Every pull request head gets a **route**: a **class** that says how careful the path to merge
-must be, and whether it needs a **preview** deployment. The route is published as the commit
-status `kfactory/route` with a description like `class=low preview=no`.
+must be. The route is published as the commit status `kfactory/route` with a description like
+`class=low`.
 
 ## Classes
 
-| Class | Rank | Meaning | Preview |
-| --- | --- | --- | --- |
-| `low` | 0 | Harmless edits or narrow, well-tested fixes | optional |
-| `security-patch` | 0 | One existing dependency updated to address a published vulnerability | optional |
-| `normal` | 1 | Features, interfaces and other behavior changes | yes |
-| `sensitive` | 2 | Changes to trust, permissions, secrets, build integrity or other dependencies | yes |
+| Class | Rank | Meaning |
+| --- | --- | --- |
+| `low` | 0 | Harmless edits or narrow, well-tested fixes |
+| `security-patch` | 0 | One existing dependency updated to address a published vulnerability |
+| `normal` | 1 | Features, interfaces and other behavior changes |
+| `sensitive` | 2 | Changes to trust, permissions, secrets, build integrity or other dependencies |
 
 Only `low` and `security-patch` can [merge automatically](../merging), and only when
-the operator enables them. A match in `preview_paths` always requires a preview.
+the operator enables them.
 
 ## How a diff is classified
 
@@ -49,8 +49,8 @@ acceptance criteria. With the starter's policy:
 | Include a new package or unrelated code in that update | sensitive | Changes more than the vulnerable version |
 
 The router can select **security-patch** from a low floor when all files are modified.
-It can always raise risk or request a preview. The server enforces the floor and required
-preview. No onboarding inventory of security code or dependency files is needed.
+It can always raise risk. The server enforces the floor. No onboarding inventory of
+security code or dependency files is needed.
 
 Without a `route` stage, the controller uses the rules alone. A small change also needs
 all paths in `low.paths`, a match in `low.test_paths`, or `bugfix_needs_test: false` to

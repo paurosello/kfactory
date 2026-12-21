@@ -98,8 +98,8 @@ external command has a 30 second limit. Exit code 1 on errors, 0 on warnings alo
 kfactory plan [--files a,b] [--diff RANGE] [--issue N] [--repo OWNER/REPO] [root]
 ```
 
-Runs the [policy classifier](../../concepts/routing) and prints the floor class, preview
-requirement and reasons. No agent runs.
+Runs the [policy classifier](../../concepts/routing) and prints the floor class
+and reasons. No agent runs.
 
 | Flag | Meaning |
 | --- | --- |
@@ -109,7 +109,7 @@ requirement and reasons. No agent runs.
 | `--repo` | GitHub repository for `--issue` |
 
 For example, `kfactory plan --files main.go --files main.go,main_test.go` prints one
-line per scenario with its floor, preview requirement and reasons. A single scenario
+line per scenario with its floor and reasons. A single scenario
 also lists checks and reviewers. Invalid paths reject the whole batch.
 
 With a `route` stage, the plan reports the floor before patch inspection. A small
@@ -153,7 +153,7 @@ policy includes the policy's default test paths even when the controller omits t
 ```sh
 kfactory onboard --json [--github] [root]
 kfactory onboard --json --include 'src/**/*.py' --find 'session|permission' [root]
-kfactory onboard --json --expect 'sensitive:true:.kfactory/factory.yaml' --expect 'low:false:README.md' [root]
+kfactory onboard --json --expect 'sensitive:.kfactory/factory.yaml' --expect 'low:README.md' [root]
 ```
 
 With `--json`, onboarding is local by default. It never creates labels or runs project tools.
@@ -170,10 +170,10 @@ proposes the starter `factory.yaml`; create the files with `kfactory init`.
   `--include` for a separate search of tracked source. Choose non-secret files. It returns up
   to 20 lines, each clipped to 160 characters. Binary files, symlinks and files over 1 MiB
   are skipped. Inspect the reported skip count and narrow truncated searches.
-- Repeat `--expect CLASS:PREVIEW:PATH[,PATH]` for independent changes of one added line
-  per file. Use true or false for preview. Put the primary file first to detect a companion
+- Repeat `--expect CLASS:PATH[,PATH]` for independent changes of one added line
+  per file. Put the primary file first to detect a companion
   masking missing protection. Prefix the specification with `?` for a hypothetical change.
-  Missing real paths, mismatched classes and unexpected preview decisions return exit 1
+  Missing real paths and mismatched classes return exit 1
   with the exceptions. The report counts passed cases and shows actual floors for real scenarios, including zero counts. Use `plan` for full individual reasons.
 
 ## web
@@ -254,7 +254,7 @@ kfactory llm docs contract --toc
 kfactory llm docs contract --section stages
 kfactory llm commands config resolve
 kfactory llm config policy
-kfactory llm search "preview"
+kfactory llm search "branch protection"
 kfactory llm full
 ```
 

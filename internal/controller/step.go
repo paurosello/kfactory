@@ -125,25 +125,22 @@ type View struct {
 type Action string
 
 const (
-	actionAddPreviewLabel    Action = "add_preview_label"
-	actionRemovePreviewLabel Action = "remove_preview_label"
-	actionAuthorTurn         Action = "author_turn"
-	actionCleanup            Action = "cleanup"
-	actionFinish             Action = "finish"
-	actionGather             Action = "gather"
-	actionGiveUp             Action = "give_up"
-	actionResumeDelivery     Action = "resume_delivery"
-	actionSetRoute           Action = "set_route"
-	actionSpecTurn           Action = "spec_turn"
-	actionStartReviewers     Action = "start_reviewers"
-	actionStartRouter        Action = "start_router"
-	actionUpdateBranch       Action = "update_branch"
-	actionWait               Action = "wait"
+	actionAuthorTurn     Action = "author_turn"
+	actionCleanup        Action = "cleanup"
+	actionFinish         Action = "finish"
+	actionGather         Action = "gather"
+	actionGiveUp         Action = "give_up"
+	actionResumeDelivery Action = "resume_delivery"
+	actionSetRoute       Action = "set_route"
+	actionSpecTurn       Action = "spec_turn"
+	actionStartReviewers Action = "start_reviewers"
+	actionStartRouter    Action = "start_router"
+	actionUpdateBranch   Action = "update_branch"
+	actionWait           Action = "wait"
 )
 
 // Step is next_step's answer. Action is one of wait, cleanup, give_up, spec_turn, author_turn,
-// start_router, set_route, add_preview_label, remove_preview_label, start_reviewers, gather,
-// update_branch, finish;
+// start_router, set_route, start_reviewers, gather, update_branch, finish;
 // the other fields are set as each action needs them.
 type Step struct {
 	Action Action
@@ -194,19 +191,7 @@ func nextStep(v View) Step {
 		}
 		return Step{Action: actionCleanup, Reason: reason}
 	}
-	// The preview deploys a head only after every security reviewer passed that head. A label
-	// left from an earlier head, or one the route no longer asks for, comes off before anything
-	// else: also while the author's turn runs, or the issue is with a person.
-	securityPassed := true
-	for _, r := range d.securityReviewers() {
-		if verdictOf(v.Statuses["kfactory/"+r].State) != "pass" {
-			securityPassed = false
-		}
-	}
 	route := parseRoute(v.Statuses[cRoute].Description)
-	if pr != nil && slices.Contains(pr.Labels, names.Preview) && (route == nil || !route.Preview || !securityPassed) {
-		return Step{Action: actionRemovePreviewLabel}
-	}
 	// A published decision can still need delivery, even after the hand-off label
 	// was added. Never resume approval or merge from a status.
 	if pr != nil && slices.Contains(labels, names.Trigger) {
@@ -348,7 +333,7 @@ func nextStep(v View) Step {
 	}
 
 	// 4. checks
-	if s, done := awaitChecks(v, rnd, route, nil, d.Checks.Required, statuses[cRoute].Since, ""); !done {
+	if s, done := awaitChecks(v, rnd, route); !done {
 		return s
 	}
 
@@ -379,10 +364,6 @@ func nextStep(v View) Step {
 			changes = append(changes, rv.Role)
 		}
 	}
-	// 5a. preview: once every security reviewer passed this head, even while others still review
-	if route.Preview && securityPassed && !slices.Contains(pr.Labels, names.Preview) {
-		return Step{Action: actionAddPreviewLabel}
-	}
 	if len(none) > 0 {
 		return waitAt("review", "ReviewsPending", "waiting for "+strings.Join(none, ", ")+" review")
 	}
@@ -392,46 +373,29 @@ func nextStep(v View) Step {
 		return nextRound(v, rnd, route, verdicts, "changes from "+strings.Join(changes, " and ")+" review")
 	}
 
-	// 6a. the preview, timed from when it could start: the last security verdict, or the last
-	// required check without a security reviewer
-	if route.Preview {
-		since := statuses[cRoute].Since
-		contexts := append([]string{}, d.Checks.Required...)
-		for _, r := range d.securityReviewers() {
-			contexts = append(contexts, "kfactory/"+r)
-		}
-		for _, c := range contexts {
-			since = max(since, statuses[c].Since)
-		}
-		if s, done := awaitChecks(v, rnd, route, verdicts, []string{d.Checks.Preview}, since, d.Checks.Preview); !done {
-			return s
-		}
-	}
-
 	// 7. every review pass
 	return finish(v, rnd, route, verdicts, "", nil)
 }
 
-// awaitChecks waits for contexts to succeed, counting the checks time limit from since.
-// A failure requests another round; one of held is not final until the time limit (a new head
-// can carry the previous head's failure for a few seconds, and a late image gives failure first
-// and success later). A skipped check never ran: it does not pass, and as the author can often
-// not change that, it goes to a person instead of asking for a round. That waits until every
-// other context has its result, because a failure still goes to the author first. done is true
-// when every context succeeded.
-func awaitChecks(v View, rnd int, route *Route, verdicts merge.Verdicts, checks []string, since float64, held string) (Step, bool) {
+// awaitChecks waits for the required checks to succeed, counting the checks time limit from the
+// route status. A failure requests another round. A skipped check never ran: it does not pass,
+// and as the author can often not change that, it goes to a person instead of asking for a
+// round. That waits until every other check has its result, because a failure still goes to the
+// author first. done is true when every check succeeded.
+func awaitChecks(v View, rnd int, route *Route) (Step, bool) {
+	checks, since := v.Definition.Checks.Required, v.Statuses[cRoute].Since
 	checksTimeout := v.Definition.Limits.ChecksTimeoutSeconds
 	state := func(c string) string { return v.Statuses[c].State }
 	timedOut := v.Now-since > float64(checksTimeout)
 	var bad, waitingFor, skipped []string
 	for _, c := range checks {
 		s := state(c)
-		if (s == "failure" || s == "error") && (timedOut || c != held) {
+		if s == "failure" || s == "error" {
 			bad = append(bad, c)
 		}
 	}
 	if len(bad) > 0 {
-		return nextRound(v, rnd, route, verdicts, "failed: "+strings.Join(bad, ", ")), false
+		return nextRound(v, rnd, route, nil, "failed: "+strings.Join(bad, ", ")), false
 	}
 	for _, c := range checks {
 		switch s := v.Statuses[c]; {
@@ -447,7 +411,7 @@ func awaitChecks(v View, rnd int, route *Route, verdicts merge.Verdicts, checks 
 	}
 	skip := fmt.Sprintf("required check skipped: %s; a check that never ran does not count as passed", strings.Join(skipped, ", "))
 	if len(waitingFor) == 0 {
-		return finish(v, rnd, route, verdicts, skip, nil), false
+		return finish(v, rnd, route, nil, skip, nil), false
 	}
 	if timedOut {
 		var missing []string
@@ -461,14 +425,14 @@ func awaitChecks(v View, rnd int, route *Route, verdicts merge.Verdicts, checks 
 			reasons = append(reasons, skip)
 		}
 		if len(missing) > 0 {
-			reasons = append(reasons, fmt.Sprintf("no result within %ds: %s never reported; check the configured names and CI or preview provider", checksTimeout, strings.Join(missing, ", ")))
+			reasons = append(reasons, fmt.Sprintf("no result within %ds: %s never reported; check the configured names and CI", checksTimeout, strings.Join(missing, ", ")))
 		} else if len(skipped) > 0 {
 			reasons = append(reasons, fmt.Sprintf("no result within %ds: %s", checksTimeout, strings.Join(waitingFor, ", ")))
 		}
 		if len(reasons) > 0 {
-			return finish(v, rnd, route, verdicts, strings.Join(reasons, "; "), nil), false
+			return finish(v, rnd, route, nil, strings.Join(reasons, "; "), nil), false
 		}
-		return nextRound(v, rnd, route, verdicts,
+		return nextRound(v, rnd, route, nil,
 			fmt.Sprintf("no result within %ds: ", checksTimeout)+strings.Join(waitingFor, ", ")), false
 	}
 	s := waitAt("checks", "ChecksPending", "waiting for "+strings.Join(waitingFor, ", "))
@@ -503,10 +467,6 @@ func finish(v View, rnd int, route *Route, verdicts merge.Verdicts, handoff stri
 		return Step{Action: actionGather}
 	}
 	d := v.Definition
-	required := append([]string{}, d.Checks.Required...)
-	if route.Preview {
-		required = append(required, d.Checks.Preview)
-	}
 	if verdicts == nil {
 		verdicts = merge.Verdicts{}
 		for _, r := range d.Stages.Review {
@@ -517,7 +477,7 @@ func finish(v View, rnd int, route *Route, verdicts merge.Verdicts, handoff stri
 	for c, s := range v.Statuses {
 		states[c] = s.State
 	}
-	mview := merge.View{Class: route.Class, Head: v.PR.Head, Statuses: states, Required: required,
+	mview := merge.View{Class: route.Class, Head: v.PR.Head, Statuses: states, Required: d.Checks.Required,
 		Verdicts: verdicts, SecurityReviewers: d.securityReviewers(),
 		Rounds: rnd, MaxRounds: d.Limits.Rounds, Behind: inputs.Behind, SecurityPatch: inputs.SecurityPatch,
 		SecurityFindings: inputs.SecurityFindings}

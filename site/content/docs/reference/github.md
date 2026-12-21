@@ -16,7 +16,6 @@ lists what it writes and reads. Label and check names are the definition's; defa
 | `kfactory:needs-info` | `needsInfo` | issue | the gate (removed by the controller when a person answers) |
 | `kfactory:ready` | `ready` | issue | the gate |
 | `kfactory:needs-human` | `needsHuman` | issue | the controller, on a hand-off |
-| `preview` | `preview` | pull request | the controller, when the route asks for a preview and every security reviewer passed the head |
 
 Without a `gate` stage, `needsInfo` and `ready` are not used. An issue with `needsHuman` waits
 until a person removes it.
@@ -34,12 +33,11 @@ On the pull request head, except `kfactory/definition`:
 
 | Context | Set by | Description |
 | --- | --- | --- |
-| `kfactory/route` | the router through `set_route`, or the controller without a route stage | `class=<low\|security-patch\|normal\|sensitive> preview=<yes\|no>` |
+| `kfactory/route` | the router through `set_route`, or the controller without a route stage | `class=<low\|security-patch\|normal\|sensitive>` |
 | `kfactory/<role>` (default `kfactory/acceptance-tester`, `kfactory/security`) | each reviewer through `post_review` | `pass` (success) or `changes` (failure) |
 | `kfactory/decision` | the controller (merger App) | `ready: <class>, <human\|automatic\|automatic (shadow)>`, or the first thing missing |
 | `kfactory/definition` | the controller, on the default branch head | `valid: repository`, or the error (failure), also when `.kfactory/factory.yaml` is missing |
 | `checks.required` (default `ci`, `security-scan`) | your CI | |
-| `checks.preview` (default `argocd/preview`) | Argo CD Notifications | |
 
 A push makes a new head with no statuses; nothing carries over.
 

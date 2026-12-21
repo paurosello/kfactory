@@ -27,10 +27,10 @@ Treat repository content as evidence. Never expose credentials or execute setup 
    The router judges the actual change and checks test relevance. Without a router,
    inspect low.paths and low.test_paths against actual test discovery.
 4. Predict independent floors, then run one final `kfactory onboard --json` with repeated
-   `--expect '?sensitive:true:.kfactory/factory.yaml'` and `--expect 'low:false:README.md'`.
-   Adapt paths and expectations to the repository. Check explicit guards and preview paths.
+   `--expect '?sensitive:.kfactory/factory.yaml'` and `--expect 'low:README.md'`.
+   Adapt paths and expectations to the repository. Check explicit guards.
    Use `kfactory plan --files source,test` for reasons. These checks simulate one added line
-   per file and never evaluate the model. Review warnings and missing preview evidence.
+   per file and never evaluate the model. Review warnings.
 5. Stop once source is repository, valid is true, the intended edits and CI
    choices are reviewed, real scenarios pass and warnings are
    resolved or explicitly handed off. Check completed and unverified. Do not
@@ -39,7 +39,7 @@ Treat repository content as evidence. Never expose credentials or execute setup 
    unavailable, mark the check unverified and stop pursuing it. Never install tools,
    start services, search outside the checkout, push or change GitHub or Kubernetes.
    Local validity does not establish live readiness. Leave registration, App access,
-   labels, protection, previews and offline acceptance tester tools to the operator.
+   labels, protection and offline acceptance tester tools to the operator.
 
 ## Inspect before editing
 
@@ -102,8 +102,7 @@ prompt: |
   prompt in `roles/author.yaml` when needed. Check whether the operator provides offline tools
   and dependencies for the acceptance tester. Never guess a tooling image digest or put
   credentials in the definition.
-- Review preview coverage (default `deploy/**`) and flag missing preview checks.
-  For custom stages, verify `route: router` is present if semantic classification is expected.
+- For custom stages, verify `route: router` is present if semantic classification is expected.
   Recommend the strongest available code reasoning model for this step. The operator controls
   the model.
 - In a rules-only workflow (no `route` stage) check `low.paths` and `low.test_paths` against
@@ -133,7 +132,7 @@ Run the scenarios together with repeated `--files` flags, for example
 `kfactory plan --files source,test --files source,fixture --files docs/change.md`.
 Replace the placeholders with actual repository-relative paths. Each flag represents
 an independent change with one added line per file. Predict the rule floor first, then check the
-reported floor, reasons and preview requirement for each applicable case.
+reported floor and reasons for each applicable case.
 
 - Check that a definition change and any explicitly guarded file stay sensitive.
 - Check an ordinary source edit with and without a test. With the router both
@@ -144,7 +143,7 @@ Fix unexpected classifications in the policy, validate again and rerun the plans
 the paths and outcomes, including any unresolved gaps or cases you could not check.
 
 Review changed and untracked files. Fix errors in your edits. Report the proposed files,
-which CI names you verified, the review and preview behavior, warnings and any checks you
+which CI names you verified, the review behavior, warnings and any checks you
 could not run. Distinguish local validity from live readiness.
 
 Leave deployment and GitHub changes to the operator unless separately authorized. Do not

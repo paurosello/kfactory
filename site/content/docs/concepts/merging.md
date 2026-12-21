@@ -75,7 +75,7 @@ The proof bundle is a comment on the pull request, written by the author App:
 | What was done, per round | Each commit title and short SHA, grouped by its `Kfactory-Round` trailer |
 | Verdicts | Each reviewer's verdict, the head it reviewed and a link to the review |
 | Statuses on this head | Every commit status context, its state and description |
-| Route | Class, preview and the route status, plus the preview URL if `checks.previewUrl` is set |
+| Route | Class and the route status |
 | Merge decision | Route, ready, and the reasons |
 | The author declined round N | Only after a decline: the author's reason, quoted |
 

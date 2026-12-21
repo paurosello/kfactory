@@ -7,12 +7,8 @@ labels:
   needsInfo: kfactory:needs-info
   ready: kfactory:ready
   needsHuman: kfactory:needs-human
-  # The preview cluster's manifests must use the same name (preview/applicationset.yaml filters on it).
-  preview: preview
 checks:
   required: [ci, security-scan]
-  # The preview cluster's manifests must use the same name (preview/notifications.yaml sets it).
-  preview: argocd/preview
 limits:
   rounds: 3
   checksTimeoutSeconds: 1800
