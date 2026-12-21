@@ -55,8 +55,10 @@ spec:
       caCertificateRefs: [{kind: ConfigMap, name: kfactory-substrate-ca, key: ca.crt}]
       sni: {{ .Values.substrate.idp.host }}
 ---
-{{- /* The CA: substrate.caBundle if set, otherwise copied from the cluster's trust bundle. `helm
-       template` cannot read the cluster, so it renders a placeholder instead of failing. */}}
+{{- /* The CA: substrate.caBundle if set, otherwise copied from the cluster's trust bundle. Rendering
+       without the cluster (Argo CD, `helm template`, a client dry run) cannot copy it and fails,
+       unless substrate.allowPlaceholderCA asks for a placeholder. `helm lint` sets neither
+       IsInstall nor IsUpgrade and gets the placeholder too. */}}
 {{- $ca := .Values.substrate.caBundle }}
 {{- $onCluster := lookup "v1" "Namespace" "" "kube-system" }}
 {{- if and (not $ca) $onCluster }}
@@ -67,6 +69,9 @@ spec:
 {{- end }}
 {{- $ca = $bundle.spec.trustBundle }}
 {{- end }}
+{{- if and (not $ca) (or .Release.IsInstall .Release.IsUpgrade) (not .Values.substrate.allowPlaceholderCA) }}
+{{- fail (printf "substrate.caBundle is required when the chart is rendered without access to the cluster, as Argo CD, helm template and helm --dry-run=client do: the CA cannot be copied from ClusterTrustBundle %q, and without it the MCP server denies every tool call. Set substrate.caBundle to the PEM in that bundle's spec.trustBundle, or render with --dry-run=server. Only to check the chart offline, set substrate.allowPlaceholderCA=true and do not apply the output." .Values.substrate.trustBundle) }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -75,4 +80,4 @@ metadata:
   labels: {{- include "kfactory.labels" . | nindent 4 }}
 data:
   ca.crt: |
-    {{- $ca | default "# filled at install time from the ClusterTrustBundle" | nindent 4 }}
+    {{- $ca | default "# placeholder, not a CA: rendered without the cluster. Do not apply." | nindent 4 }}

@@ -49,6 +49,9 @@ If Substrate rotates its CA, run `helm upgrade` again, then:
 kubectl -n kfactory rollout restart deploy/kfactory-mcp-server
 ```
 
+With `substrate.caBundle` set, as every [Argo CD](../platform#substrates-ca) install needs, `helm
+upgrade` alone does not refresh the CA: put the new PEM in the values first.
+
 ## Uninstall
 
 1. Scale the controller to 0.

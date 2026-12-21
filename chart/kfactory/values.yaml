@@ -97,9 +97,16 @@ substrate:
   issuer: https://idp.ate-system.svc
   idp: {host: idp.ate-system.svc, port: 443, jwksPath: /openid/v1/jwks}
   # The ClusterTrustBundle with the CA that signs the issuer's certificate. It is copied into a
-  # ConfigMap at install and upgrade. Set caBundle (PEM) to skip the lookup.
+  # ConfigMap at install and upgrade. Set caBundle (PEM) to skip the lookup. caBundle is required
+  # when the chart is rendered without the cluster, as Argo CD and `helm template` do, and must
+  # then be updated when the CA rotates. A CA certificate is public, not a secret. Read it with
+  #   kubectl get clustertrustbundles.certificates.k8s.io <trustBundle> -o jsonpath='{.spec.trustBundle}'
   trustBundle: "servicedns.podcert.ate.dev:identity:primary-bundle"
   caBundle: ""
+  # Only for checking the chart offline: without caBundle, render a placeholder in place of the CA
+  # instead of failing. Never apply that output: the MCP server would deny every tool call. An
+  # install that reaches the cluster still copies the CA.
+  allowPlaceholderCA: false
   workerPool:
     # Sandboxes at once. A busy issue holds the author and one per reviewer of the definition's
     # review stage (three with the starter definition that kfactory init writes).

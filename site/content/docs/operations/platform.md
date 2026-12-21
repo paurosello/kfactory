@@ -28,8 +28,8 @@ inventory apart from repositories that agents can edit.
    isolation, the Substrate namespace policy. Distribute templates and Harnesses to each
    namespace first, since references resolve locally.
 2. Copy `chart/kfactory-platform/values.example.yaml` outside the checkout and set the source,
-   revision, image and App metadata. Keep credentials in Secrets: values in Applications are
-   visible to anyone who can read them.
+   revision, image, App metadata and [Substrate's CA](#substrates-ca). Keep credentials in
+   Secrets: values in Applications are visible to anyone who can read them.
 3. Define shared `defaults` and named `profiles`. Each profile is a set of `kfactory` Helm
    values merged over the defaults. Use a new profile name to roll a change out gradually.
 4. Register each repository by namespace:
@@ -55,6 +55,40 @@ kfactory doctor --cluster --namespace factory-orders --repo example-org/orders
 The chart enables neither automatic sync nor cascading deletion. Removing a registration
 leaves the workloads running: drain active work and uninstall first. Never reuse a namespace
 for another repository while the old state remains.
+
+## Substrate's CA
+
+The gateway and the MCP server verify Substrate's identity provider with its CA. A Helm install
+copies the CA from the cluster. Argo CD renders without cluster access, so set it as
+`substrate.caBundle`, normally in `defaults`. The platform chart refuses a registration whose
+defaults and profile set none. Read the PEM from the cluster that runs the factories:
+
+```sh
+kubectl get clustertrustbundles.certificates.k8s.io \
+  servicedns.podcert.ate.dev:identity:primary-bundle -o jsonpath='{.spec.trustBundle}'
+```
+
+The name is the default of `substrate.trustBundle`; use yours if you set another. kubectl picks
+the API version the cluster serves (`v1`, else `v1beta1`). Copy the whole output:
+
+```yaml
+defaults:
+  substrate:
+    caBundle: |
+      -----BEGIN CERTIFICATE-----
+      REPLACE-WITH-THE-CA-OF-YOUR-CLUSTER
+      -----END CERTIFICATE-----
+```
+
+A CA certificate is public, so it may appear in an Application. Nothing refreshes this copy. When
+Substrate rotates its CA, read the bundle again, update `caBundle`, upgrade the platform
+release and sync each Application, then restart the MCP server in each namespace:
+
+```sh
+kubectl -n factory-orders rollout restart deploy/kfactory-mcp-server
+```
+
+Never set `substrate.allowPlaceholderCA` here: it is for checking the kfactory chart offline.
 
 ## Shared Harness and models
 
