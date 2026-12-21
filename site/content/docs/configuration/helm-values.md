@@ -32,6 +32,9 @@ The chart refuses to install, with a message naming the value, until these are s
 You also create the Secrets the values name: the three GitHub App private keys and the model
 provider's API key. The chart never creates a Secret.
 
+An App ID may be written with or without quotes. The chart refuses one that is not a positive
+whole number in plain digits.
+
 ## GitHub
 
 | Key | Default | Description |
