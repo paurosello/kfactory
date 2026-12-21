@@ -82,7 +82,6 @@ type Policy struct {
 	ProtectedPaths      []string
 	SensitivePaths      []string
 	DependencyManifests []string
-	PreviewPaths        []string
 	Low                 LowRule
 }
 
@@ -100,7 +99,6 @@ type Definition struct {
 	SourceSHA            string
 	Labels               []Label
 	ChecksRequired       []string
-	ChecksPreview        string
 	Rounds               *int64
 	ChecksTimeoutSeconds *int64
 	ReplyWaitSeconds     *int64
@@ -291,7 +289,6 @@ func parseDefinition(text string) (*Definition, error) {
 		SourceKind:           str(v, "source", "kind"),
 		SourceSHA:            str(v, "source", "sha"),
 		ChecksRequired:       strs(get(v, "checks", "required")),
-		ChecksPreview:        str(v, "checks", "preview"),
 		Rounds:               integer(get(v, "limits", "rounds")),
 		ChecksTimeoutSeconds: integer(get(v, "limits", "checksTimeoutSeconds")),
 		ReplyWaitSeconds:     integer(get(v, "limits", "replyWaitSeconds")),
@@ -330,7 +327,6 @@ func parseDefinition(text string) (*Definition, error) {
 		ProtectedPaths:      strs(get(policy, "protected_paths")),
 		SensitivePaths:      strs(get(policy, "sensitive_paths")),
 		DependencyManifests: strs(get(policy, "dependency_manifests")),
-		PreviewPaths:        strs(get(policy, "preview_paths")),
 		Low: LowRule{
 			MaxFiles:        integer(get(low, "max_files")),
 			MaxLines:        integer(get(low, "max_lines")),

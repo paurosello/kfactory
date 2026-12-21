@@ -13,8 +13,8 @@ holds the same list with comments, and
 is a starting point for your own file.
 
 > [!NOTE]
-> **What is not a value.** Labels, required checks, the preview context, the round limit and
-> the checks timeout are part of the [repository definition](../definition), read from
+> **What is not a value.** Labels, required checks, the round limit and the checks
+> timeout are part of the [repository definition](../definition), read from
 > `.kfactory/factory.yaml` on the default branch. What the factory *does* lives in the
 > repository; what it *may do* (tokens, merge rules, timeouts, models) lives here.
 
@@ -39,7 +39,7 @@ whole number in plain digits.
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `github.repositories` | `[]` | The repositories this install works on, each `owner/name`, all of one owner. All four GitHub Apps are installed on each, and the token Secrets cover every one of them. |
+| `github.repositories` | `[]` | The repositories this install works on, each `owner/name`, all of one owner. All three GitHub Apps are installed on each, and the token Secrets cover every one of them. |
 | `github.apiUrl` | `https://api.github.com` | GitHub REST base URL. GraphQL is `<apiUrl>/graphql`. |
 | `github.apps.author.appId` | `""` | ID of the author App. |
 | `github.apps.author.botLogin` | `""` | The author App's login as it appears on comments, `<app-slug>[bot]`. Only its "Acceptance criteria" comment counts; empty means criteria are never found. |
@@ -201,11 +201,10 @@ stepModels:
 | `controller.maxAttempts` | `3` | Sessions per turn before the Agent is Failed and the issue goes to a person. |
 | `controller.retryBackoffSeconds` | `60` | Wait before a retry. Doubles with every attempt. |
 
-## Checks and merge
+## Merge
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `checks.previewUrl` | `""` | Preview URL shown in the proof bundle. `{number}` is the pull request number, `{owner}` and `{repo}` its repository (`{repo}` without the owner). Empty means no URL. |
 | `merge.autoClasses` | `[]` | Classes the controller merges by itself: `low`, `security-patch`, or both. Empty means a person merges everything and `kfactory/decision` records `automatic (shadow)` where the factory would have merged. This is the only switch for the automatic route. See [Automatic merging](../../concepts/merging#the-automatic-route). |
 
 ## MCP server

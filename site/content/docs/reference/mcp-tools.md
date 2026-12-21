@@ -29,7 +29,7 @@ missing or invalid, every tool answers "the factory definition is not loaded yet
 | `resolve_base` | author | `resolutions` | In a conflict round, map every path from `get_feedback.base_conflicts.files` to the full merged text. Returns the merge commit and round. |
 | `decline` | author | `reason` | Round 2 or later, once per round: comments **kfactory author: no change in round N** with the reason (at most 2000 characters) |
 | `get_pr` | router, reviewer | none | The pull request and diff, the issue, the accepted criteria, the caller's role, and for the router the policy floor, previous paths and up to 64 KiB of patches per head. Incomplete evidence requires human review. |
-| `set_route` | router | `route_class`, `preview`, `reasons` | Applies the [route rules](../../concepts/routing#the-router) and sets `kfactory/route`; once per head |
+| `set_route` | router | `route_class`, `reasons` | Applies the [route rules](../../concepts/routing#the-router) and sets `kfactory/route`; once per head |
 | `read_security_source` | security reviewer | `url` | Reads a public advisory, release or commit without App credentials. |
 | `post_review` | reviewer | `body`, `verdict` (`pass` or `changes`), `comments`, optional `verified_patch` | Posts a review (always as a comment) and sets `kfactory/<role>`; once per head and role |
 

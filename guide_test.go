@@ -86,7 +86,7 @@ func TestOfflineOnboarding(t *testing.T) {
 	if !bytes.Equal(cfg.Defaults, want) || !slices.Contains(cfg.Fields["policy.low"], "test_paths") {
 		t.Fatal("policy drift")
 	}
-	hits := query(t, "search", "PrEvIeW").Matches
+	hits := query(t, "search", "BrAnCh PrOtEcTiOn").Matches
 	if len(hits) == 0 || len(hits) > 20 {
 		t.Fatal(len(hits))
 	}

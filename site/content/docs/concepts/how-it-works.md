@@ -49,9 +49,9 @@ Each issue moves through the definition's stages, in this fixed order:
 | --- | --- | --- |
 | `gate` | no | A gate agent reads the issue. It either asks questions (`kfactory:needs-info`) or posts the acceptance criteria (`kfactory:ready`). |
 | `author` | yes | An author agent implements the criteria and submits one commit per round to `kfactory/issue-<n>`, opening a draft pull request in round 1. |
-| `route` | no | The default router reads the patches, classifies the change and decides whether to request a preview. Without it, the controller sets the route from the policy alone. |
+| `route` | no | The default router reads the patches and classifies the change. Without it, the controller sets the route from the policy alone. |
 | `checks` | yes | The controller waits for the required checks. |
-| `review` | no | 0 to 6 reviewer agents run together on the pull request head; each posts a verdict. When the route asks for a preview, it deploys once the security reviewers passed. |
+| `review` | no | 0 to 6 reviewer agents run together on the pull request head; each posts a verdict. |
 | `decide` | yes | The controller takes the merge decision, posts the proof bundle and hands over to a person or merges. |
 
 ## The issue flow, step by step
@@ -66,18 +66,13 @@ Each issue moves through the definition's stages, in this fixed order:
    author round. A required check that never appears by `limits.checksTimeoutSeconds` hands
    the issue to a person.
 5. **Review.** With checks green, one Agent per reviewer starts on that head.
-6. **Preview.** If the route asks for a preview, the controller adds the `preview` label once
-   every security reviewer passed the head, and waits for `checks.preview` before deciding.
-   Agent code never reaches the preview cluster before its security review: a new head loses
-   the label until its own security review passed.
-7. **Another round.** Any `changes` verdict, or a preview that still fails at the deadline,
-   starts the next author round, until `limits.rounds`. In round 2 or later the author may
-   **decline** instead of committing.
-8. **Decide.** Every reviewer at `pass`, the limit reached, or a decline: the controller runs
+6. **Another round.** Any `changes` verdict starts the next author round, until
+   `limits.rounds`. In round 2 or later the author may **decline** instead of committing.
+7. **Decide.** Every reviewer at `pass`, the limit reached, or a decline: the controller runs
    the [merge decision](../merging), writes the proof bundle, takes the pull request out of
    draft and publishes `kfactory/decision`. Then it either requests a review from the person who
    applied the label or, on the automatic route, merges.
-9. **Cleanup.** When the pull request is merged or closed, or the issue is closed, every Agent
+8. **Cleanup.** When the pull request is merged or closed, or the issue is closed, every Agent
    of the issue is deleted, sessions first.
 
 A push creates a new head with no statuses: nothing carries over, and the head is routed,
