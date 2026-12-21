@@ -271,6 +271,14 @@ func TestNextStepTable(t *testing.T) {
 		check(t, readyView(d, merged(routed, green, map[string]StatusView{"kfactory/security": st("success", "")}), previewPR),
 			"remove_preview_label")
 	})
+	t.Run("test_stale_preview_label_removed_before_anything_else", func(t *testing.T) {
+		// a new head from a running author turn, or from a person's push, has no statuses yet
+		busy := withAgents(map[string]AgentSummary{"author": ag("author", "TurnSent", "round-2", 2, "")})
+		check(t, readyView(d, nil, previewPR, busy), "remove_preview_label")
+		check(t, readyView(d, nil, previewPR, withIssue([]string{"kfactory", "kfactory:ready", "kfactory:needs-human"})), "remove_preview_label")
+		check(t, readyView(d, nil, previewPR, withIssue([]string{"kfactory:ready"})), "remove_preview_label")
+		check(t, readyView(d, map[string]StatusView{cDecision: st("success", "not ready")}, previewPR), "remove_preview_label")
+	})
 	securityPassed := merged(previewRoute, green, map[string]StatusView{"kfactory/security": st("success", "")})
 	running := withAgents(map[string]AgentSummary{"acceptance-tester": ag("acceptance-tester", "TurnSent", "", 0, headH),
 		"security": ag("security", "Done", "", 0, headH)})

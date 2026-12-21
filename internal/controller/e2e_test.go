@@ -211,6 +211,31 @@ func TestEndToEnd(t *testing.T) {
 		h.pollUntil(previewLabelled(w, n), 15)
 	})
 
+	t.Run("test_preview_label_off_before_the_next_round_can_push", func(t *testing.T) {
+		h := newHarness(t)
+		w := h.world
+		n := w.newIssue("", "", "")
+		w.verdicts[[2]string{"acceptance-tester", "1"}] = "changes"
+		w.route = "class=normal preview=yes"
+		w.files = []map[string]any{{"filename": "deploy/service.yaml", "status": "modified", "additions": 1, "deletions": 1}}
+		w.hold = func(agent, text string) bool {
+			return strings.HasPrefix(agent, "author-") && len(w.turns("author")) == 2
+		}
+		h.pollUntil(func() bool { return len(w.turns("author")) == 2 }, 15)
+		if !h.hasLog("step add_preview_label") {
+			t.Fatal("the round-1 head passed its security review and was not previewed")
+		}
+		if previewLabelled(w, n)() {
+			t.Error("the round-2 turn was sent while the pull request carried the round-1 preview label")
+		}
+		// the author submits inside its turn and keeps the turn open
+		w.authorCommit(n, 2)
+		h.poll(4, 15)
+		if previewLabelled(w, n)() {
+			t.Error("an unreviewed head carries the preview label while the author's turn runs")
+		}
+	})
+
 	t.Run("test_preview_failure_then_success_is_not_a_round", func(t *testing.T) {
 		h := newHarness(t)
 		w := h.world
@@ -248,10 +273,10 @@ func TestEndToEnd(t *testing.T) {
 		if !h.hasLog("step author_turn (failed: argocd/preview)") {
 			t.Error(h.tail(10))
 		}
-		// The new head is not deployed before its own security review.
+		// The new head is not deployed before its own security review: the label came off with
+		// the round, before the author could push.
 		h.pollUntil(func() bool { return w.prForIssue(n).Head.SHA != head }, 15)
-		h.pollUntil(func() bool { return !previewLabelled(w, n)() }, 15)
-		if !h.hasLog("step remove_preview_label") {
+		if previewLabelled(w, n)() && w.latest(w.prForIssue(n).Head.SHA)["kfactory/security"] == nil {
 			t.Error(h.tail(10))
 		}
 	})
