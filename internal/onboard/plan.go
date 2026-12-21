@@ -23,6 +23,8 @@ func (p pull) checks() map[string]string {
 	for _, c := range p.StatusCheckRollup {
 		if c.Context != "" {
 			result[c.Context] = c.State
+		} else if c.Conclusion == "SKIPPED" && result[c.Name] != "" {
+			// another run of the name says more than one that never ran
 		} else if c.Conclusion != "" {
 			result[c.Name] = c.Conclusion
 		} else {
@@ -263,6 +265,8 @@ func (i issueView) estimate(d *definition.Definition, p pull) string {
 		case "SUCCESS":
 		case "FAILURE", "ERROR":
 			return "checks, inspect failed check " + name
+		case "SKIPPED":
+			return "checks, required check " + name + " was skipped and does not count as passed; its job must always run"
 		default:
 			return "checks, check whether " + name + " started"
 		}

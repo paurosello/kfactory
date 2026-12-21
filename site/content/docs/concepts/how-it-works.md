@@ -64,7 +64,8 @@ Each issue moves through the definition's stages, in this fixed order:
    controller sets the route from the policy.
 4. **Checks.** The controller waits for `checks.required`. A failed check requests another
    author round. A required check that never appears by `limits.checksTimeoutSeconds` hands
-   the issue to a person.
+   the issue to a person. So does a skipped one, once the other required checks have their
+   results and none failed.
 5. **Review.** With checks green, one Agent per reviewer starts on that head.
 6. **Another round.** Any `changes` verdict starts the next author round, until
    `limits.rounds`. In round 2 or later the author may **decline** instead of committing.
@@ -90,6 +91,7 @@ carries the trailer `Kfactory-Round: <n>`. The issue goes to a person, with the
 | The author declined a round | The new head comes back to a person. |
 | An Agent failed (attempts used up, or not Ready in time) | Nothing automatic. A person takes over or closes the issue. |
 | A required check never appeared before the checks timeout | Fix CI triggers or context names, push, and remove the label. |
+| A required check was skipped | Make its job unconditional or require another check, push, and remove the label. |
 
 ## Agents and sessions
 

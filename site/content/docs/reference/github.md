@@ -42,8 +42,9 @@ On the pull request head, except `kfactory/definition`:
 A push makes a new head with no statuses; nothing carries over.
 
 For each required name, the controller reads every page of check runs and statuses, takes the
-newest status per context, and requires every run and status sharing the name to pass. Failure
-beats pending, which beats success. For factory contexts it checks that the creator is the
+newest status per context, and combines every run and status sharing the name. Failure
+beats pending, which beats success, which beats skipped. A `neutral` check run counts as success.
+A skipped one never ran and does not pass: the issue goes to a person. For factory contexts it checks that the creator is the
 installed App's bot; a check run cannot supply a factory status. A passing reviewer status also
 needs exactly one matching review on the head by the reviewer bot.
 

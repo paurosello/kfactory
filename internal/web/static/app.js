@@ -97,7 +97,7 @@ function runSummary(run) {
   const checks = run.checks;
   const evidence = Object.entries(run.reviews || {}).map(([role, verdict]) => role + " " + verdict);
   if (checks) evidence.unshift("Checks " + checks.passed + " passed, " + checks.failed +
-    " failed, " + checks.pending + " pending");
+    " failed, " + checks.pending + " pending" + (checks.skipped ? ", " + checks.skipped + " skipped" : ""));
   if (evidence.length) box.append(el("div", "details", evidence.join(" · ")));
   const stamps = [["Started", run.startedAt], ["Updated", run.lastTransitionAt],
     ["Handoff", run.firstHandoffAt], ["Deadline", run.deadline], ["Finished", run.completedAt]];

@@ -52,7 +52,7 @@ to take over. Each new head starts again at the route step. Branch protection st
 
 > [!NOTE]
 > Use distinct job names for required checks. A failed or pending result still blocks the decision
-> when another run of the same name succeeds. Reserve factory contexts for the Apps that write
+> when another run of the same name succeeds. A skipped check never counts as passed. Reserve factory contexts for the Apps that write
 > them: the controller checks the creator of every factory status against the App bot logins.
 
 ## `kfactory/decision`

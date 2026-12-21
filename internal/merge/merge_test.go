@@ -212,7 +212,7 @@ func TestReasonTexts(t *testing.T) {
 
 func TestExhaustive(t *testing.T) {
 	classes := []string{"low", "security-patch", "normal", "sensitive", ""}
-	states := []string{"success", "failure", "pending", ""}
+	states := []string{"success", "failure", "pending", "skipped", ""}
 	verdicts := []string{"pass", "changes", ""}
 	patches := []*policy.SecurityCheck{nil, {OK: true, Reasons: []string{}}, {OK: false, Reasons: []string{"no"}}}
 	n := 0
@@ -262,7 +262,7 @@ func TestExhaustive(t *testing.T) {
 			}
 		}
 	}
-	if n != 5*4*3*3*2*2*3*3*2 {
+	if n != 5*5*3*3*2*2*3*3*2 {
 		t.Fatalf("%d combinations", n)
 	}
 }

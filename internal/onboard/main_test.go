@@ -121,6 +121,22 @@ esac
 	if s := invoke(t, 0, "explain", "--repo", "example/shop", "1", root); !strings.Contains(s, "PR #7") || !strings.Contains(s, "ci: SUCCESS") {
 		t.Fatal(s)
 	}
+	// A skipped required check does not count as passed, unless another run of its name did.
+	for rollup, want := range map[string][2]string{
+		`{"name":"ci","conclusion":"SKIPPED"}`:                                      {"required check ci was skipped", "ci was skipped on PR #7"},
+		`{"name":"ci","conclusion":"SUCCESS"},{"name":"ci","conclusion":"SKIPPED"}`: {"check whether security-scan started", "Observed ci"},
+	} {
+		skipped := strings.Replace(script, `{"name":"ci","conclusion":"SUCCESS"}`, `{"context":"kfactory/route","state":"SUCCESS"},`+rollup, 1)
+		if err := os.WriteFile(filepath.Join(root, "gh"), []byte(skipped), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if s := invoke(t, 0, "explain", "--repo", "example/shop", "1", root); !strings.Contains(s, want[0]) {
+			t.Fatal(s)
+		}
+		if s := invoke(t, 0, "doctor", "--github", "--repo", "example/shop", root); !strings.Contains(s, want[1]) {
+			t.Fatal(s)
+		}
+	}
 }
 
 // TestInitWritesStarter: init writes every starter file; only checks.required in factory.yaml

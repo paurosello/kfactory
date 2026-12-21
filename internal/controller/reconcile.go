@@ -50,6 +50,9 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 			if v.Statuses, err = c.headStatuses(head); err != nil {
 				return v, err
 			}
+			if err = c.settleSkipped(v.Statuses, d.Checks.Required); err != nil {
+				return v, err
+			}
 		}
 	} else if d.Stages.Gate != nil && !slices.Contains(labels, d.Labels.Ready) {
 		comments, err := listInto[ghComment](c, fmt.Sprintf("/repos/%s/issues/%d/comments", c.cfg.Repo, n))

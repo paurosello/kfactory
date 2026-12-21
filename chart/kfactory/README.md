@@ -559,7 +559,8 @@ egress from the MCP server to the public APIs you use (`api.github.com`,
 requires no advisory service. A plain pass leaves the merge to a person.
 
 Use distinct job names for required checks. A failed or pending result still blocks a pass
-when another run or status of the same name succeeds. Reserve factory contexts for the Apps
+when another run or status of the same name succeeds. A skipped check never counts as passed: the
+issue goes to a person, so required jobs must run unconditionally, on draft pull requests too. Reserve factory contexts for the Apps
 that write them. The controller checks their bot logins and requires exactly one matching
 review on the current head for each passing reviewer status. If `kfactory/decision` is missing, check
 the controller log for conflicting producers or reviews and verify the configured reviewer

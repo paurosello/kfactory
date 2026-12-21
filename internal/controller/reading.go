@@ -101,13 +101,18 @@ func (c *Controller) latestStatuses(head string) (map[string]ghStatus, error) {
 	return out, nil
 }
 
-// headStatuses requires all latest runs and the latest status of a name to
-// pass. Keep the failing run's details for the proof, then pending, then success.
+// headStatuses combines all latest runs and the latest status of a name. Keep the failing
+// run's details for the proof, then pending, then success. A name is skipped only when
+// every run of it was.
 func (c *Controller) headStatuses(head string) (map[string]StatusView, error) {
 	out := map[string]StatusView{}
 	add := func(name string, s StatusView) {
 		old, ok := out[name]
-		if !ok || old.State == "success" || (old.State == "pending" && s.State != "success") {
+		was, is := statePrecedence(old.State), statePrecedence(s.State)
+		if ok && old.State == stateSkipped && s.State == stateSkipped {
+			s.suites = append(slices.Clone(old.suites), s.suites...)
+		}
+		if !ok || is > was || (is == was && is < statePrecedence("failure")) { // the first failure stays
 			out[name] = s
 		}
 	}
@@ -127,7 +132,11 @@ func (c *Controller) headStatuses(head string) (map[string]StatusView, error) {
 			if desc == "" {
 				desc = run.Status
 			}
-			add(run.Name, StatusView{State: checkState(run), Description: desc, Since: parseISO(run.StartedAt), URL: run.HTMLURL})
+			view := StatusView{State: checkState(run), Description: desc, Since: parseISO(run.StartedAt), URL: run.HTMLURL}
+			if view.State == stateSkipped && run.CheckSuite.ID != 0 {
+				view.suites = []int64{run.CheckSuite.ID}
+			}
+			add(run.Name, view)
 		}
 		if len(checks.CheckRuns) < page {
 			if (n-1)*page+len(checks.CheckRuns) < checks.Total {
@@ -152,6 +161,32 @@ func (c *Controller) headStatuses(head string) (map[string]StatusView, error) {
 		add(s.Context, StatusView{State: s.State, Description: s.Description, Since: parseISO(s.CreatedAt), URL: s.TargetURL})
 	}
 	return out, nil
+}
+
+// settleSkipped marks the skipped checks among names whose workflow is still running. When a
+// person re-runs a failed job, the jobs that need it keep their skipped run of the first attempt
+// until they start again: only the check suite tells that such a skip can still be replaced.
+func (c *Controller) settleSkipped(statuses map[string]StatusView, names []string) error {
+	for _, name := range names {
+		s := statuses[name]
+		if s.State != stateSkipped {
+			continue
+		}
+		for _, id := range s.suites {
+			var suite struct {
+				Status string `json:"status"`
+			}
+			if err := c.cachedInto(fmt.Sprintf("/repos/%s/check-suites/%d", c.cfg.Repo, id), &suite); err != nil {
+				return err
+			}
+			if suite.Status != "completed" {
+				s.Unsettled = true
+				statuses[name] = s
+				break
+			}
+		}
+	}
+	return nil
 }
 
 // Require independent attestations on the same advisory. The reviews

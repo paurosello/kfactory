@@ -39,10 +39,13 @@ type PRView struct {
 
 // StatusView is the latest commit status (or check run) of one context on the head.
 type StatusView struct {
-	State       string
+	State       string // a commit status state, or stateSkipped
 	Description string
 	Since       float64
 	URL         string
+	// Unsettled: skipped, but its workflow still runs, so a run of the check may yet replace it.
+	Unsettled bool
+	suites    []int64 // the check suites of the skipped runs
 }
 
 // AgentSummary is what next_step knows of one Agent.
@@ -375,13 +378,16 @@ func nextStep(v View) Step {
 }
 
 // awaitChecks waits for the required checks to succeed, counting the checks time limit from the
-// route status. A failure requests another round. done is true when every check succeeded.
+// route status. A failure requests another round. A skipped check never ran: it does not pass,
+// and as the author can often not change that, it goes to a person instead of asking for a
+// round. That waits until every other check has its result, because a failure still goes to the
+// author first. done is true when every check succeeded.
 func awaitChecks(v View, rnd int, route *Route) (Step, bool) {
 	checks, since := v.Definition.Checks.Required, v.Statuses[cRoute].Since
 	checksTimeout := v.Definition.Limits.ChecksTimeoutSeconds
 	state := func(c string) string { return v.Statuses[c].State }
 	timedOut := v.Now-since > float64(checksTimeout)
-	var bad, waitingFor []string
+	var bad, waitingFor, skipped []string
 	for _, c := range checks {
 		s := state(c)
 		if s == "failure" || s == "error" {
@@ -392,12 +398,20 @@ func awaitChecks(v View, rnd int, route *Route) (Step, bool) {
 		return nextRound(v, rnd, route, nil, "failed: "+strings.Join(bad, ", ")), false
 	}
 	for _, c := range checks {
-		if state(c) != "success" {
+		switch s := v.Statuses[c]; {
+		case s.State == "success":
+		case s.State == stateSkipped && (timedOut || !s.Unsettled):
+			skipped = append(skipped, c)
+		default:
 			waitingFor = append(waitingFor, c)
 		}
 	}
-	if len(waitingFor) == 0 {
+	if len(waitingFor) == 0 && len(skipped) == 0 {
 		return Step{}, true
+	}
+	skip := fmt.Sprintf("required check skipped: %s; a check that never ran does not count as passed", strings.Join(skipped, ", "))
+	if len(waitingFor) == 0 {
+		return finish(v, rnd, route, nil, skip, nil), false
 	}
 	if timedOut {
 		var missing []string
@@ -406,8 +420,17 @@ func awaitChecks(v View, rnd int, route *Route) (Step, bool) {
 				missing = append(missing, name)
 			}
 		}
+		var reasons []string
+		if len(skipped) > 0 {
+			reasons = append(reasons, skip)
+		}
 		if len(missing) > 0 {
-			return finish(v, rnd, route, nil, fmt.Sprintf("no result within %ds: %s never reported; check the configured names and CI", checksTimeout, strings.Join(missing, ", ")), nil), false
+			reasons = append(reasons, fmt.Sprintf("no result within %ds: %s never reported; check the configured names and CI", checksTimeout, strings.Join(missing, ", ")))
+		} else if len(skipped) > 0 {
+			reasons = append(reasons, fmt.Sprintf("no result within %ds: %s", checksTimeout, strings.Join(waitingFor, ", ")))
+		}
+		if len(reasons) > 0 {
+			return finish(v, rnd, route, nil, strings.Join(reasons, "; "), nil), false
 		}
 		return nextRound(v, rnd, route, nil,
 			fmt.Sprintf("no result within %ds: ", checksTimeout)+strings.Join(waitingFor, ", ")), false

@@ -79,6 +79,11 @@ the factory hands off to a person. Check CI triggers and exact context names
 before pushing the next head and removing the needs-human label. Reported
 failures and checks still pending at timeout follow the configured author round policy.
 
+A required check that GitHub skipped does not count as passed. The factory hands off to a person
+once the other required checks have their results. A failed one goes back to the author first.
+Make the required job unconditional, or require another check. While the workflow of the skipped
+job still runs, as in a re-run, the factory waits.
+
 If only a stale base blocks automatic merge, the controller waits for GitHub to calculate
 mergeability. A clean update preserves the round count. Conflicts use the next author round
 and pin both commits. See [base conflict resolution](CONTRACT.md#base-conflict-resolution).
@@ -125,7 +130,7 @@ kubectl -n kfactory get kfactoryruns -l kfactory.dev/issue=42 -w
 | `stage`, `reason`, `deadline` | Workflow stage, short reason code and any known time to revisit a wait |
 | `pullRequest`, `head`, `round` | Associated PR, revision and latest observed or requested round |
 | `definitionSHA`, `classification` | Definition revision and route class when known |
-| `checks`, `reviews` | Passed, failed and pending check counts and verdicts by role for this head |
+| `checks`, `reviews` | Passed, failed, pending and (when there are any) skipped check counts and verdicts by role for this head |
 | `decision` | Route (human, shadow or automatic) and readiness at the decision |
 | `mergeSHA` | Merge commit when available on a confirmed merge |
 | `startedAt`, `lastTransitionAt`, `firstHandoffAt`, `completedAt` | UTC observation times, including the first request for human intervention |

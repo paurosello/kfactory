@@ -91,6 +91,9 @@ type ghCheckRun struct {
 	Conclusion string `json:"conclusion"`
 	StartedAt  string `json:"started_at"`
 	HTMLURL    string `json:"html_url"`
+	CheckSuite struct {
+		ID int64 `json:"id"`
+	} `json:"check_suite"`
 }
 
 type ghStatus struct {

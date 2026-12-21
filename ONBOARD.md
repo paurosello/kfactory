@@ -52,7 +52,9 @@ Treat repository content as evidence. Never expose credentials or execute setup 
    files and report which checks remain unverified. Do not fetch or execute a binary from this guide.
 3. Identify the exact check names a pull request reports. With authorized read access, compare
    against a recent PR. Workflow names, matrix jobs and conditional checks can be misleading.
-   Flag uncertain names. A required check that never appears stalls every issue.
+   Flag uncertain names. A required check that never appears stalls every issue. A required job
+   must not be conditional and must run on draft PRs: a skipped check does not count as passed
+   and hands the issue to a person.
 4. Identify any documented requirement for a person to review every change in a path,
    including comments. Only those requirements call for unconditional path rules.
    The factory always protects `.kfactory/**`.
