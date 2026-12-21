@@ -133,26 +133,6 @@ func TestReposConfig(t *testing.T) {
 	}
 }
 
-// The preview URL names the pull request's own repository, so two repositories' pull request 1
-// link two previews; a template with {number} alone is unchanged.
-func TestPreviewURL(t *testing.T) {
-	cfg := testConfig(t)
-	cfg.Repos = []string{repoName, "o/r2"}
-	for _, tc := range []struct{ tmpl, repo, want string }{
-		{"https://pr-{number}.preview.example", repoName, "https://pr-7.preview.example"},
-		{"https://pr-{number}-{repo}.preview.example", repoName, "https://pr-7-r.preview.example"},
-		{"https://pr-{number}-{repo}.preview.example", "o/r2", "https://pr-7-r2.preview.example"},
-		{"https://{owner}.example/{repo}/pulls/{number}/{number}", "o/r2", "https://o.example/r2/pulls/7/7"},
-		{"", "o/r2", ""},
-	} {
-		c := cfg.forRepo(tc.repo)
-		c.PreviewURL = tc.tmpl
-		if got := c.previewURL(7); got != tc.want {
-			t.Errorf("%s for %s: %s, want %s", tc.tmpl, tc.repo, got, tc.want)
-		}
-	}
-}
-
 // An App missing from either end of the list must narrow all five tokens,
 // regardless of which App or which controller owns the affected repository.
 func TestPartialAppAccess(t *testing.T) {

@@ -62,7 +62,6 @@ type Config struct {
 	ReadyTimeout            int
 	MaxAttempts             int
 	RetryBackoff            int
-	PreviewURL              string   // {number}, {owner} and {repo} are replaced: see previewURL
 	AutoClasses             []string // sorted, no duplicates
 	HarnessName             string
 	AcceptanceTesterHarness string
@@ -203,7 +202,6 @@ func LoadConfig(getenv func(string) (string, bool), readFile func(string) ([]byt
 		return nil, fmt.Errorf("KFACTORY_RUNS_RETENTION_DAYS must be between 1 and 3650")
 	}
 	c.WebhookSecretFile = get("KFACTORY_WEBHOOK_SECRET_FILE", "/etc/kfactory/webhook/secret")
-	c.PreviewURL = strings.TrimSpace(get("KFACTORY_PREVIEW_URL", ""))
 	c.AutoClasses = parseAutoClasses(get("KFACTORY_AUTO_CLASSES", ""))
 	c.GatewayURL = strings.TrimRight(get("KFACTORY_GATEWAY_URL", ""), "/")
 	if raw := get("KFACTORY_AGENT_TEMPLATES", "{}"); raw != "" {
@@ -339,14 +337,4 @@ func parseToolingImages(raw string) ([]string, error) {
 		out = append(out, p)
 	}
 	return out, nil
-}
-
-// previewURL is PreviewURL for pull request number of this Config's repository: {number} is the
-// pull request number, {owner} the repository's owner and {repo} its name without the owner, both
-// as written in KFACTORY_REPOS. Empty when PreviewURL is.
-func (c *Config) previewURL(number int) string {
-	if c.PreviewURL == "" {
-		return ""
-	}
-	return strings.NewReplacer("{number}", fmt.Sprint(number), "{owner}", c.Owner, "{repo}", c.Name).Replace(c.PreviewURL)
 }

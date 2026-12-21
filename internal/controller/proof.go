@@ -33,7 +33,7 @@ func yesNo(b bool) string {
 // why a person takes it (needsHuman), or "". declined: the author's decline, or nil. repo is the
 // watched repository.
 func proofBundle(repo string, issue IssueView, pr *PRView, commits []Commit, statuses map[string]StatusView, route *Route,
-	decision merge.Decision, reviews []RoleReview, previewURL, handoff string, d *Def, declined *Declined) string {
+	decision merge.Decision, reviews []RoleReview, handoff string, d *Def, declined *Declined) string {
 	head := pr.Head
 	lines := []string{fmt.Sprintf("<!-- kfactory:proof %s -->", head), "## kfactory proof bundle", "",
 		fmt.Sprintf("Issue: [%s#%d](%s) %s", repo, issue.Number, issue.HTMLURL, issue.Title),
@@ -89,10 +89,7 @@ func proofBundle(repo string, issue IssueView, pr *PRView, commits []Commit, sta
 		lines = append(lines, fmt.Sprintf("| %s | %s | %s |", c, orDash(s.State), desc))
 	}
 	lines = append(lines, "", "### Route", "",
-		fmt.Sprintf("Class: %s, preview: %s (`%s`)", route.Class, yesNo(route.Preview), statuses[cRoute].Description), "")
-	if previewURL != "" {
-		lines = append(lines, "Preview: "+previewURL, "")
-	}
+		fmt.Sprintf("Class: %s (`%s`)", route.Class, statuses[cRoute].Description), "")
 	lines = append(lines, "### Merge decision", "", fmt.Sprintf("Route: %s. Ready: %s.", decision.Route, yesNo(decision.Ready)), "")
 	for _, r := range decision.Reasons {
 		lines = append(lines, "- "+r)

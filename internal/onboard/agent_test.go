@@ -91,18 +91,18 @@ func TestAgentChecks(t *testing.T) {
 	putFile(t, root, "app.js", "")
 	putFile(t, root, "tests/a.js", "")
 	putFile(t, root, "tests/fixtures/example.txt", "")
-	r := agentQuery(t, 0, root, "--expect", "low:false:app.js,tests/a.js", "--expect", "?sensitive:true:.kfactory/future.yml", "--expect", "low:false:app.js")
+	r := agentQuery(t, 0, root, "--expect", "low:app.js,tests/a.js", "--expect", "?sensitive:.kfactory/future.yml", "--expect", "low:app.js")
 	if strings.Contains(strings.Join(r.Warnings, " "), "tests/fixtures/example.txt") {
 		t.Fatal(r.Warnings)
 	}
 	if r.Coverage["sensitive"] != 0 || r.Coverage["normal"] != 0 || r.Coverage["low"] != 2 || r.Passed != 3 || r.Source != "repository" || r.Proposal != "" || r.Effective["roles"] != nil {
 		t.Fatalf("%+v", r)
 	}
-	r = agentQuery(t, 1, root, "--expect", "low:false:missing.md", "--expect", "normal:true:app.js", "--expect", "normal:false:app.js")
+	r = agentQuery(t, 1, root, "--expect", "low:missing.md", "--expect", "normal:app.js", "--expect", "sensitive:app.js")
 	if len(r.Exceptions) != 3 || len(r.Exceptions[0].Missing) != 1 || len(r.Exceptions[1].Actual.Reasons) == 0 {
 		t.Fatal(r)
 	}
-	r = agentQuery(t, 0, root, "--expect", "sensitive:true:app.js,.kfactory/factory.yaml")
+	r = agentQuery(t, 0, root, "--expect", "sensitive:app.js,.kfactory/factory.yaml")
 	if !strings.Contains(strings.Join(r.Warnings, " "), "app.js alone") {
 		t.Fatal(r)
 	}
@@ -115,10 +115,10 @@ func TestAgentChecks(t *testing.T) {
 func TestAgentModeBoundaries(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("PATH", root)
-	for _, args := range [][]string{{"--json", "--apply"}, {"--json", "--cluster"}, {"--json", "--local", "--github"}, {"--github"}, {"--find", "x"}, {"--json", "--include", "**"}, {"--json", "--include", "**", "--find", "x", "--expect", "low:false:a"}} {
+	for _, args := range [][]string{{"--json", "--apply"}, {"--json", "--cluster"}, {"--json", "--local", "--github"}, {"--github"}, {"--find", "x"}, {"--json", "--include", "**"}, {"--json", "--include", "**", "--find", "x", "--expect", "low:a"}} {
 		invoke(t, 2, "onboard", append(args, root)...)
 	}
-	for _, raw := range []string{"unknown:false:a", "low:perhaps:b", "low:false:../x", "low:false:"} {
+	for _, raw := range []string{"unknown:a", "low", "low:", "low:../x", "low:a,"} {
 		invoke(t, 1, "onboard", "--json", "--expect", raw, root)
 	}
 }
@@ -199,7 +199,7 @@ func TestResponseSchemas(t *testing.T) {
 	}
 	putStarter(t, root)
 	putFile(t, root, ".kfactory/policy.yaml", "sensitive_paths: [src/login.ts]\n")
-	r = check("onboard", "--expect", "sensitive:true:src/login.ts")
+	r = check("onboard", "--expect", "sensitive:src/login.ts")
 	if !slices.Contains(r.Completed, "scenario evaluation") || !slices.Contains(r.Completed, "project hints") {
 		t.Fatalf("%+v", r.Completed)
 	}

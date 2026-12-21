@@ -287,7 +287,7 @@ func TestAuthorRounds(t *testing.T) {
 
 // setupSecurityPatch is SecurityPatch.setup_world.
 func setupSecurityPatch(w *world) int {
-	w.route = "class=security-patch preview=no"
+	w.route = "class=security-patch"
 	w.patchLine = policy.PatchEvidence{Advisory: cve, Sources: []string{"vendor bulletin 17"}, Affected: "Lock resolves vulnerable widget 2.31", Fix: "Lock resolves patched widget 2.32"}.ReviewLine()
 	w.files = []map[string]any{{"filename": "ui/package-lock.json", "status": "modified", "additions": 1, "deletions": 1}}
 	return w.newIssue("Bump example-widget for "+cve, "The scanner reports it.", "")
@@ -301,7 +301,7 @@ func TestSecurityPatch(t *testing.T) {
 	t.Run("ordinary pass without evidence keeps its class and goes to a person", func(t *testing.T) {
 		h := newHarness(t, "security-patch", "low")
 		w := h.world
-		w.route = "class=security-patch preview=no"
+		w.route = "class=security-patch"
 		w.files = []map[string]any{{"filename": "Cargo.lock", "status": "modified", "additions": 1, "deletions": 1}}
 		n := w.newIssue("Upgrade a library for "+cve, "", "")
 		runToEnd(h, n)

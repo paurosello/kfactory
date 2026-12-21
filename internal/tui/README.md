@@ -70,12 +70,12 @@ As published by the controller in namespace kfactory
 
 Stages
 ╭─ 1 Gate ─────────────────────╮ ╭─ 2 Author ───────────────────╮ ╭─ 3 Route ────────────────────╮
-│ Asks whether the issue is    │ │ Writes the change, one       │ │ Proposes the change's class  │
-│ clear enough to build.       │ │ commit per round. After 3    │ │ and whether it needs a       │
-│                              │ │ rounds without a pass, a     │ │ preview.                     │
-│   spec-gate                  │ │ person takes over.           │ │                              │
-│   model: default · 1 agent   │ │                              │ │   router                     │
-│                              │ │   author                     │ │   model: security            │
+│ Asks whether the issue is    │ │ Writes the change, one       │ │ Proposes the change's class. │
+│ clear enough to build.       │ │ commit per round. After 3    │ │                              │
+│                              │ │ rounds without a pass, a     │ │   router                     │
+│   spec-gate                  │ │ person takes over.           │ │   model: security            │
+│   model: default · 1 agent   │ │                              │ │                              │
+│                              │ │   author                     │ │                              │
 │                              │ │   model: default · 2 agents  │ │                              │
 ╰──────────────────────────────╯ ╰──────────────────────────────╯ ╰──────────────────────────────╯
 ╭─ 4 Checks ───────────────────╮ ╭─ 5 Review ───────────────────╮ ╭─ 6 Decide ───────────────────╮
@@ -89,11 +89,6 @@ Stages
 │                              │ │ > security (open)            │ │                              │
 │                              │ │   model: security · security │ │                              │
 │                              │ │   1 agent                    │ │                              │
-│                              │ │                              │ │                              │
-│                              │ │ When the route asks for a    │ │                              │
-│                              │ │ preview: [argocd/preview],   │ │                              │
-│                              │ │ deployed once the security   │ │                              │
-│                              │ │ review passed.               │ │                              │
 ╰──────────────────────────────╯ ╰──────────────────────────────╯ ╰──────────────────────────────╯
 
 ╭─ Role security ──────────────────────────────────────────────────────────────────────────────────╮
@@ -192,13 +187,8 @@ Settings
 ╭─ Labels ─────────────────────── factory.yaml ─╮ ╭─ Checks and limits ──────────── factory.yaml ─╮
 │ needsHuman  kfactory:needs-human              │ │ Required checks                               │
 │ needsInfo   kfactory:needs-info               │ │ Must pass on the pull request head.           │
-│ preview     preview                           │ │ ci, security-scan                             │
-│ ready       kfactory:ready                    │ │                                               │
-│ trigger     kfactory                          │ │ Preview check                                 │
-│                                               │ │ Also required when the route asks for a       │
-│                                               │ │ preview.                                      │
-│                                               │ │ argocd/preview                                │
-│                                               │ │                                               │
+│ ready       kfactory:ready                    │ │ ci, security-scan                             │
+│ trigger     kfactory                          │ │                                               │
 │                                               │ │ Rounds                3                       │
 │                                               │ │ Checks timeout        1800 s                  │
 │                                               │ │ Reply wait            60 s                    │
@@ -215,11 +205,6 @@ Settings
 │ Dependency manifests                          │ │                                               │
 │ Changed alone: a security patch candidate.    │ │                                               │
 │ none                                          │ │                                               │
-│                                               │ │                                               │
-│ Preview                                       │ │                                               │
-│ A change here always gets a preview           │ │                                               │
-│ deployment.                                   │ │                                               │
-│ deploy/**                                     │ │                                               │
 ╰───────────────────────────────────────────────╯ ╰───────────────────────────────────────────────╯
 Read-only. Read at 17:30:00 UTC, refreshes every 5s.                                  ? help  q quit
 ```

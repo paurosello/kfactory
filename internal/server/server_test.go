@@ -29,7 +29,7 @@ var toolArgsByName = map[string][]string{
 	"read_security_source": {"url"},
 	"get_issue":            {}, "ask": {"questions"}, "accept": {"summary", "acceptance_criteria"},
 	"get_task": {}, "get_feedback": {}, "resolve_base": {"resolutions"}, "decline": {"reason"}, "get_pr": {},
-	"set_route": {"route_class", "preview", "reasons"}, "post_review": {"body", "verdict", "comments", "verified_patch"},
+	"set_route": {"route_class", "reasons"}, "post_review": {"body", "verdict", "comments", "verified_patch"},
 }
 
 var ownersByTool = map[string][]string{
@@ -45,7 +45,7 @@ var minimalArgs = map[string]map[string]any{
 	"read_security_source": {"url": "x"},
 	"ask":                  {"questions": "q"}, "accept": {"summary": "s", "acceptance_criteria": "c"},
 	"decline":     {"reason": "r"},
-	"set_route":   {"route_class": "low", "preview": false, "reasons": "r"},
+	"set_route":   {"route_class": "low", "reasons": "r"},
 	"post_review": {"body": "b", "verdict": "pass"},
 }
 
@@ -726,11 +726,11 @@ func (h *harness) statusesOf(context string) [][2]string {
 
 func TestSetRouteTighteningIsAccepted(t *testing.T) {
 	h := newHarness(t)
-	out := h.ok("set_route", "router", map[string]any{"route_class": "normal", "preview": true, "reasons": "new page"})
+	out := h.ok("set_route", "router", map[string]any{"route_class": "normal", "reasons": "new page"})
 	if out["accepted"] != true {
 		t.Fatal(out)
 	}
-	want := []map[string]any{{"state": "success", "context": "kfactory/route", "description": "class=normal preview=yes"}}
+	want := []map[string]any{{"state": "success", "context": "kfactory/route", "description": "class=normal"}}
 	if !reflect.DeepEqual(h.gh.Statuses[h.head], want) {
 		t.Fatal(h.gh.Statuses[h.head])
 	}
@@ -738,10 +738,10 @@ func TestSetRouteTighteningIsAccepted(t *testing.T) {
 
 func TestSetRouteFloorClass(t *testing.T) {
 	h := newHarness(t)
-	if out := h.ok("set_route", "router", map[string]any{"route_class": "low", "preview": false, "reasons": "docs only"}); out["accepted"] != true {
+	if out := h.ok("set_route", "router", map[string]any{"route_class": "low", "reasons": "docs only"}); out["accepted"] != true {
 		t.Fatal(out)
 	}
-	if got := h.statusesOf("kfactory/route"); got[0][1] != "class=low preview=no" {
+	if got := h.statusesOf("kfactory/route"); got[0][1] != "class=low" {
 		t.Fatal(got)
 	}
 }
@@ -751,14 +751,14 @@ func TestSetRouteRefusesLooserClassAndRecordsTheFloor(t *testing.T) {
 	h.use(variant(t, func(d *definition.Definition) { d.Policy.SensitivePaths = []string{"app/auth/**"} }))
 	h.files = []any{map[string]any{"filename": "app/auth/login.py", "status": "modified", "additions": 1, "deletions": 1,
 		"patch": "@@ -1 +1 @@\n-a\n+b"}}
-	out := h.ok("set_route", "router", map[string]any{"route_class": "low", "preview": false, "reasons": "tiny"})
+	out := h.ok("set_route", "router", map[string]any{"route_class": "low", "reasons": "tiny"})
 	if out["accepted"] != false || out["class"] != "sensitive" || out["floor"] != "sensitive" {
 		t.Fatal(out)
 	}
-	if got := h.statusesOf("kfactory/route"); got[0][1] != "class=sensitive preview=yes" {
+	if got := h.statusesOf("kfactory/route"); got[0][1] != "class=sensitive" {
 		t.Fatal(got)
 	}
-	h.refusedWith("already", "set_route", "router", "", map[string]any{"route_class": "sensitive", "preview": true, "reasons": "again"})
+	h.refusedWith("already", "set_route", "router", "", map[string]any{"route_class": "sensitive", "reasons": "again"})
 	if n := len(h.statusesOf("kfactory/route")); n != 1 {
 		t.Fatal(n)
 	}
@@ -769,7 +769,7 @@ func TestSetRouteRenameOutOfProtectedPath(t *testing.T) {
 	h.use(variant(t, func(d *definition.Definition) { d.Policy.ProtectedPaths = []string{"Dockerfile"} }))
 	h.files = []any{map[string]any{"filename": "docs/Dockerfile", "previous_filename": "Dockerfile", "status": "renamed",
 		"additions": 0, "deletions": 0}}
-	if out := h.ok("set_route", "router", map[string]any{"route_class": "low", "preview": false, "reasons": "move"}); out["class"] != "sensitive" {
+	if out := h.ok("set_route", "router", map[string]any{"route_class": "low", "reasons": "move"}); out["class"] != "sensitive" {
 		t.Fatal(out)
 	}
 }
@@ -782,7 +782,7 @@ func TestSetRouteIgnoresPolicyInTheRepository(t *testing.T) {
 	h.kube.agents[2] = agent("router", "route-shop-12-def", agentOpts{head: h.gh.Refs[branch], noBase: true})
 	h.use(variant(t, func(d *definition.Definition) { d.Policy.SensitivePaths = []string{"app/auth/**"} }))
 	h.files = []any{map[string]any{"filename": "app/auth/login.py", "status": "modified", "additions": 1, "deletions": 1}}
-	if out := h.ok("set_route", "router", map[string]any{"route_class": "normal", "preview": true, "reasons": "x"}); out["class"] != "sensitive" {
+	if out := h.ok("set_route", "router", map[string]any{"route_class": "normal", "reasons": "x"}); out["class"] != "sensitive" {
 		t.Fatal(out)
 	}
 }
@@ -799,11 +799,11 @@ func TestRouteFloorUsesTheDefinitionPolicy(t *testing.T) {
 
 func TestIneligiblePatchDoesNotFallBackToLow(t *testing.T) {
 	h := newHarness(t) // The harness adds a file.
-	h.refusedWith("ineligible", "set_route", "router", "", map[string]any{"route_class": "security-patch", "preview": false, "reasons": "Version change."})
+	h.refusedWith("ineligible", "set_route", "router", "", map[string]any{"route_class": "security-patch", "reasons": "Version change."})
 	if len(h.statusesOf("kfactory/route")) != 0 {
 		t.Fatal("ineligible patch received a route")
 	}
-	out := h.ok("set_route", "router", map[string]any{"route_class": "sensitive", "preview": true, "reasons": "A new dependency."})
+	out := h.ok("set_route", "router", map[string]any{"route_class": "sensitive", "reasons": "A new dependency."})
 	if out["accepted"] != true || out["class"] != "sensitive" {
 		t.Fatal(out)
 	}
@@ -812,7 +812,7 @@ func TestIneligiblePatchDoesNotFallBackToLow(t *testing.T) {
 func TestSetRouteStaleHead(t *testing.T) {
 	h := newHarness(t)
 	h.gh.CommitOn(branch, map[string][]byte{"x": []byte("x")}, "moved")
-	h.refusedWith("moved on", "set_route", "router", "", map[string]any{"route_class": "normal", "preview": true, "reasons": "r"})
+	h.refusedWith("moved on", "set_route", "router", "", map[string]any{"route_class": "normal", "reasons": "r"})
 	if len(h.gh.Statuses) != 0 {
 		t.Fatal(h.gh.Statuses)
 	}
@@ -820,7 +820,7 @@ func TestSetRouteStaleHead(t *testing.T) {
 
 func TestSetRouteUnknownClass(t *testing.T) {
 	h := newHarness(t)
-	h.refusedWith("route_class", "set_route", "router", "", map[string]any{"route_class": "trivial", "preview": false, "reasons": "r"})
+	h.refusedWith("route_class", "set_route", "router", "", map[string]any{"route_class": "trivial", "reasons": "r"})
 }
 
 func comment(path string, line int, body string) map[string]any {
@@ -1242,7 +1242,6 @@ func TestDiffAwareRoutes(t *testing.T) {
 	}
 	var cases []struct {
 		Name, Issue, Class string
-		Preview            bool
 		Changes            []struct{ Path, Before, After string }
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil {
@@ -1283,8 +1282,8 @@ func TestDiffAwareRoutes(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Logf("get_pr %s", payload)
-			out := h.ok("set_route", "router", map[string]any{"route_class": tc.Class, "preview": tc.Preview, "reasons": "Reviewed the changed lines."})
-			if out["accepted"] != true || out["class"] != tc.Class || out["preview"] != tc.Preview {
+			out := h.ok("set_route", "router", map[string]any{"route_class": tc.Class, "reasons": "Reviewed the changed lines."})
+			if out["accepted"] != true || out["class"] != tc.Class {
 				t.Fatal(out)
 			}
 		})
@@ -1300,8 +1299,8 @@ func TestIncompleteRouterEvidence(t *testing.T) {
 		if floor["floor"] != "normal" || floor["patches_complete"] != false || floor["security_patch_candidate"] != false {
 			t.Fatal(floor)
 		}
-		out := h.ok("set_route", "router", map[string]any{"route_class": "low", "preview": false, "reasons": "Docs."})
-		if out["class"] != "normal" || out["preview"] != true || out["accepted"] != false {
+		out := h.ok("set_route", "router", map[string]any{"route_class": "low", "reasons": "Docs."})
+		if out["class"] != "normal" || out["accepted"] != false {
 			t.Fatal(out)
 		}
 	}
@@ -1312,7 +1311,7 @@ func TestVerifiedPatchReview(t *testing.T) {
 	args := map[string]any{"verified_patch": e, "body": "Checked the resolved versions and lockfile.", "verdict": "pass"}
 	h := newHarness(t)
 	h.refusedWith("security-patch head", "post_review", "security", "", args)
-	h.gh.Statuses[h.head] = []map[string]any{{"context": ctxRoute, "state": "success", "description": "class=security-patch preview=no"}}
+	h.gh.Statuses[h.head] = []map[string]any{{"context": ctxRoute, "state": "success", "description": "class=security-patch"}}
 	if h.ok("get_pr", "security", nil)["security_patch"] != true {
 		t.Fatal("missing route")
 	}
@@ -1339,11 +1338,11 @@ func TestSetRouteAddedSuppressionRecordsNormal(t *testing.T) {
 	h := newHarness(t)
 	h.files = []any{map[string]any{"filename": "main.go", "status": "modified", "additions": 1, "deletions": 1,
 		"patch": "@@ -1 +1 @@\n-\tlog.Printf(\"%s\", v)\n+\tlog.Printf(\"%s\", v) // #nosec G706"}}
-	out := h.ok("set_route", "router", map[string]any{"route_class": "low", "preview": false, "reasons": "no security impact"})
+	out := h.ok("set_route", "router", map[string]any{"route_class": "low", "reasons": "no security impact"})
 	if out["accepted"] != false || out["class"] != "normal" || out["floor"] != "normal" {
 		t.Fatal(out)
 	}
-	if got := h.statusesOf("kfactory/route"); got[0][1] != "class=normal preview=yes" {
+	if got := h.statusesOf("kfactory/route"); got[0][1] != "class=normal" {
 		t.Fatal(got)
 	}
 }

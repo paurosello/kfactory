@@ -91,15 +91,12 @@ func TestEndToEnd(t *testing.T) {
 		for _, want := range []string{fmt.Sprintf("<!-- kfactory:proof %s -->", head), "Round 1: Round 1 change", "Round 2: Round 2 change",
 			"- acceptance-tester: pass on this head, [review](https://github.com/o/r/pull/",
 			fmt.Sprintf("- acceptance-tester: changes on `%s`, [review](https://github.com/o/r/pull/", firstHead),
-			fmt.Sprintf("- security: pass on `%s`", firstHead), "| ci | success |", "Class: low, preview: no",
+			fmt.Sprintf("- security: pass on `%s`", firstHead), "| ci | success |", "Class: low (`class=low`)",
 			fmt.Sprintf("https://github.com/%s/issues/%d", repoName, n),
 			fmt.Sprintf("Definition: repository (.kfactory/ at `%s`)", w.branches["main"])} {
 			if !strings.Contains(body, want) {
 				t.Errorf("bundle lacks %q:\n%s", want, body)
 			}
-		}
-		if strings.Contains(body, "preview.example") {
-			t.Error("no preview")
 		}
 		spec := w.agentsBy(lRole, "spec-gate")[0]
 		if notesOf(spec)[aDefinition] != w.branches["main"] || labelsOf(spec)[lKind] != "gate" {
@@ -180,135 +177,28 @@ func TestEndToEnd(t *testing.T) {
 		h.assertNoTurnTwice()
 	})
 
-	previewLabelled := func(w *world, n int) func() bool {
-		return func() bool {
-			p := w.prForIssue(n)
-			return p != nil && slices.Contains(labelNames(p.Labels), "preview")
-		}
-	}
-
-	t.Run("test_preview_route", func(t *testing.T) {
+	t.Run("test_normal_route_goes_to_a_person", func(t *testing.T) {
 		h := newHarness(t)
 		w := h.world
 		n := w.newIssue("", "", "")
-		w.route = "class=normal preview=yes"
+		w.route = "class=normal"
 		w.files = []map[string]any{{"filename": "deploy/service.yaml", "status": "modified", "additions": 1, "deletions": 1}}
-		h.pollUntil(previewLabelled(w, n), 15)
-		head := w.prForIssue(n).Head.SHA
-		if s := w.latest(head)["kfactory/security"].State; s != "success" {
-			t.Errorf("preview label before the security review passed: %q", s)
-		}
-		h.poll(3, 15)
-		if w.gateOn(n) {
-			t.Error("waits for the preview context")
-		}
-		w.setStatus(head, "argocd/preview", "success", "")
 		h.pollUntil(func() bool { return w.gateOn(n) }, 15)
-		if g := w.latest(head)[cDecision].Description; g != "ready: normal, human" {
+		if g := w.latest(w.prForIssue(n).Head.SHA)[cDecision].Description; g != "ready: normal, human" {
 			t.Error(g)
 		}
-		if b := w.bundle(w.prForIssue(n).Number); !strings.Contains(b, fmt.Sprintf("Preview: https://pr-%d.preview.example", w.prForIssue(n).Number)) {
-			t.Error(b)
-		}
 	})
 
-	t.Run("test_preview_url_names_the_repository", func(t *testing.T) {
-		h := newHarness(t)
-		h.cfg.PreviewURL = "https://pr-{number}-{repo}.{owner}.preview.example"
-		w := h.world
-		n := w.newIssue("", "", "")
-		w.route = "class=normal preview=yes"
-		w.files = []map[string]any{{"filename": "deploy/service.yaml", "status": "modified", "additions": 1, "deletions": 1}}
-		h.pollUntil(previewLabelled(w, n), 15)
-		w.setStatus(w.prForIssue(n).Head.SHA, "argocd/preview", "success", "")
-		h.pollUntil(func() bool { return w.gateOn(n) }, 15)
-		pr := w.prForIssue(n).Number
-		if b := w.bundle(pr); !strings.Contains(b, fmt.Sprintf("Preview: https://pr-%d-r.o.preview.example", pr)) {
-			t.Error(b)
-		}
-	})
-
-	t.Run("test_no_preview_when_security_asks_for_changes", func(t *testing.T) {
+	t.Run("test_security_changes_start_the_next_round", func(t *testing.T) {
 		h := newHarness(t)
 		w := h.world
 		n := w.newIssue("", "", "")
 		w.verdicts[[2]string{"security", "1"}] = "changes"
-		w.route = "class=normal preview=yes"
-		w.files = []map[string]any{{"filename": "deploy/service.yaml", "status": "modified", "additions": 1, "deletions": 1}}
+		w.route = "class=normal"
 		h.pollUntil(func() bool { return len(w.turns("author")) == 2 }, 15)
-		if h.hasLog("step add_preview_label") {
-			t.Error("the round-1 head was previewed")
-		}
-		h.pollUntil(previewLabelled(w, n), 15)
-	})
-
-	t.Run("test_preview_label_off_before_the_next_round_can_push", func(t *testing.T) {
-		h := newHarness(t)
-		w := h.world
-		n := w.newIssue("", "", "")
-		w.verdicts[[2]string{"acceptance-tester", "1"}] = "changes"
-		w.route = "class=normal preview=yes"
-		w.files = []map[string]any{{"filename": "deploy/service.yaml", "status": "modified", "additions": 1, "deletions": 1}}
-		w.hold = func(agent, text string) bool {
-			return strings.HasPrefix(agent, "author-") && len(w.turns("author")) == 2
-		}
-		h.pollUntil(func() bool { return len(w.turns("author")) == 2 }, 15)
-		if !h.hasLog("step add_preview_label") {
-			t.Fatal("the round-1 head passed its security review and was not previewed")
-		}
-		if previewLabelled(w, n)() {
-			t.Error("the round-2 turn was sent while the pull request carried the round-1 preview label")
-		}
-		// the author submits inside its turn and keeps the turn open
-		w.authorCommit(n, 2)
-		h.poll(4, 15)
-		if previewLabelled(w, n)() {
-			t.Error("an unreviewed head carries the preview label while the author's turn runs")
-		}
-	})
-
-	t.Run("test_preview_failure_then_success_is_not_a_round", func(t *testing.T) {
-		h := newHarness(t)
-		w := h.world
-		n := w.newIssue("", "", "")
-		w.route = "class=normal preview=yes"
-		w.files = []map[string]any{{"filename": "deploy/service.yaml", "status": "modified", "additions": 1, "deletions": 1}}
-		h.pollUntil(previewLabelled(w, n), 15)
-		head := w.prForIssue(n).Head.SHA
-		w.setStatus(head, "argocd/preview", "failure", "")
-		h.poll(10, 90)
-		if len(w.turns("author")) != 1 || w.gateOn(n) {
-			t.Error("a preview failure within the limit is not a round")
-		}
-		w.setStatus(head, "argocd/preview", "success", "")
 		h.pollUntil(func() bool { return w.gateOn(n) }, 15)
-		if w.prForIssue(n).Head.SHA != head || len(w.turns("author")) != 1 || w.latest(head)[cDecision].Description != "ready: normal, human" {
-			t.Error("not finished on the same head")
-		}
-	})
-
-	t.Run("test_preview_failure_after_the_limit_is_a_round", func(t *testing.T) {
-		h := newHarness(t)
-		w := h.world
-		n := w.newIssue("", "", "")
-		w.route = "class=normal preview=yes"
-		w.files = []map[string]any{{"filename": "deploy/service.yaml", "status": "modified", "additions": 1, "deletions": 1}}
-		h.pollUntil(previewLabelled(w, n), 15)
-		head := w.prForIssue(n).Head.SHA
-		w.setStatus(head, "argocd/preview", "failure", "")
-		h.poll(3, 15)
-		if len(w.turns("author")) != 1 {
-			t.Error(len(w.turns("author")))
-		}
-		h.pollUntil(func() bool { return len(w.turns("author")) == 2 }, 120)
-		if !h.hasLog("step author_turn (failed: argocd/preview)") {
-			t.Error(h.tail(10))
-		}
-		// The new head is not deployed before its own security review: the label came off with
-		// the round, before the author could push.
-		h.pollUntil(func() bool { return w.prForIssue(n).Head.SHA != head }, 15)
-		if previewLabelled(w, n)() && w.latest(w.prForIssue(n).Head.SHA)["kfactory/security"] == nil {
-			t.Error(h.tail(10))
+		if g := w.latest(w.prForIssue(n).Head.SHA)[cDecision].Description; g != "ready: normal, human" {
+			t.Error(g)
 		}
 	})
 
@@ -600,14 +490,6 @@ func TestEndToEnd(t *testing.T) {
 	})
 }
 
-func labelNames(ls []fLabel) []string {
-	var out []string
-	for _, l := range ls {
-		out = append(out, l.Name)
-	}
-	return out
-}
-
 // ---- the Definition class
 
 const minimal = "version: 1\nstages:\n  - author: author\n  - checks\n  - decide\n"
@@ -721,7 +603,7 @@ func TestDefinition(t *testing.T) {
 		if len(w.turns("spec-gate")) != 0 || len(w.turns("author")) != 1 || len(w.turns("router")) != 0 || w.hasLabel(n, "kfactory:ready") {
 			t.Error("stages")
 		}
-		if r := w.latest(head)[cRoute].Description; r != "class=low preview=no" {
+		if r := w.latest(head)[cRoute].Description; r != "class=low" {
 			t.Error(r)
 		}
 		if g := w.latest(head)[cDecision].Description; g != "ready: low, human" {

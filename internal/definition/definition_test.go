@@ -130,7 +130,7 @@ func TestStarterLoads(t *testing.T) {
 	if d.Labels.NeedsInfo != "kfactory:needs-info" {
 		t.Errorf("%+v", d.Labels)
 	}
-	if want := (Checks{Required: []string{"ci", "security-scan"}, Preview: "argocd/preview"}); !reflect.DeepEqual(d.Checks, want) {
+	if want := (Checks{Required: []string{"ci", "security-scan"}}); !reflect.DeepEqual(d.Checks, want) {
 		t.Errorf("%+v", d.Checks)
 	}
 	if d.Limits != (Limits{Rounds: 3, ChecksTimeoutSeconds: 1800, ReplyWaitSeconds: 60}) {
@@ -418,8 +418,8 @@ func TestErrors(t *testing.T) {
 		{"labels not a mapping", fy("", "labels: [a]\n"), F + "labels must be a mapping"},
 		{"label too long", fy("", "labels: {trigger: "+strings.Repeat("a", 51)+"}\n"), F + "labels.trigger is 51 characters; at most 50"},
 		{"label newline", fy("", `labels: {ready: "a\nb"}`+"\n"), F + "labels.ready must not contain a newline"},
-		{"label empty", fy("", `labels: {preview: ""}`+"\n"), F + "labels.preview must be a non-empty string"},
-		{"label not text", fy("", "labels: {preview: 3}\n"), F + "labels.preview must be a non-empty string"},
+		{"label empty", fy("", `labels: {ready: ""}`+"\n"), F + "labels.ready must be a non-empty string"},
+		{"label not text", fy("", "labels: {ready: 3}\n"), F + "labels.ready must be a non-empty string"},
 		{"label comma", fy("", `labels: {trigger: "kfactory,bug"}`+"\n"), F + "labels.trigger must not contain a comma"},
 		{"labels equal", fy("", "labels: {ready: kfactory}\n"), F + "labels.trigger and labels.ready are both \"kfactory\"; each label must differ"},
 		// checks
@@ -428,7 +428,6 @@ func TestErrors(t *testing.T) {
 		{"check twice", fy("", "checks: {required: [ci, ci]}\n"), F + "checks.required names \"ci\" twice"},
 		{"check too long", fy("", "checks: {required: ["+strings.Repeat("c", 51)+"]}\n"), F + "checks.required[0] is 51 characters; at most 50"},
 		{"required not a list", fy("", "checks: {required: ci}\n"), F + "checks.required must be a list of check names"},
-		{"preview context too long", fy("", "checks: {preview: "+strings.Repeat("p", 51)+"}\n"), F + "checks.preview is 51 characters; at most 50"},
 		// limits
 		{"unknown limits key", fy("", "limits: {maxRounds: 3}\n"), F + "unknown key(s) in limits: maxRounds"},
 		{"rounds 0", fy("", "limits: {rounds: 0}\n"), F + "limits.rounds must be an integer from 1 to 10"},

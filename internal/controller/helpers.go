@@ -11,7 +11,7 @@ import (
 
 var (
 	roundRE = regexp.MustCompile(`(?m)^Kfactory-Round:\s*(\d+)\s*$`)
-	routeRE = regexp.MustCompile(`class=(\S+)\s+preview=(yes|no)\b`)
+	routeRE = regexp.MustCompile(`class=(\S+)`)
 	// What the MCP server's decline tool posts on the pull request, as the author App.
 	declineRE = regexp.MustCompile(`^\*\*kfactory author: no change in round (\d+)\*\*[ \t]*\n?`)
 )
@@ -42,17 +42,16 @@ func prRound(commits []Commit) int {
 
 // Route is a kfactory/route description read back.
 type Route struct {
-	Class   string
-	Preview bool
+	Class string
 }
 
-// parseRoute reads {"class", "preview"} from a kfactory/route description; nil when it cannot.
+// parseRoute reads the class from a kfactory/route description; nil when it cannot.
 func parseRoute(description string) *Route {
 	m := routeRE.FindStringSubmatch(description)
 	if m == nil || !routeClasses[m[1]] {
 		return nil
 	}
-	return &Route{Class: m[1], Preview: m[2] == "yes"}
+	return &Route{Class: m[1]}
 }
 
 // isApp says whether a GitHub user is an App (or another bot), not a person.

@@ -14,11 +14,9 @@ type Def struct {
 		NeedsInfo  string `json:"needsInfo"`
 		Ready      string `json:"ready"`
 		NeedsHuman string `json:"needsHuman"`
-		Preview    string `json:"preview"`
 	} `json:"labels"`
 	Checks struct {
 		Required []string `json:"required"`
-		Preview  string   `json:"preview"`
 	} `json:"checks"`
 	Limits struct {
 		Rounds               int `json:"rounds"`

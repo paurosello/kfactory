@@ -38,7 +38,7 @@ kfactory init
 
 The starter's router reads patches in any language. Leave security and dependency
 paths unset unless every edit must follow a specific rule. Check detected job names
-against a real PR and review preview coverage, then run
+against a real PR, then run
 
 ```sh
 kfactory validate --hints

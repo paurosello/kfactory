@@ -58,9 +58,8 @@ func (o options) onboard() error {
 	// d is the repository's definition, or the proposal when there is none.
 	fmt.Fprintln(o.out, "\nFactory settings")
 	fmt.Fprintf(o.out, "  Required checks: %s\n", strings.Join(d.Checks.Required, ", "))
-	fmt.Fprintf(o.out, "  Preview check: %s\n", d.Checks.Preview)
 	l := d.Labels
-	fmt.Fprintf(o.out, "  Labels: %s\n", strings.Join([]string{l.Trigger, l.Ready, l.NeedsInfo, l.NeedsHuman, l.Preview}, ", "))
+	fmt.Fprintf(o.out, "  Labels: %s\n", strings.Join([]string{l.Trigger, l.Ready, l.NeedsInfo, l.NeedsHuman}, ", "))
 
 	fmt.Fprintln(o.out, "\nReadiness")
 	checkout := o.localFindings(d)
@@ -68,7 +67,7 @@ func (o options) onboard() error {
 		checkout = append(checkout, finding{"warning", "The acceptance tester is enabled. Confirm the installation provides the tools and dependencies to run your tests offline, or configure a tooling image."})
 	}
 	o.showFindings("Checkout", checkout)
-	steps = append(steps, fmt.Sprintf("Review required check names, mandatory review rules and preview paths, then run %s.", o.atRoot("kfactory validate --hints")))
+	steps = append(steps, fmt.Sprintf("Review required check names and mandatory review rules, then run %s.", o.atRoot("kfactory validate --hints")))
 
 	cluster := o
 	var labelErr error

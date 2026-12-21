@@ -222,9 +222,9 @@ func TestHintsRepository(t *testing.T) {
 	code, out, errOut := run("--hints", root)
 	want := `valid: .kfactory/ (factory.yaml, policy.yaml, roles: acceptance-tester, author, router, security, spec-gate)
   stages:   gate=spec-gate author=author route=router review=[acceptance-tester, security]
-  checks:   required=[ci, security-scan] preview=argocd/preview
+  checks:   required=[ci, security-scan]
   limits:   rounds=3 checksTimeoutSeconds=1800 replyWaitSeconds=60
-  labels:   kfactory, kfactory:needs-info, kfactory:ready, kfactory:needs-human, preview
+  labels:   kfactory, kfactory:needs-info, kfactory:ready, kfactory:needs-human
   contexts: kfactory/decision, kfactory/route, kfactory/acceptance-tester, kfactory/security
 hint: protected_paths: "deploy/templates/rbac*.yaml" matches no file in the repository today
 hint: CODEOWNERS still holds the placeholder @OWNER
