@@ -12,7 +12,7 @@ kfactory tui --view runs --once      # retained executions, including merged PRs
 ```
 
 For a browser view of one namespace with GitHub and optional kagent session links, see
-[`kfactory web`](../../docs/cli.md#web).
+[`kfactory web`](../web/README.md).
 
 The terminal UI reads the cluster at start, then every 5 seconds (`--refresh`), and at once on `r`.
 

@@ -4,7 +4,7 @@ For user questions start with [llms.txt](llms.txt). For repository setup use [ON
 For installation, registration and upgrades use [OPERATE.md](OPERATE.md).
 
 kfactory is a proof-of-concept software factory on kagent OSS, built as one Go binary, `kfactory`,
-with the subcommands `controller`, `mcp-server`, `validate`, `tui`, `config resolve`,
+with the subcommands `controller`, `mcp-server`, `validate`, `tui`, `web`, `config resolve`,
 `version`, `llm`, `init`, `doctor`, `plan`, `explain` and `onboard`. Where each part lives:
 
 - `main.go`: the binary's entry point; it parses the subcommand and calls the package that runs it.
@@ -28,6 +28,8 @@ with the subcommands `controller`, `mcp-server`, `validate`, `tui`, `config reso
 - `internal/onboard/`: `kfactory init`, `doctor`, `plan`, `explain` and `onboard`, including the
   `onboard --json` report for coding agents and its schemas.
 - `internal/tui/`: `kfactory tui`, the read-only terminal UI (see its `README.md`).
+- `internal/web/`: `kfactory web`, the read-only browser dashboard (see its `README.md`); the page
+  it serves is embedded from `static/`.
 - `internal/charttest/`: the chart tests of both charts (`helm template` and `helm lint`).
 - `internal/testdata/golden/`: golden files that several packages' tests compare against.
 - `internal/testdata/demo-repo/.kfactory/`: the definition of the example repository, kept as a
@@ -49,8 +51,8 @@ with the subcommands `controller`, `mcp-server`, `validate`, `tui`, `config reso
 
 `docs/CONTRACT.md` is the contract for names and interfaces. Keep it in step with any change to
 behaviour, names or interfaces, in the same commit, and the same for the READMEs (the root one,
-the chart's, `internal/tui/README.md`, `preview/README.md`, `skills/`), the CLI reference
-`docs/cli.md` (a test requires a section for every subcommand) and the pages of `site/`
+the chart's, `internal/tui/README.md`, `internal/web/README.md`, `preview/README.md`, `skills/`),
+the CLI reference `docs/cli.md` (a test requires a section for every subcommand) and the pages of `site/`
 that describe it (Helm values, environment variables, the definition format, the CLI). `CHANGELOG.md` is written
 by release-please from the commit messages: never edit it by hand, write the commit message instead.
 
