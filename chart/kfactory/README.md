@@ -650,6 +650,11 @@ over HTTPS. If it cannot, stay with polling.
          backendRefs: [{name: kfactory-controller-webhook, port: 8090}]
    ```
 
+   The request must reach the controller with a `Content-Length` header; a chunked body that
+   arrives as such is refused with `411`. A test tunnel made with `kubectl port-forward svc/...`
+   follows one pod and stops when the controller restarts (every upgrade), so start it again after
+   one.
+
    Do not use the chart's own gateway `kfactory-gw` for this: it serves plain HTTP for the
    sessions inside the cluster and is not meant to be reachable from outside. Publish only
    `/webhook`. GitHub lists the addresses its deliveries come from under `hooks` in
@@ -687,10 +692,13 @@ over HTTPS. If it cannot, stay with polling.
    kubectl -n kfactory logs deploy/kfactory-controller | grep -E 'started|webhook'
    # ... watching OWNER/REPO on webhook deliveries (POST /webhook, port 8090), a resync every 300s; Agents are tended every 15s; ...
    # ... webhook: delivery ping
+   # ... full pass (delivery) done in 1.8s
    ```
 
-   Then label an issue: `webhook: delivery issues` is logged and the first step follows within
-   a few seconds.
+   Then label an issue: `webhook: delivery issues` is logged, then `full pass (delivery)`, and the
+   first step follows. In webhook mode every full pass is logged with what started it (`start`,
+   `delivery`, `follow-up`, `resync or time limit`) and how long it took. A pass reads each open
+   labelled issue in turn, so the step can take a few seconds more per open issue.
 
    | Response in Recent Deliveries | Meaning |
    |---|---|
@@ -698,6 +706,7 @@ over HTTPS. If it cannot, stay with polling.
    | `401` | The signature is missing or does not match: the secret on GitHub and the one in the Secret differ, or something in front changed the body |
    | `503` | The controller has no secret: the Secret's key is empty |
    | `404`, `405`, `501` | Not `POST /webhook` |
+   | `411` | No `Content-Length`: something in front passed the body on chunked |
    | no response, or a timeout | GitHub does not reach the controller: check step 3, and that the controller pod is running |
 
 To change the secret, update the Secret and the webhook on GitHub; the controller reads the new
@@ -748,12 +757,10 @@ retry from the issue branch, a definition without a router or without reviewers,
 while its issue is in flight, a preview route, the automatic merge itself and two issues at
 once. Any step on the `kfactory-codex`
 Harness has not run on a cluster: the chart test renders it and the controller tests check the
-Agents it produces. Webhook mode
-(`controller.webhook.enabled`) has not run on a cluster and has not received a delivery from
-GitHub: the listener was run locally and sent signed and unsigned requests, and the signature
-check passes the example in GitHub's documentation. An install with more than one repository in
-`github.repositories` has not run on a cluster: the controller test runs one controller over two
-fake repositories that both have issue #1, and the MCP server, TUI and chart tests cover the list.
+Agents it produces. Webhook mode and an install with more than one repository ran on 21 December
+2026 (below); not run there: a resync that makes up for a lost delivery, duplicate deliveries, and
+two repositories whose issues share a number (the controller test runs one controller over two
+fake repositories that both have issue #1).
 On 15 December 2026 the unreleased main branch ran on one local kind cluster, with kagent built
 from its main branch with the workspace `depth` change. Every step ran on the `kfactory-kagent`
 Harness through `stepModels`, with a platform-owned OpenAI-compatible ModelConfig
@@ -766,6 +773,22 @@ test suite, and the acceptance tester ran the suite and its own probe at the hea
 passed. After a second round for the docs reviewer the issue reached `kfactory/decision` (class low,
 automatic, shadow merge). Not run: tooling images for the `claude` and `codex` runtimes, and a copy made from
 `existingHarness`.
+
+On 21 December 2026 chart 0.7.0 (main at 4953876) ran on one local cluster with
+`controller.webhook.enabled` and real GitHub deliveries, through a cloudflared quick tunnel in
+front of the Service. The `ping` and `issues` deliveries answered `202` within a second; unsigned
+and wrongly signed requests `401`; a chunked request through the tunnel `202` (the tunnel adds
+`Content-Length`). A rotated Secret was picked up in about 46 seconds without a restart: a
+redelivery under the old secret answered `401`, and `202` once the webhook on GitHub had the new
+one. One issue went from the trigger label through the gate, the author and the router to the
+hand-off (its CI never ran). The next step followed a delivery by 21 to 27 seconds, most of it the
+pass reading each open labelled issue in turn. The same install then watched two repositories of
+one owner, each with its own webhook: two issues labelled in the same second each got their gate
+within about 25 seconds and their pull request in their own repository, with every Agent and
+KFactoryRun on its own repository's key and both MCP server replicas serving both. A third listed
+repository that the Apps were not installed on was skipped with one log line per App, retried
+after five minutes, and the others were served throughout. When the cluster lost DNS for ten
+minutes, the controller kept the definition in force and recovered by itself.
 
 What is checked locally:
 

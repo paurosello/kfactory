@@ -87,7 +87,9 @@ func (c *Controller) run(ctx context.Context) error {
 	}
 	c.logf(fmt.Sprintf("kfactory controller started in namespace %s: watching %s %s; automatic classes: %s",
 		c.cfg.Namespace, strings.Join(c.cfg.Repos, ", "), how, classes))
-	woken, full, lastFull := false, true, 0.0
+	// why names what started a full pass; in webhook mode each full pass is logged with it, so a
+	// delivery can be followed to its pass even when the pass changes nothing.
+	woken, full, lastFull, why := false, true, 0.0, "start"
 	for {
 		if ctx.Err() != nil {
 			c.logf("kfactory controller stopped")
@@ -96,11 +98,20 @@ func (c *Controller) run(ctx context.Context) error {
 		// Cleared before the pass, not after: a delivery that arrives during it starts the next.
 		c.wake.Clear()
 		c.again = true // stays so when the pass fails
+		started := c.wall()
 		if full {
-			lastFull = c.wall()
+			lastFull = started
 		}
-		if err := guard(func() error { return c.pass(full) }); err != nil {
+		err := guard(func() error { return c.pass(full) })
+		if err != nil {
 			c.logf(fmt.Sprintf("tick error: %v", err))
+		}
+		if full && c.cfg.WebhookPort != 0 {
+			outcome := "done"
+			if err != nil {
+				outcome = "failed"
+			}
+			c.logf(fmt.Sprintf("full pass (%s) %s in %.1fs", why, outcome, c.wall()-started))
 		}
 		if ctx.Err() != nil {
 			c.logf("kfactory controller stopped")
@@ -122,9 +133,13 @@ func (c *Controller) run(ctx context.Context) error {
 		}
 		p := plan(c.cfg.Poll, c.cfg.Resync, c.cfg.WebhookPort != 0, c.again || woken, c.active, c.wall()-lastFull, dueIn)
 		full = p.Full
+		why = "resync or time limit"
+		if c.again || woken {
+			why = "follow-up"
+		}
 		woken = c.wake.Wait(p.Wait, p.Unlimited)
 		if woken {
-			full = true
+			full, why = true, "delivery"
 			c.sleepFn(settle(c.wall() - lastFull))
 		}
 	}
