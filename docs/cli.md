@@ -217,6 +217,8 @@ Agent’s timestamped phase and keeps the latest 200 observations across the nam
 A disconnected watch can miss intermediate changes. Restarting
 the server clears this history. Check GitHub for CI results, reviews and the final decision.
 
+See [Web dashboard](../../operations/dashboard) for the views and the requests the server accepts.
+
 ## tui
 
 ```

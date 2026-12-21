@@ -335,6 +335,13 @@ func (c *Controller) execute(v View, s Step, agents []map[string]any) error {
 		}
 		return c.queueTurn(s.Role, "gate", n, agents, d, nil, s.TurnFor, 0)
 	case actionAuthorTurn:
+		// First, so no head of the new round exists while the pull request carries a label an
+		// earlier head earned: the preview cluster deploys whatever head a labelled pull request has.
+		if v.PR != nil && slices.Contains(v.PR.Labels, d.Labels.Preview) {
+			if err := c.removeLabel(v.PR.Number, d.Labels.Preview); err != nil {
+				return err
+			}
+		}
 		if d.Stages.Gate == nil {
 			if err := c.postCriteria(v); err != nil {
 				return err

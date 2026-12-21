@@ -191,6 +191,19 @@ func nextStep(v View) Step {
 		}
 		return Step{Action: actionCleanup, Reason: reason}
 	}
+	// The preview deploys a head only after every security reviewer passed that head. A label
+	// left from an earlier head, or one the route no longer asks for, comes off before anything
+	// else: also while the author's turn runs, or the issue is with a person.
+	securityPassed := true
+	for _, r := range d.securityReviewers() {
+		if verdictOf(v.Statuses["kfactory/"+r].State) != "pass" {
+			securityPassed = false
+		}
+	}
+	route := parseRoute(v.Statuses[cRoute].Description)
+	if pr != nil && slices.Contains(pr.Labels, names.Preview) && (route == nil || !route.Preview || !securityPassed) {
+		return Step{Action: actionRemovePreviewLabel}
+	}
 	// A published decision can still need delivery, even after the hand-off label
 	// was added. Never resume approval or merge from a status.
 	if pr != nil && slices.Contains(labels, names.Trigger) {
@@ -297,19 +310,6 @@ func nextStep(v View) Step {
 
 	if s, ok := statuses[cDecision]; ok {
 		return waitAt("decide", "DecisionPublished", "decision set on this head: "+s.Description)
-	}
-
-	// The preview deploys a head only after every security reviewer passed that head. A label
-	// left from an earlier head, or one the route no longer asks for, comes off first.
-	securityPassed := true
-	for _, r := range d.securityReviewers() {
-		if verdictOf(state("kfactory/"+r)) != "pass" {
-			securityPassed = false
-		}
-	}
-	route := parseRoute(statuses[cRoute].Description)
-	if slices.Contains(pr.Labels, names.Preview) && (route == nil || !route.Preview || !securityPassed) {
-		return Step{Action: actionRemovePreviewLabel}
 	}
 
 	// 3. route (left out: the controller sets the rule floor itself)
