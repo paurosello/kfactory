@@ -1,0 +1,78 @@
+{{- /*
+  The issue flow on the docs home page: one column of steps, the loops back up the right in
+  the loop colour, and a panel that shows the goal of the step a reader clicks.
+  Drawn by hand: keep the boxes and the texts below in step with the stages.
+*/ -}}
+<div class="kf-flow">
+<svg viewBox="0 0 460 574" role="img" aria-labelledby="kf-flow-title">
+<title id="kf-flow-title">How an issue moves through kfactory. Select a step to see its goal.</title>
+<defs>
+  <marker id="kf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="kf-arrow-head"/></marker>
+  <marker id="kf-arrow-loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="kf-arrow-head-loop"/></marker>
+</defs>
+<g class="kf-edges">
+  <line x1="140" y1="46" x2="140" y2="75"/>
+  <line x1="140" y1="112" x2="140" y2="155"/>
+  <text x="148" y="138">accepted</text>
+  <line x1="140" y1="192" x2="140" y2="221"/>
+  <line x1="140" y1="258" x2="140" y2="287"/>
+  <line x1="140" y1="324" x2="140" y2="367"/>
+  <text x="148" y="350">checks pass</text>
+  <line x1="140" y1="404" x2="140" y2="447"/>
+  <text x="148" y="430">every reviewer passes</text>
+  <line x1="140" y1="484" x2="140" y2="527"/>
+  <line x1="240" y1="88" x2="289" y2="88"/>
+  <text x="264" y="82" text-anchor="middle">unclear</text>
+  <polyline class="kf-optin" points="240,466 365,466 365,527"/>
+  <text x="371" y="500">opted-in class</text>
+</g>
+<g class="kf-loops">
+  <line x1="290" y1="104" x2="241" y2="104"/>
+  <polyline points="240,306 275,306 275,182 241,182"/>
+  <text x="281" y="250">check fails</text>
+  <polyline points="240,386 360,386 360,166 241,166"/>
+  <text x="366" y="290">changes</text>
+  <text x="366" y="304">asked</text>
+</g>
+<g class="kf-node" data-step="issue" tabindex="0" role="button"><rect x="40" y="10" width="200" height="36" rx="4"/><text x="140" y="33">Issue labelled kfactory</text></g>
+<g class="kf-node" data-step="gate" tabindex="0" role="button"><rect x="40" y="76" width="200" height="36" rx="4"/><text x="140" y="99">Spec gate</text></g>
+<g class="kf-node" data-step="asks" tabindex="0" role="button"><rect x="290" y="76" width="150" height="36" rx="4"/><text x="365" y="99">Asks on the issue</text></g>
+<g class="kf-node" data-step="author" tabindex="0" role="button"><rect x="40" y="156" width="200" height="36" rx="4"/><text x="140" y="179">Author: draft PR</text></g>
+<g class="kf-node" data-step="route" tabindex="0" role="button"><rect x="40" y="222" width="200" height="36" rx="4"/><text x="140" y="245">Route the change</text></g>
+<g class="kf-node" data-step="checks" tabindex="0" role="button"><rect x="40" y="288" width="200" height="36" rx="4"/><text x="140" y="311">Checks: CI</text></g>
+<g class="kf-node" data-step="review" tabindex="0" role="button"><rect x="40" y="368" width="200" height="36" rx="4"/><text x="140" y="391">Review, then preview</text></g>
+<g class="kf-node" data-step="decide" tabindex="0" role="button"><rect x="40" y="448" width="200" height="36" rx="4"/><text x="140" y="471">Decide</text></g>
+<g class="kf-node" data-step="person" tabindex="0" role="button"><rect x="40" y="528" width="200" height="36" rx="4"/><text x="140" y="551">Person merges</text></g>
+<g class="kf-node" data-step="auto" tabindex="0" role="button"><rect x="290" y="528" width="150" height="36" rx="4"/><text x="365" y="551">Automatic merge</text></g>
+</svg>
+<div class="kf-flow-info" aria-live="polite">
+  <p class="kf-flow-hint">Select a step to see its goal. The dashed lines on the right go back to an earlier step.</p>
+  <div data-info="issue" hidden><strong>Issue labelled kfactory</strong><p><em>Goal: start the work on purpose.</em> A person adds the trigger label to an issue. kfactory only ever acts on labelled issues, one at a time per issue.</p></div>
+  <div data-info="gate" hidden><strong>Spec gate</strong><p><em>Goal: make sure the request is clear enough to build before any code is written.</em> A gate agent reads the issue and either asks questions (<code>kfactory:needs-info</code>) or posts the acceptance criteria (<code>kfactory:ready</code>). The stage is optional.</p></div>
+  <div data-info="asks" hidden><strong>Asks on the issue</strong><p><em>Goal: get the missing details from a person.</em> The gate gets another turn on each newer comment by a person, until the issue is ready.</p></div>
+  <div data-info="author" hidden><strong>Author: draft PR</strong><p><em>Goal: turn the acceptance criteria into a change.</em> The author agent submits one commit per round to <code>kfactory/issue-&lt;n&gt;</code> and opens a draft pull request in round 1. From round 2 on it may decline instead of committing.</p></div>
+  <div data-info="route" hidden><strong>Route the change</strong><p><em>Goal: decide how careful the rest of the flow must be.</em> The default router reads the patches and assesses their impact. It chooses the class and preview within the limits set by policy.</p></div>
+  <div data-info="checks" hidden><strong>Checks: CI</strong><p><em>Goal: prove the change passes the repository's own checks.</em> The controller waits for the required checks. A failed check gives the author another round.</p></div>
+  <div data-info="review" hidden><strong>Review, then preview</strong><p><em>Goal: get an independent read of the change before it runs anywhere.</em> Up to six reviewer agents, such as an acceptance tester that writes and runs its own tests and a security reviewer, run on the pull request head and each posts a verdict. Any <code>changes</code> verdict starts another author round. When the route asks for a preview, it deploys only once the security reviewer passed the head, and the decision waits for it.</p></div>
+  <div data-info="decide" hidden><strong>Decide</strong><p><em>Goal: settle the outcome and leave a record of it.</em> When every reviewer passes, the round limit is reached or the author declines, the controller runs the merge decision, posts the proof bundle and takes the pull request out of draft.</p></div>
+  <div data-info="person" hidden><strong>Person merges</strong><p><em>Goal: keep a person in charge of what lands.</em> By default kfactory requests a review from the person who applied the label, and that person decides whether to merge.</p></div>
+  <div data-info="auto" hidden><strong>Automatic merge</strong><p><em>Goal: save the wait on low-risk changes.</em> Only for policy classes an operator has switched on. GitHub branch protection still has the last word.</p></div>
+</div>
+</div>
+<script>
+(function () {
+  var flow = document.currentScript.previousElementSibling;
+  var hint = flow.querySelector('.kf-flow-hint');
+  function show(node) {
+    flow.querySelectorAll('.kf-node').forEach(function (n) { n.classList.toggle('kf-selected', n === node); });
+    hint.hidden = true;
+    flow.querySelectorAll('[data-info]').forEach(function (d) { d.hidden = d.dataset.info !== node.dataset.step; });
+  }
+  flow.querySelectorAll('.kf-node').forEach(function (node) {
+    node.addEventListener('click', function () { show(node); });
+    node.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(node); }
+    });
+  });
+})();
+</script>

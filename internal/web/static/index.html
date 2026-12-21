@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>kfactory · Live dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" fill="#123932" rx="8"/>
+          <path fill="#fff" d="M6 24V13l7 4v-5l7 4V8h5v16z"/>
+          <path stroke="#123932" stroke-width="2" d="M9 21h3m2 0h3m2 0h3"/>
+          <path stroke="#46e6bf" stroke-width="2" d="M20 6h5"/>
+        </svg>
+        kfactory
+      </div>
+      <span class="context" id="context"></span>
+      <span role="status" id="connection" class="pill waiting">Connecting</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="heading">
+      <h1>Factory overview</h1>
+      <div id="views" role="group" aria-label="View" hidden>
+        <button id="live" aria-pressed="true">Live</button>
+        <button id="run-tab" aria-pressed="false">Runs</button>
+      </div>
+      <select id="repo" aria-label="Filter by repository" hidden></select>
+    </div>
+    <p id="warning" role="alert" hidden></p>
+    <div id="dashboard"><noscript>Enable JavaScript to receive live events.</noscript></div>
+    <section class="panel" id="history" hidden>
+      <div class="history-bar">
+        <h2>Factory runs</h2>
+        <span id="source"></span>
+        <input type="search" id="search" aria-label="Search runs" placeholder="Search runs">
+        <select id="phase" aria-label="Filter runs by phase">
+          <option value="">All phases</option>
+          <option>Active</option>
+          <option>Merged</option>
+          <option>Closed</option>
+          <option value="NeedsHuman">Needs human</option>
+          <option value="NeedsInput">Needs input</option>
+          <option>Running</option>
+          <option>Pending</option>
+          <option>Waiting</option>
+          <option>Ready</option>
+          <option>Paused</option>
+        </select>
+      </div>
+      <p id="notice" role="status"></p>
+      <div id="runs"></div>
+      <div class="history-bar">
+        <button id="newer">Newer</button>
+        <span id="page"></span>
+        <button id="older">Older</button>
+      </div>
+    </section>
+    <footer><span>Read-only</span><span id="updated"></span></footer>
+  </main>
+</body>
+</html>

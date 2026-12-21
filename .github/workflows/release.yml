@@ -1,0 +1,159 @@
+name: release
+
+# A tag like v0.3.0 builds the binary archives, attaches them to the GitHub
+# release (creating it when release-please has not), then builds and pushes the
+# image ghcr.io/<owner>/<repository>/runtime:0.3.0 for linux/amd64 and linux/arm64.
+# release-please calls it after tagging; a tag pushed by hand starts it too.
+# The workflow can be run again for the same tag: every step either repeats
+# safely or is skipped when its work is already there, and the image tag is
+# pushed again over the same one.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  # Runs the current workflow again for a release that was already tagged.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v0.3.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check the tag is on main
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor "refs/tags/$TAG^{commit}" HEAD
+          git checkout --quiet --detach "refs/tags/$TAG"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
+      # The chart test runs too, as in ci.
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+
+      - name: Test, then build the archives
+        run: |
+          go vet ./...
+          go test ./...
+          scripts/release.sh "${TAG}"
+          test "$(helm show chart chart/kfactory | awk '/^version:/{print $2}')" = "${TAG#v}"
+          helm package chart/kfactory --destination dist
+
+          mkdir -p "$RUNNER_TEMP/binaries"
+          for archive in dist/*.tar.gz; do
+            tar -xOzf "$archive" kfactory > "$RUNNER_TEMP/binaries/$(basename "$archive" .tar.gz)"
+          done
+
+      - name: Inventory the release binaries
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: ${{ runner.temp }}/binaries
+          syft-version: v1.57.2
+          format: spdx-json
+          output-file: kfactory.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Verify the inventory and checksum all assets
+        run: |
+          jq -e 'any(.packages[]; .name == "golang.org/x/net")' kfactory.spdx.json
+          mv kfactory.spdx.json dist/
+          scripts/checksums.sh
+
+      - name: Attest the distribution assets
+        if: github.event.repository.private == false || vars.KFACTORY_PRIVATE_ATTESTATIONS == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+
+      - name: Publish the versioned chart
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          helm push "dist/kfactory-${TAG#v}.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY,,}/charts"
+
+      - name: Release notes from the changelog
+        run: |
+          awk -v v="${TAG#v}" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ || /^\[[^]]+\]: / {on=0} on' CHANGELOG.md > "${RUNNER_TEMP}/notes.md"
+          test -s "${RUNNER_TEMP}/notes.md" || echo "Release ${TAG}" > "${RUNNER_TEMP}/notes.md"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            gh release create "${TAG}" dist/* --title "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md"
+          fi
+
+  # The image is built from the tag's tree. The image tag and VERSION are the version
+  # without the v, as the chart's appVersion is.
+  image:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+
+      # ghcr.io wants the image name in lower case; the repository may not be.
+      - name: Image name and version
+        id: meta
+        run: |
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}/runtime" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          build-args: VERSION=${{ steps.meta.outputs.version }}
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}

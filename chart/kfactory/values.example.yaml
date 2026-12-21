@@ -1,0 +1,36 @@
+# Copy this file outside the chart. Replace every example value before installing.
+# Create the App and model Secrets separately, as described in README.md.
+image:
+  repository: registry.example/kfactory
+  # With no tag override, the image version follows the chart's appVersion.
+github:
+  repositories: [example-org/storefront]
+  apps:
+    author: {appId: "100001", botLogin: "example-author[bot]"}
+    reviewer: {appId: "100002", botLogin: "example-reviewer[bot]"}
+    merger: {appId: "100003"}
+model:
+  name: example-model
+substrate:
+  workerPool:
+    image: registry.example/substrate/ateworker-gvisor:v0.0.0
+  snapshotLocation: s3://example-bucket/kfactory
+merge:
+  autoClasses: []
+# Verify pod labels and network dependencies first. See README.md, Network isolation.
+networkPolicy:
+  enabled: false
+  gatewayPodLabels: {example.org/gateway: kfactory-gw}
+  workerEgress:
+    enabled: false
+    podLabels: {example.org/worker: kfactory-pool}
+    extraRules:
+      # Example only. Adapt for the cluster's DNS configuration and add runtime dependencies.
+      - to:
+          - namespaceSelector:
+              matchLabels: {kubernetes.io/metadata.name: kube-system}
+            podSelector:
+              matchLabels: {k8s-app: kube-dns}
+        ports:
+          - {protocol: UDP, port: 53}
+          - {protocol: TCP, port: 53}

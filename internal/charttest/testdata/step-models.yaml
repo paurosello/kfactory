@@ -1,0 +1,14 @@
+# Step models on top of values.yaml: invented names only.
+stepModels:
+  author: {name: example-author-model}
+  reviewer:
+    provider: OpenAI
+    name: example-review-model
+    apiKeySecret: {name: example-openai, key: api-key}
+    extra: {openAI: {apiFormat: responses}}
+    harness: codex
+  router:
+    provider: OpenAI
+    name: example-router-model
+    apiKeySecret: {name: example-router-key, key: api-key}
+    harness: kagent

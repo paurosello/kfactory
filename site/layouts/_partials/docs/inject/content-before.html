@@ -1,0 +1,16 @@
+<nav class="kf-top" aria-label="Site">
+  <div>
+    {{ partial "docs/brand" . }}
+    <div class="kf-guide">
+      <a href="{{ .Site.Home.RelPermalink }}#map">System map</a>
+      <a href="{{ .Site.Home.RelPermalink }}#journey">Issue journey</a>
+      <a href="{{ .Site.Home.RelPermalink }}#ops">Operations</a>
+    </div>
+    <div class="kf-resources">
+      <a href="{{ "docs/" | relURL }}" aria-current="true">Docs</a>
+      <a href="{{ .Site.Params.BookRepo }}">GitHub ↗</a>
+      {{ partial "kf/theme-button" . }}
+    </div>
+  </div>
+</nav>
+<div class="kf-label">Docs{{ with .Parent }}{{ if and (not .IsHome) (ne .RelPermalink ("docs/" | relURL)) }} &nbsp; / &nbsp; {{ .Title }}{{ end }}{{ end }}</div>

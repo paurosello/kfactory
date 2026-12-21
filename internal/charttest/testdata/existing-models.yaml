@@ -1,0 +1,11 @@
+# Platform-owned ModelConfigs on top of values.yaml: invented names only.
+model:
+  existingModelConfig: platform-sonnet
+  name: ""
+securityModel:
+  name: ""
+stepModels:
+  gate: {existingModelConfig: platform-haiku}
+  reviewer: {existingModelConfig: platform-gpt, harness: codex}
+  author:
+    name: example-author-model

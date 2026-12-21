@@ -1,0 +1,2407 @@
+{
+ "cases": [
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": true,
+      "class": "low",
+      "preview": true,
+      "reason": "class low equals the floor; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": true,
+      "class": "low",
+      "preview": false,
+      "reason": "class low equals the floor"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": false,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal is stricter than the floor low; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor low; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": false,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "low",
+    "preview": false,
+    "reasons": [
+     "every path matches low.paths and the diff is within the limits (1 files, 10 lines)"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 10,
+     "deletions": 0,
+     "path": "docs/a.md",
+     "status": "modified"
+    }
+   ],
+   "name": "docs-only"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": true,
+      "class": "low",
+      "preview": true,
+      "reason": "class low equals the floor; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": true,
+      "class": "low",
+      "preview": false,
+      "reason": "class low equals the floor"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": false,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal is stricter than the floor low; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor low; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": false,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "low",
+    "preview": false,
+    "reasons": [
+     "every path matches low.paths and the diff is within the limits (1 files, 5 lines)"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 3,
+     "deletions": 2,
+     "path": "README.md",
+     "status": "modified"
+    }
+   ],
+   "name": "readme"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": true,
+      "class": "low",
+      "preview": true,
+      "reason": "class low equals the floor; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": true,
+      "class": "low",
+      "preview": false,
+      "reason": "class low equals the floor"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": false,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal is stricter than the floor low; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor low; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": false,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "low",
+    "preview": false,
+    "reasons": [
+     "the diff is within the limits (2 files, 32 lines) and touches tests/**"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 10,
+     "deletions": 2,
+     "path": "app/store.py",
+     "status": "modified"
+    },
+    {
+     "additions": 20,
+     "deletions": 0,
+     "path": "tests/test_store.py",
+     "status": "added"
+    }
+   ],
+   "name": "small-with-test"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "low is less strict than the floor normal"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "low is less strict than the floor normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor normal stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor normal stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor normal"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor normal stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor normal stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "normal",
+    "preview": true,
+    "reasons": [
+     "app/store.py outside low.paths and the diff touches no tests/**",
+     "not low: normal",
+     "preview: class normal needs a preview"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 10,
+     "deletions": 2,
+     "path": "app/store.py",
+     "status": "modified"
+    }
+   ],
+   "name": "small-no-test"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "low is less strict than the floor normal"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "low is less strict than the floor normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor normal stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor normal stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor normal"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor normal stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor normal stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "normal",
+    "preview": true,
+    "reasons": [
+     "122 lines changed, more than low.max_lines 80",
+     "not low: normal",
+     "preview: class normal needs a preview"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 100,
+     "deletions": 2,
+     "path": "app/store.py",
+     "status": "modified"
+    },
+    {
+     "additions": 20,
+     "deletions": 0,
+     "path": "tests/test_store.py",
+     "status": "added"
+    }
+   ],
+   "name": "large-with-test"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "low is less strict than the floor normal"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "low is less strict than the floor normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor normal stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor normal stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor normal"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor normal stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor normal stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "normal",
+    "preview": true,
+    "reasons": [
+     "7 files changed, more than low.max_files 5",
+     "not low: normal",
+     "preview: class normal needs a preview"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 1,
+     "deletions": 0,
+     "path": "app/f0.py",
+     "status": "modified"
+    },
+    {
+     "additions": 1,
+     "deletions": 0,
+     "path": "app/f1.py",
+     "status": "modified"
+    },
+    {
+     "additions": 1,
+     "deletions": 0,
+     "path": "app/f2.py",
+     "status": "modified"
+    },
+    {
+     "additions": 1,
+     "deletions": 0,
+     "path": "app/f3.py",
+     "status": "modified"
+    },
+    {
+     "additions": 1,
+     "deletions": 0,
+     "path": "app/f4.py",
+     "status": "modified"
+    },
+    {
+     "additions": 1,
+     "deletions": 0,
+     "path": "app/f5.py",
+     "status": "modified"
+    },
+    {
+     "additions": 1,
+     "deletions": 0,
+     "path": "tests/test_x.py",
+     "status": "modified"
+    }
+   ],
+   "name": "many-files"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "sensitive",
+    "preview": true,
+    "reasons": [
+     "app/auth/__init__.py matches sensitive path app/auth/**",
+     "preview: class sensitive needs a preview"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 2,
+     "deletions": 0,
+     "path": "app/auth/__init__.py",
+     "status": "modified"
+    }
+   ],
+   "name": "auth"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "sensitive",
+    "preview": true,
+    "reasons": [
+     ".github/workflows/ci.yaml matches protected path .github/**",
+     "preview: class sensitive needs a preview"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 2,
+     "deletions": 0,
+     "path": ".github/workflows/ci.yaml",
+     "status": "modified"
+    }
+   ],
+   "name": "workflow"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "sensitive",
+    "preview": true,
+    "reasons": [
+     ".kfactory/roles/author.yaml matches protected path .kfactory/**",
+     "preview: class sensitive needs a preview"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 2,
+     "deletions": 0,
+     "path": ".kfactory/roles/author.yaml",
+     "status": "modified"
+    }
+   ],
+   "name": "definition"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "sensitive",
+    "preview": true,
+    "reasons": [
+     "Dockerfile matches protected path Dockerfile",
+     "preview: class sensitive needs a preview"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 1,
+     "deletions": 1,
+     "path": "Dockerfile",
+     "status": "modified"
+    }
+   ],
+   "name": "dockerfile"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "sensitive",
+    "preview": true,
+    "reasons": [
+     "CODEOWNERS matches protected path CODEOWNERS",
+     "preview: class sensitive needs a preview"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 1,
+     "deletions": 0,
+     "path": "CODEOWNERS",
+     "status": "modified"
+    }
+   ],
+   "name": "codeowners"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "sensitive",
+    "preview": true,
+    "reasons": [
+     "deploy/templates/rbac-role.yaml matches protected path deploy/templates/rbac*.yaml",
+     "preview: class sensitive needs a preview",
+     "preview: deploy/templates/rbac-role.yaml matches preview path deploy/**"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 12,
+     "deletions": 0,
+     "path": "deploy/templates/rbac-role.yaml",
+     "status": "added"
+    }
+   ],
+   "name": "rbac"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "low is less strict than the floor normal"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "low is less strict than the floor normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor normal stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor normal stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor normal"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor normal stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor normal stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "normal",
+    "preview": true,
+    "reasons": [
+     "deploy/values.yaml outside low.paths and the diff touches no tests/**",
+     "not low: normal",
+     "preview: class normal needs a preview",
+     "preview: deploy/values.yaml matches preview path deploy/**"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 1,
+     "deletions": 1,
+     "path": "deploy/values.yaml",
+     "status": "modified"
+    }
+   ],
+   "name": "deploy"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": true,
+      "class": "low",
+      "preview": true,
+      "reason": "class low equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for low"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal is stricter than the floor low"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor low"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "low",
+    "preview": true,
+    "reasons": [
+     "the diff is within the limits (2 files, 4 lines) and touches tests/**",
+     "preview: deploy/values.yaml matches preview path deploy/**"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 1,
+     "deletions": 1,
+     "path": "deploy/values.yaml",
+     "status": "modified"
+    },
+    {
+     "additions": 2,
+     "deletions": 0,
+     "path": "tests/test_server.py",
+     "status": "modified"
+    }
+   ],
+   "name": "deploy-with-test"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "security-patch",
+      "preview": true,
+      "reason": "low is not stricter than the floor security-patch"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "security-patch",
+      "preview": false,
+      "reason": "low is not stricter than the floor security-patch"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": true,
+      "class": "security-patch",
+      "preview": true,
+      "reason": "class security-patch equals the floor; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": true,
+      "class": "security-patch",
+      "preview": false,
+      "reason": "class security-patch equals the floor"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal is stricter than the floor security-patch; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor security-patch; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "security-patch",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor security-patch stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "security-patch",
+      "preview": false,
+      "reason": "unknown class \"bogus\"; the floor security-patch stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "security-patch",
+    "preview": false,
+    "reasons": [
+     "only the dependency manifest requirements.txt changed: security patch candidate"
+    ],
+    "security_patch_candidate": true
+   },
+   "files": [
+    {
+     "additions": 1,
+     "deletions": 1,
+     "path": "requirements.txt",
+     "status": "modified"
+    }
+   ],
+   "name": "bump-only"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "low is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "normal is less strict than the floor sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor sensitive stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "sensitive",
+    "preview": true,
+    "reasons": [
+     "dependency manifest requirements.txt changed together with other files (app/store.py)",
+     "preview: class sensitive needs a preview"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 1,
+     "deletions": 1,
+     "path": "requirements.txt",
+     "status": "modified"
+    },
+    {
+     "additions": 1,
+     "deletions": 0,
+     "path": "app/store.py",
+     "status": "modified"
+    }
+   ],
+   "name": "bump-and-code"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": true,
+      "class": "low",
+      "preview": true,
+      "reason": "class low equals the floor; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": true,
+      "class": "low",
+      "preview": false,
+      "reason": "class low equals the floor"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": false,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal is stricter than the floor low; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor low; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": false,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "low",
+    "preview": false,
+    "reasons": [
+     "every path matches low.paths and the diff is within the limits (1 files, 30 lines)"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 30,
+     "deletions": 0,
+     "path": "tests/test_render.py",
+     "status": "modified"
+    }
+   ],
+   "name": "tests-only"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": true,
+      "class": "low",
+      "preview": true,
+      "reason": "class low equals the floor; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": true,
+      "class": "low",
+      "preview": false,
+      "reason": "class low equals the floor"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": false,
+      "reason": "security-patch needs a security patch candidate; the floor low stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal is stricter than the floor low; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor low; preview on"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "low",
+      "preview": false,
+      "reason": "unknown class \"bogus\"; the floor low stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "low",
+    "preview": false,
+    "reasons": [
+     "every path matches low.paths and the diff is within the limits (1 files, 12 lines)"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [
+    {
+     "additions": 0,
+     "deletions": 12,
+     "path": "docs/old.md",
+     "status": "removed"
+    }
+   ],
+   "name": "removed-doc"
+  },
+  {
+   "accept_route": [
+    {
+     "preview": true,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "low is less strict than the floor normal"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "low",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "low is less strict than the floor normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor normal stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "security-patch",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "security-patch needs a security patch candidate; the floor normal stands"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "normal",
+     "result": {
+      "accepted": true,
+      "class": "normal",
+      "preview": true,
+      "reason": "class normal equals the floor"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "normal",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for normal"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": true,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "class sensitive is stricter than the floor normal"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "sensitive",
+     "result": {
+      "accepted": false,
+      "class": "sensitive",
+      "preview": true,
+      "reason": "preview cannot be turned off: the rules require it for sensitive"
+     }
+    },
+    {
+     "preview": true,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor normal stands"
+     }
+    },
+    {
+     "preview": false,
+     "proposed": "bogus",
+     "result": {
+      "accepted": false,
+      "class": "normal",
+      "preview": true,
+      "reason": "unknown class \"bogus\"; the floor normal stands"
+     }
+    }
+   ],
+   "classify": {
+    "floor": "normal",
+    "preview": true,
+    "reasons": [
+     "the diff changes no files; an empty diff is not low",
+     "preview: class normal needs a preview"
+    ],
+    "security_patch_candidate": false
+   },
+   "files": [],
+   "name": "empty"
+  }
+ ],
+ "policy": {
+  "dependency_manifests": [
+   "requirements.txt"
+  ],
+  "low": {
+   "bugfix_needs_test": true,
+   "max_files": 5,
+   "max_lines": 80,
+   "paths": [
+    "docs/**",
+    "**/*.md",
+    "tests/**"
+   ],
+   "test_paths": [
+    "tests/**"
+   ]
+  },
+  "preview_paths": [
+   "deploy/**"
+  ],
+  "protected_paths": [
+   ".github/**",
+   "Dockerfile",
+   "Makefile",
+   "deploy/templates/rbac*.yaml",
+   ".kfactory/**",
+   "CODEOWNERS"
+  ],
+  "sensitive_paths": [
+   "app/auth/**"
+  ]
+ }
+}

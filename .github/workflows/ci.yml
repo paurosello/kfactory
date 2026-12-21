@@ -1,0 +1,152 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # Its own build cache, for the vet, race and test builds. With the cache
+      # of setup-go this job shared one key with e2e, which finishes first and
+      # saved only its plain build. The restore key keeps a change of
+      # dependencies from starting cold.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: test-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
+          restore-keys: test-${{ runner.os }}-
+
+      # internal/charttest renders and lints the chart with helm, and skips
+      # every test when helm is not on the path.
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+
+      - name: Format
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+
+      - name: Check embedded documentation index
+        run: go generate . && git diff --exit-code -- sources_gen.go .dockerignore
+
+      - name: Vet
+        run: go vet ./...
+
+      # The unit tests, the chart test (helm, above) and the submit.sh tests,
+      # which run git in temporary repositories.
+      - name: Test
+        run: go test -race ./...
+
+      - name: Check reachable Go vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  # Builds the archives of every platform. Its own build cache: the other jobs'
+  # caches only hold their linux/amd64 builds, and the release build (-trimpath)
+  # is cached apart from those anyway.
+  # Not on pull requests: a break shows on main, before a release is cut.
+  archives:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: archives-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
+          restore-keys: archives-${{ runner.os }}-
+
+      - name: Build the release archives
+        run: |
+          scripts/release.sh v0.0.0
+          cd dist
+          sha256sum --check SHA256SUMS
+          for archive in *.tar.gz; do
+            tar tzf "$archive" | grep -Fx LICENSE
+            tar tzf "$archive" | grep -Fx THIRD_PARTY_NOTICES.txt
+          done
+
+  # Builds the image from the Dockerfile, for the build machine's architecture
+  # only, and pushes nothing: it proves the image still builds. The release
+  # workflow builds and pushes both architectures. Not on pull requests.
+  image:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          build-args: VERSION=ci
+
+  # Scans the commits of the push or pull request for credentials. The invented
+  # tokens the tests use are allowlisted in .gitleaks.toml.
+  secrets:
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # The binary against a real API server: kube-apiserver and etcd started by
+  # kwokctl, driven by scripts/e2e.sh with the files in testdata/e2e/.
+  e2e:
+    runs-on: ubuntu-24.04
+    env:
+      KWOK_VERSION: v0.8.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
+      # The etcd and kube-apiserver binaries that kwokctl downloads.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.kwok/cache
+          key: kwok-${{ runner.os }}-${{ env.KWOK_VERSION }}
+
+      # kubectl and jq come with the runner image.
+      - name: Install kwokctl
+        run: |
+          mkdir -p "${RUNNER_TEMP}/bin"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/bin/kwokctl" \
+            "https://github.com/kubernetes-sigs/kwok/releases/download/${KWOK_VERSION}/kwokctl-linux-amd64"
+          chmod +x "${RUNNER_TEMP}/bin/kwokctl"
+          echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
+
+      - name: End to end
+        run: scripts/e2e.sh

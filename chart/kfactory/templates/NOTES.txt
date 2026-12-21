@@ -1,0 +1,22 @@
+kfactory is installed in namespace {{ .Release.Namespace }} and works on {{ join ", " .Values.github.repositories }}.
+The controller and the MCP server both run {{ include "kfactory.image" . }}.
+
+Follow it:
+  kubectl -n {{ .Release.Namespace }} logs deploy/kfactory-controller -f
+
+An open issue that a person labels with the definition's trigger label (`kfactory` by default) is picked up within
+{{ if .Values.controller.webhook.enabled }}seconds of GitHub's webhook delivery ({{ if gt (int .Values.controller.webhook.resyncSeconds) 0 }}at the latest after {{ .Values.controller.webhook.resyncSeconds }} seconds, should a delivery be lost{{ else }}there is no resync: a lost delivery waits for the next one{{ end }}).
+GitHub must reach POST /webhook on the Service kfactory-controller-webhook (port {{ .Values.controller.webhook.port }}), which this chart does not expose;
+see "Webhook instead of polling" in the chart's README.{{ else }}{{ .Values.controller.pollSeconds }} seconds.{{ end }} The definition is read from .kfactory/ on the default branch of each repository,
+and a repository without .kfactory/factory.yaml is not run (kfactory init writes one). The commit status kfactory/definition on the
+default branch head says whether it was accepted. Each Agent's progress is on its annotations:
+  kubectl -n {{ .Release.Namespace }} get agents -l app.kubernetes.io/name=kfactory \
+    -o custom-columns='NAME:.metadata.name,ROLE:.metadata.labels.kfactory\.dev/role,ISSUE:.metadata.annotations.kfactory\.dev/issue-ref,PHASE:.metadata.annotations.kfactory\.dev/phase'
+
+Automatic merge: {{ if .Values.merge.autoClasses }}on for {{ join ", " .Values.merge.autoClasses }}{{ else }}off (shadow mode: a person merges everything){{ end }}.
+
+Sessions reach the tools at {{ include "kfactory.gatewayUrl" . }} (Service type {{ .Values.gateway.serviceType }}).
+{{- if ne .Values.gateway.serviceType "ClusterIP" }}
+
+WARNING: the gateway Service is {{ .Values.gateway.serviceType }}. It serves plain HTTP meant for sessions inside the cluster.
+{{- end }}

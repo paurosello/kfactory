@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>kfactory · From GitHub issue to reviewed pull request</title>
+<meta name="description" content="Explore how kfactory uses Kubernetes and kagent to turn a labelled GitHub issue into a tested, reviewed pull request.">
+<script src="theme.js"></script>
+<style>
+*{box-sizing:border-box}
+/* The same light and dark palettes as the docs (assets/styles/custom.css); theme.js sets data-theme. */
+:root{color-scheme:light;--ink:#212321;--paper:#faf9f5;--line:#d8d8cf;--muted:#595e59;--orange:#ff6828;--rust:#ad3909;--mono:'SFMono-Regular',Consolas,monospace;
+--surface:#fffefa;--grid-bg:#f5f4ed;--grid-dot:#d7d6ca;--edge:#b3b5ac;--hot:#e1571a;--tint:#ffeadb;--tint-2:#fff5eb;--tint-ink:#902f06;--chip:#eeeee7;--faint:#73776e;--btn-hover:#393b39;--code-bg:#252723;
+--iso-line:#282925;--iso-ink:#282925;--iso-white:#fffef6;--iso-gray:#c5c6bc;--iso-shade:#90938d}
+:root[data-theme=dark]{color-scheme:dark;--ink:#faf9f5;--paper:#1d1e1b;--line:#45473f;--muted:#c1c5bb;--rust:#ffa47a;
+--surface:#252723;--grid-bg:#21221f;--grid-dot:#3a3c35;--edge:#5b5e55;--hot:#ff6828;--tint:#482d20;--tint-2:#3a271d;--tint-ink:#ffc6a6;--chip:#2e302b;--faint:#93978e;--btn-hover:#e3e2da;--code-bg:#141512;
+--iso-line:#a4a89d;--iso-ink:#141512;--iso-white:#3c3e38;--iso-gray:#2c2e29;--iso-shade:#1f201c}
+.kf-theme{display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:8px;color:var(--muted)}
+.kf-theme:hover{color:var(--rust);border-color:var(--orange)}
+.kf-theme svg{width:17px;height:17px}
+:root[data-theme=dark] .kf-theme .kf-moon,:root:not([data-theme=dark]) .kf-theme .kf-sun{display:none}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+header{border-bottom:1px solid var(--line)}
+header>div,main,footer{width:min(1160px,92%);margin:auto}
+header>div,nav,.brand,.row,footer,.node{display:flex;align-items:center;gap:14px}
+header>div,footer,.row{justify-content:space-between}
+.brand{font-weight:750;font-size:23px;letter-spacing:-1px;gap:9px}
+a,button{color:inherit;text-decoration:none}
+button{cursor:pointer;background:none;font:inherit;border:0;padding:0}
+svg{display:block}
+nav{gap:32px}
+nav a,.repo{font-size:14px;font-weight:550;color:var(--muted);padding:24px 0;border-bottom:3px solid transparent}
+nav a[aria-current]{color:var(--ink);border-color:var(--orange)}
+a:hover,button:hover{color:var(--rust)}
+.repo{display:inline-flex;align-items:center;gap:8px}
+main{padding:42px 0}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(42px,5vw,68px);letter-spacing:-.061em;line-height:1.12;margin:9px 0 12px}
+h2{font-size:28px;line-height:1.2;letter-spacing:-1px;margin:6px 0 12px}
+h3{letter-spacing:-.4px;margin-bottom:6px}
+p{color:var(--muted)}
+.intro{font-size:18px;max-width:680px;line-height:1.48}
+small,.tag,footer,code{font:12px/1.5 var(--mono)}
+.tag{font-weight:600;text-transform:uppercase;letter-spacing:1.3px;color:var(--rust)}
+.tag:before{content:'';display:inline-block;background:var(--orange);width:8px;height:8px;margin-right:9px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:22px;border-radius:8px;padding:13px 20px;font-weight:600;font-size:14px;background:var(--ink);color:var(--paper)}
+.btn:hover{background:var(--btn-hover);color:var(--paper)}
+.btn span{font-size:20px;line-height:1}
+.panel{border:1px solid var(--line);border-radius:16px;margin-top:30px;background:var(--surface);overflow:hidden}
+.grid{background-color:var(--grid-bg);background-image:radial-gradient(var(--grid-dot) .85px,transparent 1px);background-size:16px 16px}
+.map{height:426px;position:relative;isolation:isolate}
+.map>small{position:absolute;left:22px;top:17px;color:var(--muted)}
+.machine{position:absolute;width:46%;height:92%;left:27%;top:3%;z-index:1}
+.machine svg{width:100%;height:100%;overflow:visible}
+.node{position:absolute;width:21%;padding:17px 15px;border-radius:10px;border:1px solid var(--edge);text-align:left;background:var(--surface);box-shadow:0 3px 0 #25251f18;z-index:2;line-height:1.45}
+.node:hover,.node[aria-pressed=true]{border-color:var(--hot);box-shadow:0 0 0 2px #ff692636;background:var(--tint-2)}
+.node b{font-size:17px;letter-spacing:-.4px;display:block}
+.node small{font-family:inherit;color:var(--muted);font-size:13px}
+.node i,.icon{background:var(--chip);display:grid;place-items:center;width:42px;height:42px;border-radius:9px;flex:none}
+.node:after{content:'↗';position:absolute;top:7px;right:11px;color:var(--faint);font-size:13px}
+.n1,.n2{left:5%}.n3,.n4{right:5%}.n1,.n3{top:18%}.n2,.n4{bottom:18%}
+.wires{width:100%;height:100%;position:absolute;inset:0}
+.caption{z-index:3;position:absolute;bottom:15px;left:50%;transform:translateX(-50%);white-space:nowrap;font:12px var(--mono)}
+.caption[aria-pressed=true]{font-weight:bold}
+.article{display:grid;grid-template-columns:1fr 1.15fr;gap:5%;padding:32px 36px;border-top:1px solid var(--line)}
+.article p{font-size:15px}
+.fact{padding:10px 0;display:grid;grid-template-columns:110px 1fr;border-bottom:1px solid var(--line);gap:10px;font-size:14px}
+.fact:first-child{padding-top:0}.fact:last-child{border:0}
+footer{padding:22px 0 36px;border-top:1px solid var(--line);color:var(--muted);flex-wrap:wrap}
+.flow{display:flex;gap:24px;align-items:stretch;padding:42px 30px}
+.flow button,.flow div{position:relative;flex:1;background:var(--surface);border:1px solid var(--edge);border-radius:9px;padding:18px 6px;font-weight:600;font-size:14px;text-align:center}
+.flow svg{margin:0 auto 10px}
+.flow>*+*:before{content:'→';position:absolute;left:-22px;top:40%;color:var(--faint);font-size:18px}
+.flow [aria-pressed=true]{background:var(--tint);border-color:var(--hot);color:var(--tint-ink)}
+.bar{padding:18px 28px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.detail{padding:30px 34px}
+code,pre{font:13px/1.6 var(--mono);overflow-wrap:anywhere}
+pre{white-space:pre-wrap;background:var(--code-bg);color:#f4f4eb;padding:18px;border-radius:10px}
+.note{font-size:14px;margin:16px 0}
+@media(max-width:950px){
+.node{width:25%;padding:14px 10px;gap:8px}.n1,.n2{left:2%}.n3,.n4{right:2%}
+.node i{width:30px;background:none}.map{height:370px}
+nav{gap:16px}.flow{padding:25px 14px}.intro{max-width:520px}
+}
+@media(max-width:760px){
+header>div{flex-wrap:wrap;gap:0}.repo{padding:14px 0}nav{order:3;justify-content:space-between;width:100%;gap:3px}nav a{font-size:13px;padding:10px 0}
+main{padding:26px 0}.row{align-items:flex-start;flex-direction:column}.intro{font-size:16px}.btn{padding:10px 14px}
+.article{grid-template-columns:100%;gap:0}.article,.detail,.bar{padding:20px}.article>div+div{margin-top:22px}
+.map{height:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px}
+.machine,.node,.caption,.map>small{position:static;width:100%;height:auto;transform:none}.machine,.caption,.map>small{grid-column:span 2}
+.machine svg{height:230px}.caption{padding:6px}.wires{display:none}.node{display:block;padding:10px}.node i{height:30px}.node:after{display:none}
+.flow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.flow>*+*:before{display:none}.flow button,.flow div{padding:12px 4px}
+.fact{grid-template-columns:86px 1fr}
+}
+@media(prefers-reduced-motion:reduce){.packet{display:none}}
+.operations{display:grid;grid-template-columns:36% 1fr}
+.tasks{padding:18px;border-right:1px solid var(--line);display:grid;gap:12px}
+.tasks button{display:flex;align-items:center;gap:16px;text-align:left;background:var(--surface);border:1px solid var(--edge);border-radius:10px;padding:14px;line-height:1.35}
+.tasks button:hover{border-color:var(--orange)}
+.tasks button[aria-pressed=true]{border-color:var(--hot);background:var(--tint-2);box-shadow:0 0 0 2px #ff692630}
+.tasks button[aria-pressed=true]:after{content:'→';margin-left:auto;font-size:21px;color:var(--rust)}
+.tasks svg{width:72px;flex:none}
+.tasks b{display:block;font-size:17px;letter-spacing:-.4px}
+.tasks small{font-family:inherit;font-size:14px;color:var(--muted)}
+/* Overlap all four views so the tallest sets the height at each screen width. */
+#task{display:grid;padding:34px 40px;min-width:0}
+#task>div{grid-area:1/1;min-width:0}
+#task>div[aria-hidden=true]{visibility:hidden}
+#task ol{list-style:none;padding:0;margin:24px 0 0;counter-reset:step}
+#task li{position:relative;padding:0 0 18px 42px;counter-increment:step}
+#task li:before{content:counter(step);position:absolute;left:0;top:0;width:26px;height:26px;display:grid;place-items:center;background:var(--tint);color:var(--tint-ink);font:600 13px var(--mono);border-radius:50%}
+#task li:last-child{padding-bottom:0}
+#task p,.help p{font-size:15px}
+#task pre{margin:18px 0 0}
+.help{margin:38px 0 0}
+.help h2{margin-bottom:20px}
+.help details{border-top:1px solid var(--line)}
+.help summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:600;gap:12px;padding:16px 0;list-style:none}
+.help summary::-webkit-details-marker{display:none}
+.help summary:after{content:'+';color:var(--rust);font:20px var(--mono)}
+.help details[open] summary:after{content:'−'}
+.help p{max-width:780px;padding:0 0 20px}
+@media(max-width:950px){
+.operations{grid-template-columns:38% 1fr}
+.tasks{padding:12px}.tasks button{gap:9px;padding:10px}.tasks svg{width:54px}
+#task{padding:24px}
+}
+@media(max-width:760px){
+.operations{grid-template-columns:100%}
+.tasks{grid-template-columns:repeat(2,1fr);border:0;border-bottom:1px solid var(--line);gap:8px}
+.tasks button{display:grid;justify-items:center;text-align:center;gap:4px}
+.tasks b{font-size:15px}.tasks small,.tasks button[aria-pressed=true]:after{display:none}
+.tasks button[aria-pressed=true]{box-shadow:inset 0 -3px var(--orange)}
+#task{padding:20px}
+}
+.resources,.start{display:flex;align-items:center;gap:20px}
+.start{width:min(1160px,92%);margin:0 auto 36px;flex-wrap:wrap;font-size:15px;gap:12px 24px}
+.start a{border-bottom:1px solid var(--orange)}
+.resources a:first-child{color:var(--ink);font-weight:700}
+@media(max-width:900px){.resources{gap:12px}nav{gap:10px}}
+@media(max-width:760px){nav{gap:3px}.start{align-items:flex-start;flex-direction:column}}
+#revise{font-size:14px;color:var(--rust)}
+</style>
+<header><div>
+<a class="brand" href="#map"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#ff6828" d="M1 8 16 0 31 8 16 16ZM1 12 16 20 31 12V18L16 26 1 18Z"/><path d="M1 22 16 30 31 22" fill="none" stroke="currentColor" stroke-width="3"/></svg>kfactory</a>
+<nav><a href="#map">System map</a><a href="#journey">Issue journey</a><a href="#ops">Operations</a></nav>
+<div class="resources">
+<a class="repo" href="docs/">Docs</a>
+<a class="repo" href="https://github.com/paurosello/kfactory">GitHub ↗</a>
+<button type="button" class="kf-theme" data-kf-theme aria-label="Dark theme" aria-pressed="false"><svg class="kf-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><svg class="kf-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div>
+</div></header>
+<main id="main">
+<h1>Inside kfactory</h1>
+<p class="intro">Label a GitHub issue and kfactory opens a draft pull request, runs checks and gathers independent reviews. A person merges by default.</p>
+<noscript><p class="note">Enable JavaScript to explore the system map, or continue to the documentation below.</p></noscript>
+</main>
+<aside class="start">
+<strong>Get started</strong>
+<a href="docs/getting-started/prompts/">Copy an AI prompt →</a>
+<a href="docs/getting-started/onboard/">Onboard a repository →</a>
+<a href="docs/">Read the docs →</a>
+</aside>
+<footer>kfactory / experimental</footer>
+<script>
+const $=id=>document.getElementById(id)
+// Standalone copies have no local documentation site.
+if(location.protocol==='file:'){
+ document.querySelector('.start').remove()
+ document.querySelector('.resources a[href="docs/"]').remove()
+}
+const icons=[
+'M3 21V10L10 6V10L17 6V10H21V21ZM6 15H8M11 15H13M16 15H18M19 9V2H21V10',
+'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9',
+'M3 11A9 9 0 0 1 19 6L21 9M21 4V9H16M21 13A9 9 0 0 1 5 18L3 15M3 20V15H8',
+'M4 7H20V20H4ZM12 3V7M9 12V14M15 12V14M1 11V16M23 11V16',
+'M8 5L1 12L8 19M16 5L23 12L16 19M14 3L10 21',
+'M3 12L9 18L21 5','M4 3H20V16H11L5 21V16H4ZM8 8H16M8 12H13',
+'M12 2L21 6V12Q21 18 12 22Q3 18 3 12V6ZM8 12L11 15L16 9',
+'M4 3V21M4 12Q18 12 18 4M14 7L18 3L22 7M14 17L18 21L22 17M4 12Q18 12 18 20'
+]
+const icon=i=>`<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[i]}"/></svg>`
+function article([tag,title,body,...facts]){
+ return `<div><div class="tag">${tag}</div><h2>${title}</h2><p>${body}</p></div><div>${facts.map(([k,v])=>`<div class="fact"><b>${k}</b><p>${v}</p></div>`).join('')}</div>`
+}
+function intro(n,title,desc,next,label){
+ return `<div class="row"><div><div class="tag">Field guide &nbsp; / &nbsp; 0${n} of 03</div><h1>${title}</h1><p class="intro">${desc}</p></div><a class="btn" href="#${next}">${label} <span>→</span></a></div>`
+}
+// Project factory coordinates onto an isometric drawing.
+function drawing(viewBox){
+ const ink='var(--iso-ink)',white='var(--iso-white)',gray='var(--iso-gray)',shade='var(--iso-shade)',orange='#ff702e',dark='#cd491a'
+ let s='<svg viewBox="'+viewBox+'"  aria-hidden="true" style="stroke:var(--iso-line)" stroke-width="1.4" stroke-linejoin="round">'
+ const pt=(x,y,z)=>[.93*(x-y),.46*(x+y)-z]
+ function poly(fill,...points){s+='<polygon style="fill:'+fill+'" points="'+points.map(p=>pt(...p).join(',')).join(' ')+'"/>'}
+ function box(x,y,z,w,d,h,top=white,left=white,right=gray){
+  let a=x+w,b=y+d,c=z+h
+  poly(left,[x,b,z],[a,b,z],[a,b,c],[x,b,c])
+  poly(right,[a,b,z],[a,y,z],[a,y,c],[a,b,c])
+  poly(top,[x,y,c],[a,y,c],[a,b,c],[x,b,c])
+ }
+ function dot(x,y,z,r,color){let [cx,cy]=pt(x,y,z);s+=`<circle cx="${cx}" cy="${cy}" r="${r}" style="fill:${color}"/>`}
+ return {box,poly,dot,svg:()=>s+'</svg>',ink,white,gray,shade,orange,dark}
+}
+function factory(){
+ const {box,poly,dot,svg,ink,white,gray,shade,orange,dark}=drawing('-180 -160 389 340')
+ function belt(x,w){
+  for(let i of [x+4,x+w-9])box(i,78,0,6,6,19,gray)
+  box(x,46,16,w,42,6,shade,ink,gray)
+  for(let i=x+1;i<x+w-3;i+=6)box(i,47,22,4,40,1,gray)
+  for(let i=x+5;i<x+w;i+=9)dot(i,88,19,2,white)
+ }
+ function parcel(x){
+  box(x,55,24,21,21,19,'#ffb37d',orange,dark)
+  box(x+8,55,38,5,21,5,white,white,gray)
+ }
+ box(-15,-8,-3,172,140,4,gray,ink,ink)
+ box(-15,-8,1,172,140,6,white,gray,shade)
+ belt(-87,98);parcel(-75);parcel(-37)
+ box(2,0,7,130,105,64)
+ for(let x of [19,54]){
+  box(x,7,71,22,22,12,gray)
+  for(let i=0;i<5;i++)box(x+3,10,83+i*13,16,16,13,gray,i%2?white:orange,i%2?gray:dark)
+  box(x,7,148,22,22,4,white,gray,shade)
+  poly(ink,[x+4,11,152],[x+18,11,152],[x+18,25,152],[x+4,25,152])
+ }
+ for(let x of [2,45,88]){
+  poly(white,[x,105,71],[x+43,105,71],[x+43,105,100])
+  poly(gray,[x+43,105,100],[x+43,38,100],[x+43,38,71],[x+43,105,71])
+  poly(orange,[x,107,72],[x+43,107,101],[x+43,36,101],[x,36,72])
+  for(let i=42;i<105;i+=9)poly(dark,[x,i,72],[x+43,i,101],[x+43,i+1,101],[x,i+1,72])
+  for(let i=44;i<103;i+=12)poly(ink,[x+43,i,80],[x+43,i+8,80],[x+43,i+8,95],[x+43,i,95])
+ }
+ for(let x=10;x<124;x+=12){
+  poly(ink,[x,105,48],[x+9,105,48],[x+9,105,65],[x,105,65])
+  poly('#d6e8df',[x,105,52],[x+8,105,52],[x+8,105,65],[x,105,65])
+ }
+ box(2,105,10,130,2,5,orange,orange)
+ box(14,106,16,48,5,24,gray,ink)
+ for(let i=0;i<5;i++)box(19+i*8,111,20,3,1,16,gray,gray)
+ box(78,106,12,38,5,27,gray)
+ for(let i=0;i<3;i++)dot(86+i*10,111,30,3,[orange,'#faca4d','#7aca91'][i])
+ for(let i=0;i<3;i++)box(84,111,17+i*3,24,1,1,ink,ink)
+ box(132,39,7,6,56,48,gray,gray,ink)
+ for(let i=0;i<3;i++)box(138,40,44+i*4,2,54,3,gray,ink,shade)
+ box(134,35,55,12,64,5,orange,dark,orange)
+ for(let i=0;i<3;i++)dot(133,10+i*8,60,2.7,i===0?'#84cd94':ink)
+ belt(138,108);parcel(154);parcel(199)
+ return svg()
+}
+const parts=[
+['Overview','One issue, one step at a time','A poll or webhook wakes the controller. It reads GitHub and Kubernetes, chooses one action per issue, then checks the result on a later pass. Select a component above to follow its part in the loop.',
+['Input','An open issue labelled kfactory and the definition on the default branch.'],['Work','Agents clarify, code and review. The controller checks CI and applies merge policy.'],['Output','A PR comment records commits, checks, reviews and the decision for that revision.']],
+['01 / GitHub','Where the evidence lives','The issue carries the request and clarifications. The author works on a dedicated branch. A new commit changes the head SHA, the identifier that ties the route, checks and reviews to one revision.',
+['Issue #42','The trigger label puts the issue in scope. The gate can ask for more detail in a comment.'],['Draft #57','The branch kfactory/issue-42 collects revisions. GitHub reports checks against each commit.'],['Proof','The bundle links the issue, definition, commits by round, review evidence and merge reasons.']],
+['02 / Controller','The controller chooses the next action','The same Go binary runs as a controller and as a separate MCP tool server. Only the controller coordinates stages. It publishes the resolved definition in the kfactory-definition ConfigMap and refreshes GitHub App tokens.',
+['Read','Rebuild the issue view from GitHub and kagent Agents. No workflow database is required.'],['Decide','The nextStep function picks an action or a wait. An issue decision log records intent.'],['Confirm','Read the result on the next pass. Only GitHub can confirm a merge.']],
+['03 / kagent','Separate sessions for separate jobs','kagent manages Agents. Agent Substrate gives sessions their own sandboxes. The author edits a checkout and the acceptance tester independently tests the PR. The router receives patches through tools.',
+['Reuse','Gate and author Agents can continue across turns. Routing and reviews belong to one head.'],['Identity','Substrate adds an Actor JWT. The gateway checks it and attaches a route-specific GitHub token.'],['Exposure','Every role can send data to its model provider. Worker NetworkPolicies are opt-in.']],
+['04 / MCP server','How code reaches GitHub','The Model Context Protocol server verifies the token identifying the session, resolves its Agent and restricts tools to that role and repository. The sandbox never needs a GitHub token for live tool calls.',
+['Package','submit.sh sends changed files, deletions and base blob IDs to /author/change.'],['Validate','The server checks paths, limits, round and file conflicts. A stale round or conflicting edit returns 409.'],['Commit','GitHub checks the expected head. Retrying identical content skips the commit and can recover a missing draft.']]
+]
+function map(){
+ const wires=['M245 117H338Q353 117 353 132V158Q353 173 368 173H560','M245 309H346Q361 309 361 294V272Q361 257 376 257H560']
+ $('main').innerHTML=intro(1,'Inside kfactory','Follow a labelled GitHub issue through a Kubernetes software factory to a tested pull request. A person merges by default.','journey','Trace an issue')+`
+ <section class="panel"><div class="map grid"><small>FIG. 01 &nbsp; / &nbsp; Select a component</small>
+ <svg class="wires" viewBox="0 0 1160 426" preserveAspectRatio="none" aria-hidden="true">${[0,1].map(side=>`<g transform="${side?'translate(1160 0) scale(-1 1)':''}">${wires.map((d,i)=>`<path d="${d}" style="stroke:var(--faint)" stroke-width="1.6" stroke-dasharray="5 5" fill="none"/><rect class="packet" x="-4" y="-4" width="8" height="8" fill="#ff6828"><animateMotion dur="4s" begin="-${i+side+.7}s" repeatCount="indefinite" path="${d}"/></rect>`).join('')}</g>`).join('')}</svg>
+ <button class="machine" data-part="0" aria-label="Factory overview">${factory()}</button>
+ <button class="caption" data-part="0">↑ &nbsp; Factory overview</button>
+ ${[['GitHub','Issues & pull requests'],['Controller','Workflow decisions'],['kagent','Agents & sandboxes'],['MCP server','Tools & writes']].map(([title,sub],i)=>`<button class="node n${i+1}" data-part="${i+1}"><i>${icon(i+1)}</i><span><b>${title}</b><small>${sub}</small></span></button>`).join('')}
+ </div><div class="article" id="part" aria-live="polite"></div></section>`
+ choose('part',0,i=>$('part').innerHTML=article(parts[i]))
+}
+function choose(name,initial,update){
+ const buttons=document.querySelectorAll('[data-'+name+']')
+ function pick(index){
+  buttons.forEach(b=>b.setAttribute('aria-pressed',+b.dataset[name]===index))
+  update(index)
+ }
+ buttons.forEach(b=>b.onclick=()=>pick(+b.dataset[name]))
+ pick(initial)
+}
+const flow=(name,labels,ids)=>'<div class="flow grid">'+labels.map((v,i)=>`<button data-${name}="${i}">${icon(ids[i])}${v}</button>`).join('')+'</div>'
+function journey(){
+ const stages=[
+  ['Clarify',6,'What should change?',
+   'Add the kfactory label to a GitHub issue. An agent reads the request, the discussion and the relevant code to work out what to build and how someone could check it.',
+   ['If unclear','The agent asks specific questions on the issue and waits for your reply.'],
+   ['When clear','It writes a short summary of what’s in scope and a checklist of results the change must deliver. The author and reviewers use that same checklist.']],
+  ['Build',4,'How does the idea become a pull request?',
+   'An author agent uses the checklist to make the change on a separate branch. It adds or updates tests and submits the work. kfactory opens a draft pull request so you can see exactly what changed.',
+   ['First draft','The proposed changes are ready to inspect. Your main branch stays untouched.'],
+   ['Revisions','If a check fails or a reviewer asks for changes, the author gets the feedback and updates the same pull request. Each revision goes through the remaining steps again.']],
+  ['Assess risk',8,'What kind of review does this need?',
+   'An agent reads the changes to see what they could affect. A wording fix and a change to who can sign in may touch the same file, but they carry different risks.',
+   ['Safety rules','The repository sets a minimum level of review. The agent can ask for more scrutiny. It cannot waive a required check.'],
+   ['Preview','Some changes also need a temporary deployment so the team can check the running software before merging.']],
+  ['Run checks',5,'Does the change pass the project’s tests?',
+   'GitHub runs the automated checks configured for the project, such as tests and security scans. kfactory waits for the required results on the latest version of the pull request.',
+   ['Passed','Independent reviewers can now check whether the change actually solves the issue.'],
+   ['Failed','The author can try again with the failure details. If a required result never arrives before the deadline, kfactory asks a person to investigate.']],
+  ['Review',7,'Does it solve the problem safely?',
+   'Two agents review the same version in parallel. Either can ask the author to make changes. If a preview is required, it can start once the security review passes.',
+   ['Tester','Writes and runs independent tests based on the original checklist, including cases the author may have missed.'],
+   ['Security','Checks whether the change could expose data, grant unintended access or weaken an existing safeguard.']],
+  ['Decide',2,'Who can merge the change?',
+   'kfactory checks that the required tests, reviews and any preview passed for the latest version. It posts a summary on the pull request with the changes, results and reasons for its decision.',
+   ['By default','A person reads the evidence and decides whether to merge. If the author cannot finish or runs out of attempts, kfactory explains what still needs attention.'],
+   ['Optional','An operator can allow automatic merging for low-risk changes or verified security patches. GitHub’s branch rules still apply.']]
+ ]
+ $('main').innerHTML=intro(2,'From issue to pull request','Start with a bug report, a feature request or a documentation change. Follow the six steps kfactory uses by default to turn that request into a reviewed proposal.','ops','Explore operations')+`
+ <section class="panel">
+ ${flow('stage',stages.map(([label],i)=>'0'+(i+1)+' '+label),stages.map(([,id])=>id))}
+ <div class="article" id="step" aria-live="polite"></div>
+ <div class="row bar"><small id="position"></small><button id="revise">Changes needed? Return to author ↺</button><button class="btn" id="next"></button></div>
+ </section>`
+ const goTo=i=>document.querySelector('[data-stage="'+i+'"]').click()
+ $('revise').onclick=()=>goTo(1)
+ choose('stage',0,i=>{
+  const [label,,...details]=stages[i]
+  $('step').innerHTML=article([label,...details])
+  $('position').textContent='Step '+(i+1)+' of '+stages.length
+  $('revise').hidden=i!==3&&i!==4
+  const next=(i+1)%stages.length
+  $('next').textContent=next?stages[next][0]+' →':'Start again ↺'
+  $('next').onclick=()=>goTo(next)
+ })
+}
+// Small illustrations use the system map's projection and palette.
+function equipment(kind){
+ const {box,dot,svg,ink,white,gray,shade,orange,dark}=drawing('-62 -68 124 128')
+ box(0,0,0,58,58,5,white,gray,shade)
+ if(kind==='repo'){
+  box(6,5,5,46,8,39,orange,orange,dark)
+  box(6,5,44,18,8,6,orange,orange,dark)
+  for(const y of [16,25,34]){
+   box(9,y,5,40,4,50)
+   box(14,y+4,47,18,1,2,ink,ink)
+   box(14,y+4,41,28,1,1,shade,shade)
+  }
+  box(6,41,5,46,7,30,'#ffb37d',orange,dark)
+  box(12,48,21,17,1,7)
+ }else if(kind==='cluster'){
+  for(const z of [6,25,44]){
+   box(7,8,z,44,42,4,gray,ink,shade)
+   box(5,6,z+4,48,46,15,z===44?orange:white,white,gray)
+   for(let x=10;x<31;x+=4) box(x,52,z+7,1,1,8,ink,ink)
+   dot(39,52,z+11,2.4,orange)
+   dot(46,52,z+11,2.4,'#87d8aa')
+  }
+ }else if(kind==='access'){
+  for(const x of [13,39])box(x,20,30,7,8,32,gray,white,shade)
+  box(13,20,62,33,8,8,white,gray,shade)
+  box(7,10,5,45,32,36,'#ffb37d',orange,dark)
+  box(26,42,13,6,2,12,ink,ink,ink)
+  dot(29,44,27,5,ink)
+ }else{
+  box(20,19,5,20,18,15)
+  box(1,10,16,56,10,42,white,white,shade)
+  box(4,20,20,50,1,34,ink,ink)
+  for(const [x,h] of [[10,9],[19,16],[28,12],[37,25],[46,20]])
+   box(x,21,23,5,1,h,orange,orange)
+  box(9,35,5,40,15,3)
+  for(const y of [38,42,46])box(12,y,8,34,1,1,shade)
+ }
+ return svg()
+}
+function ops(){
+ const tasks=[
+  ['repo','Set up a repo','Choose the workflow','What should the factory do?',
+   'Your team decides how an issue becomes a pull request. kfactory init writes a starter workflow into the repository once; from then on the files are yours to adapt to the checks your project already runs.',
+   [
+    ['Shape the workflow','The starter includes all six steps. Drop the stages you do not need, edit each role\'s prompt in its own file, and add reviewers of your own.'],
+    ['Match your checks','Use the exact names GitHub shows on a pull request. A spelling difference can leave the factory waiting for a result that never arrives.'],
+    ['Check before you merge','Run these commands in the repository to check the settings and see the full workflow. The factory reads settings from the default branch.']
+   ],'kfactory validate --hints .\nkfactory config resolve .'],
+  ['cluster','Run on Kubernetes','Connect the repository','Where does the work run?',
+   'The controller watches GitHub for labelled issues. It asks kagent to start agents, each working in a separate environment on your Kubernetes cluster.',
+   [
+    ['Prepare the cluster','Start with a disposable repository. Check that kagent, Agent Substrate, the gateway and your chosen models are available.'],
+    ['Connect GitHub','Give the author, reviewer and merger GitHub Apps access to the intended repository. Check for already labelled issues because work can start as soon as the controller connects.'],
+    ['Start small','Use the Helm chart to configure the controller and tool server. Keep human merging on. By default, each repository has one worker, but reviewers can still run together.']
+   ]],
+  ['access','Manage access','Limit what agents can do','Who can act on GitHub?',
+   'An agent asks for a specific action, such as posting a review. The factory checks its identity and permissions before acting on GitHub.',
+   [
+    ['Identify the agent','The gateway checks which session made the request and attaches the right GitHub token. The agent does not need to hold that token.'],
+    ['Check the request','The tool server checks the role, repository and issue. A reviewer can post findings. Only the author can submit changes, and the controller handles merging.'],
+    ['Decide what can be shared','Repositories in one installation can share credentials. Use separate installations when access must stay separate. All roles can send data to their model provider. Network restrictions for workers are opt-in.']
+   ]],
+  ['monitor','Follow progress','See what’s happening','How far has an issue got?',
+   'Start on GitHub. You can follow the conversation and see check results without access to the cluster.',
+   [
+    ['Read the latest comment','Look for a question on the issue or a request for changes on the pull request. Check that the results apply to the newest commit.'],
+    ['Find the current step','Replace 123 with your issue number in the first command. It estimates the step from GitHub. With cluster access, the second command shows what each agent is doing.'],
+    ['Check the outcome','The summary on the pull request brings together the changes, tests, reviews and merge decision. A passing review alone does not mean the change has merged.']
+   ],'kfactory explain 123\nkfactory tui --once']
+ ]
+ const cases=[
+  ['I labelled an issue, but nothing started.','Check that the issue is open, the label matches the repository settings and the controller watches this repository. Check access for all three GitHub Apps. If the controller hits a temporary error, it waits before trying again, starting at one second and doubling up to five minutes.'],
+  ['The agent asked a question. What should I do?','Reply on the GitHub issue with the missing details. Describe the result you expect and how someone could verify it. The agent reads the conversation again before work starts.'],
+  ['A required check never appeared.','Compare the check names in the workflow with the results GitHub reports on the latest commit. Check that the automation runs on draft pull requests. A required preview can start only after security passes. If a required result never arrives, the factory asks a person for help after 30 minutes by default.'],
+  ['Why is the author working on the same pull request again?','A failed check or review can send the change back for another attempt. The author updates the same branch and the new version goes through checks and review again. The default limit is three rounds, including the first draft.'],
+  ['An agent stopped responding.','Look at its latest error in the terminal dashboard. A failed turn can retry in a fresh session. By default there are three attempts with a starting delay of 60 seconds. These retries are separate from the author’s revision limit.'],
+  ['The issue says kfactory:needs-human.','Read the issue comment to see why work stopped. The author may have declined, used all available rounds or been blocked by a missing check. For a missing check, fix the trigger or configuration, push a new commit and then remove the label to resume.']
+ ]
+ $('main').innerHTML=intro(3,'Running kfactory','Choose how your team works, connect a repository and follow an issue. If work stops, use the questions below to find the next step.','map','Back to map')+`
+ <section class="operations panel">
+  <div class="tasks grid">${tasks.map(([kind,name,caption],i)=>`<button data-task="${i}">${equipment(kind)}<span><b>${name}</b><small>${caption}</small></span></button>`).join('')}</div>
+  <div id="task" aria-live="polite"></div>
+ </section>
+ <section class="help"><div class="tag">Troubleshooting</div><h2>Where did work stop?</h2>
+  ${cases.map(([question,answer])=>`<details><summary>${question}</summary><p>${answer}</p></details>`).join('')}
+ </section>`
+ const views=tasks.map(([,,caption,title,description,steps,commands])=>{
+  const view=document.createElement('div')
+  view.innerHTML=`<div class="tag">${caption}</div><h2>${title}</h2><p>${description}</p>
+   <ol>${steps.map(([name,body])=>`<li><b>${name}</b><p>${body}</p></li>`).join('')}</ol>`
+  if(commands){
+   const block=document.createElement('pre')
+   block.textContent=commands
+   view.append(block)
+  }
+  $('task').append(view)
+  return view
+ })
+ choose('task',0,index=>{
+  views.forEach((view,i)=>view.setAttribute('aria-hidden',i!==index))
+ })
+}
+function render(){
+ const pages={map,journey,ops}
+ const key=location.hash.slice(1)
+ const page=Object.hasOwn(pages,key)?key:'map'
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+page?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
+ $('main').onchange=null
+ pages[page]()
+ window.scrollTo(0,0)
+}
+window.addEventListener('hashchange',render)
+render()
+</script>
+</html>

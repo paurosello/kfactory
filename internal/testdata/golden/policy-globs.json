@@ -1,0 +1,1612 @@
+[
+ {
+  "pattern": "docs/**",
+  "path": "docs/a.md",
+  "match": true
+ },
+ {
+  "pattern": "docs/**",
+  "path": "docs/x/y.md",
+  "match": true
+ },
+ {
+  "pattern": "docs/**",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "deploy/templates/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": "docs/**",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "docs/a.md",
+  "match": true
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "docs/x/y.md",
+  "match": true
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "README.md",
+  "match": true
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "a/b/README.md",
+  "match": true
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "deploy/templates/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": "**/*.md",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "docs/a.md",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "docs/x/y.md",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "tests/t.py",
+  "match": true
+ },
+ {
+  "pattern": "tests/**",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "deploy/templates/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": "tests/**",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "docs/a.md",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "docs/x/y.md",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "deploy/templates/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": ".github/**",
+  "path": ".github/workflows/ci.yaml",
+  "match": true
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "docs/a.md",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "docs/x/y.md",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "Dockerfile",
+  "match": true
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "deploy/templates/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": "Dockerfile",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "docs/a.md",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "docs/x/y.md",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "deploy/templates/rbac.yaml",
+  "match": true
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": true
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": "deploy/templates/rbac*.yaml",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "docs/a.md",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "docs/x/y.md",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "deploy/templates/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "app/auth/__init__.py",
+  "match": true
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": "app/auth/**",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "docs/a.md",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "docs/x/y.md",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "deploy/templates/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "x.py",
+  "match": true
+ },
+ {
+  "pattern": "*.py",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": "*.py",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "docs/a.md",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "docs/x/y.md",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "deploy/templates/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "app/x.py",
+  "match": true
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": "app/*.py",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ },
+ {
+  "pattern": "**",
+  "path": "docs/a.md",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "docs/x/y.md",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "README.md",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "a/b/README.md",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "tests/t.py",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "tests",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "Dockerfile",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "sub/Dockerfile",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "deploy/templates/rbac.yaml",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "app/auth/__init__.py",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "app/auth",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "x.py",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "app/x.py",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "app/sub/x.py",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "abc",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "a/c",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "a.txt",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "c.txt",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "p/x/q",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": "x/q",
+  "match": true
+ },
+ {
+  "pattern": "**",
+  "path": ".github/workflows/ci.yaml",
+  "match": true
+ },
+ {
+  "pattern": "a?c",
+  "path": "docs/a.md",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "docs/x/y.md",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "deploy/templates/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "abc",
+  "match": true
+ },
+ {
+  "pattern": "a?c",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": "a?c",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "docs/a.md",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "docs/x/y.md",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "deploy/templates/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "a.txt",
+  "match": true
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": "[ab].txt",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "docs/a.md",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "docs/x/y.md",
+  "match": true
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "deploy/templates/rbac.yaml",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": true
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "p/x/q",
+  "match": true
+ },
+ {
+  "pattern": "**/x/**",
+  "path": "x/q",
+  "match": true
+ },
+ {
+  "pattern": "**/x/**",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "docs/a.md",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "docs/x/y.md",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "README.md",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "a/b/README.md",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "tests/t.py",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "tests",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "sub/Dockerfile",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "deploy/templates/rbac.yaml",
+  "match": true
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "deploy/templates/rbac-role.yaml",
+  "match": true
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "deploy/templates/x/rbac.yaml",
+  "match": true
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "app/auth/__init__.py",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "app/auth",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "x.py",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "app/x.py",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "app/sub/x.py",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "abc",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "a/c",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "a.txt",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "c.txt",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "p/x/q",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": "x/q",
+  "match": false
+ },
+ {
+  "pattern": "deploy/**",
+  "path": ".github/workflows/ci.yaml",
+  "match": false
+ }
+]

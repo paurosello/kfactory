@@ -1,0 +1,94 @@
+# Argo CD Notifications: the commit status `argocd/preview` on the pull request head, and a
+# comment on the pull request when a head is deployed.
+#
+# The GitHub service authenticates only as a GitHub App (Argo CD v3.6.6, notifications
+# services/github page). privateKey: $github-privateKey reads the key `github-privateKey` from
+# the Secret `argocd-notifications-secret` in the argocd namespace. That Secret is NOT in this
+# file, so applying this directory never overwrites a real key. Its shape:
+#
+#   apiVersion: v1
+#   kind: Secret
+#   metadata:
+#     name: argocd-notifications-secret
+#     namespace: argocd
+#   stringData:
+#     github-privateKey: |
+#       (the preview GitHub App's private key, PEM)
+#
+# Triggers: the `when` and `oncePer` expressions are copied verbatim from the v3.6.6 catalog
+# (notifications_catalog/install.yaml): on-preview-deployed = on-deployed, on-preview-degraded
+# = on-health-degraded, on-preview-sync-failed = on-sync-failed. Only their names and the
+# templates they send are ours. The templates are ours, written against the GitHub service page.
+#
+# revisionPath: the docs' example uses .app.status.operationState.syncResult.revision. Here the
+# templates use .app.spec.source.targetRevision, which the ApplicationSet sets to the pull
+# request head sha, because a failed sync may have no syncResult. Not verified on a cluster.
+#
+# PLACEHOLDERS: <preview-app-id>, <preview-app-installation-id>.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-notifications-cm
+  namespace: argocd
+data:
+  service.github: |
+    appID: <preview-app-id>
+    installationID: <preview-app-installation-id>
+    privateKey: $github-privateKey
+
+  template.preview-status-success: |
+    message: Preview {{.app.metadata.name}} is synced and healthy.
+    github:
+      repoURLPath: "{{.app.spec.source.repoURL}}"
+      revisionPath: "{{.app.spec.source.targetRevision}}"
+      status:
+        state: success
+        label: argocd/preview
+        targetURL: '{{index .app.metadata.annotations "kfactory.dev/preview-url"}}'
+      # A new comment on the pull request for each head that becomes synced and healthy (the
+      # trigger fires once per revision). "deployed" for the Application's first sync, "updated"
+      # after; a missing history counts as the first, so the template never fails on it.
+      pullRequestComment:
+        content: |
+          Preview {{with .app.status.history}}{{if gt (len .) 1}}updated{{else}}deployed{{end}}{{else}}deployed{{end}}: {{index .app.metadata.annotations "kfactory.dev/preview-url"}}
+
+          Commit {{.app.spec.source.targetRevision}} is synced and healthy in namespace `{{.app.spec.destination.namespace}}`.
+
+  template.preview-status-failure: |
+    message: Preview {{.app.metadata.name}} failed to sync or is degraded.
+    github:
+      repoURLPath: "{{.app.spec.source.repoURL}}"
+      revisionPath: "{{.app.spec.source.targetRevision}}"
+      status:
+        state: failure
+        label: argocd/preview
+        targetURL: '{{index .app.metadata.annotations "kfactory.dev/preview-url"}}'
+
+  trigger.on-preview-deployed: |
+    - description: Preview is synced and healthy. Triggered once per commit.
+      oncePer: app.status.operationState?.syncResult?.revision
+      send:
+      - preview-status-success
+      when: app.status.operationState != nil and app.status.operationState.phase in ['Succeeded']
+        and app.status.health.status == 'Healthy' and (!time.Parse(app.status.health.lastTransitionTime).Add(1
+        * time.Minute).Before(time.Parse(app.status.operationState.finishedAt)) or time.Parse(app.status.health.lastTransitionTime).Before(time.Parse(app.status.operationState.startedAt)))
+
+  trigger.on-preview-degraded: |
+    - description: Preview has degraded
+      oncePer: app.status.operationState?.syncResult?.revision
+      send:
+      - preview-status-failure
+      # Only when the degraded state belongs to the head the status is set on. A trial run saw a new
+      # head get `failure` 8 seconds after its push: the Application was still Degraded from the
+      # previous head while its targetRevision already named the new one. This condition has not
+      # been run on a cluster yet; a short window may remain between the sync and the health update.
+      when: app.status.health.status == 'Degraded' and app.status.sync.status == 'Synced'
+        and app.status.sync.revision == app.spec.source.targetRevision
+
+  trigger.on-preview-sync-failed: |
+    - description: Preview syncing has failed
+      oncePer: app.status.operationState?.syncResult?.revision
+      send:
+      - preview-status-failure
+      when: app.status.operationState != nil and app.status.operationState.phase in ['Error',
+        'Failed']

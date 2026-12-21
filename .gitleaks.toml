@@ -1,0 +1,14 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Invented repository label in the TUI fixture"
+condition = "AND"
+paths = ['''^testdata/e2e/20-agents\.yaml$''']
+regexes = ['''^5e1d0c9a4b7f$''']
+
+[[allowlists]]
+description = "Invented tokens used to test redaction"
+condition = "AND"
+paths = ['''^internal/server/harness_test\.go$''']
+regexes = ['''^ghs_(AUTHORtokenDoNotLeak1111|REVIEWtokenDoNotLeak2222)$''']

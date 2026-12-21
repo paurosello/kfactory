@@ -1,0 +1,102 @@
+# Two routes on kfactory-gw onto the one MCP server, one per
+# GitHub token. The gateway verifies the session's Actor JWT (audience mcpServer.audience) and adds
+# the route's token header on the way to the server; the server verifies the JWT again and uses
+# only the header that belongs to the caller's kind of role.
+#
+#   /author/mcp                          MCP, header x-github-author-token (kinds gate, author)
+#   /author/change, /author/submit.sh    plain HTTP, same header and policy, no rewrite
+#   /review/mcp                          MCP, header x-github-review-token (kinds router, reviewer)
+#
+# The server serves MCP at /mcp only. Both MCP routes reach it through an
+# AgentgatewayBackend of type mcp whose target path is /mcp;
+# no URLRewrite filter is needed. /author/change and /author/submit.sh
+# go to the Service under the same paths, which the MCP server serves as they are.
+#
+# A route is live the moment it exists, and without its policy it forwards the caller's token to
+# the backend. Helm sorts the kinds it has no fixed position for by name, so on install the
+# AgentgatewayPolicy exists before the HTTPRoute.
+{{- $ns := .Release.Namespace }}
+{{- $routes := list
+      (dict "name" "author" "header" "x-github-author-token" "secret" "kfactory-author-token"
+            "tools" (list "get_issue" "ask" "accept" "get_task" "get_feedback" "resolve_base" "decline"))
+      (dict "name" "review" "header" "x-github-review-token" "secret" "kfactory-review-token"
+            "tools" (list "get_pr" "set_route" "post_review" "read_security_source")) }}
+{{- range $r := $routes }}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: kfactory-{{ $r.name }}-mcp
+  namespace: {{ $ns }}
+  labels: {{- include "kfactory.labels" $ | nindent 4 }}
+spec:
+  mcp:
+    targets:
+      - name: kfactory
+        static:
+          host: kfactory-mcp-server.{{ $ns }}.svc.cluster.local
+          port: 3000
+          path: /mcp
+          protocol: StreamableHTTP
+---
+# Only these tools are listed to a session on this route and callable by it. The server also
+# denies a tool the caller's kind of role does not own.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: kfactory-{{ $r.name }}-tools
+  namespace: {{ $ns }}
+  labels: {{- include "kfactory.labels" $ | nindent 4 }}
+spec:
+  targetRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: kfactory-{{ $r.name }}-mcp}]
+  backend:
+    mcp:
+      authorization:
+        action: Allow
+        policy:
+          matchExpressions:
+            - 'mcp.tool.name in [{{ range $i, $t := $r.tools }}{{ if $i }}, {{ end }}"{{ $t }}"{{ end }}]'
+---
+# Only a session of this namespace gets in, and the route's GitHub token is added here, on the way
+# to the server. The Secret is written by the controller. Policy on an HTTPRoute with
+# backend.auth.secretRef and a header location:
+# https://agentgateway.dev/docs/kubernetes/latest/documentation/security/backend-authn/key/
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: kfactory-{{ $r.name }}-route
+  namespace: {{ $ns }}
+  labels: {{- include "kfactory.labels" $ | nindent 4 }}
+spec:
+  targetRefs: [{group: gateway.networking.k8s.io, kind: HTTPRoute, name: kfactory-{{ $r.name }}}]
+  traffic:
+    {{- include "kfactory.jwtAuthentication" $ | nindent 4 }}
+      preserveToken: true          # the server verifies the token again and reads the session from its subject
+    authorization:
+      action: Allow
+      policy: {matchExpressions: ['jwt.sub.startsWith("{{ include "kfactory.subjectPrefix" $ }}")']}
+  backend:
+    auth:
+      secretRef: {name: {{ $r.secret }}, key: token}
+      location: {header: {name: {{ $r.header }}}}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kfactory-{{ $r.name }}
+  namespace: {{ $ns }}
+  labels: {{- include "kfactory.labels" $ | nindent 4 }}
+spec:
+  parentRefs: [{name: kfactory-gw}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /{{ $r.name }}/mcp}}]
+      backendRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: kfactory-{{ $r.name }}-mcp}]
+    {{- if eq $r.name "author" }}
+    # The write path and its helper: plain HTTP to the Service, path unchanged (standard Gateway
+    # API Exact match, method match and Service backendRef; not confirmed on agentgateway).
+    - matches:
+        - {path: {type: Exact, value: /author/change}, method: POST}
+        - {path: {type: Exact, value: /author/submit.sh}, method: GET}
+      backendRefs: [{name: kfactory-mcp-server, port: 3000}]
+    {{- end }}
+{{- end }}

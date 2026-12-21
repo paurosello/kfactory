@@ -1,0 +1,11 @@
+# Install this chart in the Argo CD namespace. Use a reviewed, pinned chart revision.
+source:
+  repoURL: ""
+  targetRevision: ""
+  path: chart/kfactory
+project: ""
+# Shared kfactory values, then per-profile values. Never include secret contents.
+defaults: {}
+profiles: {}
+# Keyed by the target namespace. Each entry selects a profile and owner/name.
+repositories: {}

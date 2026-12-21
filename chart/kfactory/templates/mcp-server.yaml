@@ -1,0 +1,108 @@
+# The kfactory MCP server: the agents' tools and the author's write path (POST /author/change,
+# GET /author/submit.sh, which is built into the binary). It runs the kfactory image with the
+# argument `mcp-server`, from a read-only root file system with no writable volume. It finds a
+# caller's issue, pull request, role and kind on the kfactory Agent labelled with the caller's
+# session id, read with its own ServiceAccount, and reads the definition the controller published
+# in the ConfigMap kfactory-definition; it keeps no state of its own. It verifies each session's
+# Actor JWT itself as well.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kfactory-mcp-server
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+---
+# Read-only: the server lists the Agents (the session table), reads the one ConfigMap with the
+# published definition, and never changes anything.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kfactory-mcp-server
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [api.kagent.dev]
+    resources: [agents]
+    verbs: [list]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [kfactory-definition]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kfactory-mcp-server
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: kfactory-mcp-server}
+subjects:
+  - {kind: ServiceAccount, name: kfactory-mcp-server, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kfactory-mcp-server
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.mcpServer.replicas }}
+  selector: {matchLabels: {app: kfactory-mcp-server}}
+  template:
+    metadata:
+      labels: {app: kfactory-mcp-server}
+    spec:
+      serviceAccountName: kfactory-mcp-server
+      # The token is how the server lists the Agents.
+      automountServiceAccountToken: true
+      containers:
+        - name: server
+          image: {{ include "kfactory.image" . | quote }}
+          imagePullPolicy: {{ include "kfactory.imagePullPolicy" . }}
+          args: ["mcp-server"]
+          env:
+            - name: KFACTORY_NAMESPACE
+              valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+            - {name: KFACTORY_REPOS, value: {{ join "," .Values.github.repositories | quote }}}
+            # The same issuer, audience and keys the gateway checks the Actor JWT against.
+            - {name: KFACTORY_JWT_ISSUER, value: {{ .Values.substrate.issuer | quote }}}
+            - {name: KFACTORY_JWT_AUDIENCE, value: {{ .Values.mcpServer.audience | quote }}}
+            - {name: KFACTORY_JWKS_URL, value: {{ printf "https://%s:%d%s" .Values.substrate.idp.host (.Values.substrate.idp.port | int) .Values.substrate.idp.jwksPath | quote }}}
+            - {name: KFACTORY_JWKS_CA, value: /etc/kfactory/substrate-ca/ca.crt}
+            - {name: KFACTORY_KUBE_API, value: {{ .Values.kubeApi | quote }}}
+            - {name: KFACTORY_AGENT_RESYNC_SECONDS, value: {{ .Values.mcpServer.agentResyncSeconds | quote }}}
+            - {name: KFACTORY_AUTHOR_BOT_LOGIN, value: {{ .Values.github.apps.author.botLogin | quote }}}
+            - {name: KFACTORY_REVIEW_BOT_LOGIN, value: {{ .Values.github.apps.reviewer.botLogin | quote }}}
+            # Written into get_task's submit command, as the sandbox reaches the gateway.
+            - {name: KFACTORY_GATEWAY_URL, value: {{ include "kfactory.sandboxGatewayUrl" . | quote }}}
+            - {name: GITHUB_API, value: {{ .Values.github.apiUrl | quote }}}
+            - {name: GITHUB_GRAPHQL, value: {{ printf "%s/graphql" (.Values.github.apiUrl | trimSuffix "/") | quote }}}
+            # The port the server listens on (MCP at /mcp, the write path, submit.sh).
+            - {name: PORT, value: "3000"}
+          ports:
+            - {name: mcp, containerPort: 3000}
+          # Ready once the server accepts connections on PORT.
+          readinessProbe: {tcpSocket: {port: 3000}, periodSeconds: 2}
+          # The server writes no files.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            # Substrate's CA, the one the gateway uses too (rendered by gateway.yaml).
+            - {name: substrate-ca, mountPath: /etc/kfactory/substrate-ca, readOnly: true}
+      volumes:
+        - {name: substrate-ca, configMap: {name: kfactory-substrate-ca}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kfactory-mcp-server
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  selector: {app: kfactory-mcp-server}
+  ports:
+    - {name: mcp, port: 3000, targetPort: 3000}

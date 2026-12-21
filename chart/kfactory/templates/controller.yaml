@@ -1,0 +1,206 @@
+# The kfactory controller: polls the labelled issues of the watched repositories, keeps the Agents of
+# each issue (spec gate and author for the whole issue, router and reviewers per pull request
+# head), moves each issue on by at most one step per poll, and runs the merge step. State lives on
+# the Agents and on GitHub, so a restart loses nothing. It keeps the three token Secrets fresh
+# (kfactory-git-read, kfactory-author-token, kfactory-review-token): it patches them in place and
+# creates them when they do not exist; they are not part of the release, so an upgrade never
+# resets them. It runs the kfactory image with the argument `controller`
+# and signs the App JWTs itself; it writes no files, so the root file system is read-only and no
+# volume is writable. Once per pass it reads each repository's definition from .kfactory/ on its
+# default branch (a repository without .kfactory/factory.yaml is not run: kfactory/definition
+# fails) and publishes it as JSON in the ConfigMap kfactory-definition, under the
+# key <owner>.<name>.json, which it
+# creates and patches; that ConfigMap is not part of the release either. With controller.webhook.enabled it also listens for GitHub webhook
+# deliveries, which start a pass at once (the Service at the end of this file); the shared secret
+# is a Secret you create, mounted as a file.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kfactory-controller
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+---
+# Exactly the RBAC the controller needs (internal/controller).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kfactory-controller
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [api.kagent.dev]
+    resources: [agents]
+    # patch records each step on the Agent; delete removes the Agents of closed issues and moved heads.
+    verbs: [list, create, patch, delete]
+  # create cannot be limited by name; patch is limited to the three token Secrets.
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [kfactory-git-read, kfactory-author-token, kfactory-review-token]
+    verbs: [patch]
+  # The definition it publishes for the MCP server: create cannot be limited by name; get and
+  # patch are limited to that one ConfigMap.
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [kfactory-definition]
+    verbs: [get, patch]
+  {{- if .Values.runs.enabled }}
+  - apiGroups: [kfactory.dev]
+    resources: [kfactoryruns]
+    verbs: [list, create, delete]
+  - apiGroups: [kfactory.dev]
+    resources: [kfactoryruns/status]
+    verbs: [patch]
+  {{- end }}
+  {{- if .Values.tooling.allowedImages }}
+  # tooling.allowedImages: the controller reads the Harness a step would run on and creates its
+  # copy with the definition's tooling image (kfactory-tools-<hash>). Never patch or delete.
+  - apiGroups: [api.kagent.dev]
+    resources: [harnesses]
+    verbs: [get, create]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kfactory-controller
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: kfactory-controller}
+subjects:
+  - {kind: ServiceAccount, name: kfactory-controller, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kfactory-controller
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # never two controllers: both would advance the same issues
+  selector: {matchLabels: {app: kfactory-controller}}
+  template:
+    metadata:
+      labels: {app: kfactory-controller}
+    spec:
+      serviceAccountName: kfactory-controller
+      # The App keys are mounted 0440: the process reads them through this group.
+      securityContext: {fsGroup: 10001}
+      containers:
+        - name: controller
+          image: {{ include "kfactory.image" . | quote }}
+          imagePullPolicy: {{ include "kfactory.imagePullPolicy" . }}
+          args: ["controller"]
+          env:
+            - name: KFACTORY_NAMESPACE
+              valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+            - {name: KFACTORY_REPOS, value: {{ join "," .Values.github.repositories | quote }}}
+            - {name: KFACTORY_REVIEW_BOT_LOGIN, value: {{ .Values.github.apps.reviewer.botLogin | quote }}}
+            - {name: KFACTORY_AUTHOR_APP_ID, value: {{ .Values.github.apps.author.appId | toString | quote }}}
+            - {name: KFACTORY_AUTHOR_APP_KEY, value: /etc/kfactory/author/private-key.pem}
+            - {name: KFACTORY_REVIEWER_APP_ID, value: {{ .Values.github.apps.reviewer.appId | toString | quote }}}
+            - {name: KFACTORY_REVIEWER_APP_KEY, value: /etc/kfactory/reviewer/private-key.pem}
+            - {name: KFACTORY_MERGER_APP_ID, value: {{ .Values.github.apps.merger.appId | toString | quote }}}
+            - {name: KFACTORY_MERGER_APP_KEY, value: /etc/kfactory/merger/private-key.pem}
+            - {name: KFACTORY_GITHUB_API, value: {{ .Values.github.apiUrl | quote }}}
+            - {name: KFACTORY_KUBE_API, value: {{ .Values.kubeApi | quote }}}
+            - {name: KFACTORY_KAGENT_URL, value: {{ .Values.kagent.url | quote }}}
+            - {name: KFACTORY_KAGENT_TOKEN_FILE, value: /var/run/secrets/kagent/token}
+            - {name: KFACTORY_RUNS_ENABLED, value: {{ .Values.runs.enabled | quote }}}
+            - {name: KFACTORY_RUNS_RETENTION_DAYS, value: {{ .Values.runs.retentionDays | quote }}}
+            - {name: KFACTORY_RUNS_INCLUDE_TITLES, value: {{ .Values.runs.includeTitles | quote }}}
+            - {name: KFACTORY_POLL_SECONDS, value: {{ .Values.controller.pollSeconds | quote }}}
+            # Webhook mode (controller.webhook.enabled). Port 0 means polling only.
+            - {name: KFACTORY_WEBHOOK_PORT, value: {{ ternary .Values.controller.webhook.port 0 .Values.controller.webhook.enabled | toString | quote }}}
+            - {name: KFACTORY_WEBHOOK_SECRET_FILE, value: /etc/kfactory/webhook/secret}
+            - {name: KFACTORY_RESYNC_SECONDS, value: {{ .Values.controller.webhook.resyncSeconds | quote }}}
+            - {name: KFACTORY_TOKEN_REFRESH_SECONDS, value: {{ .Values.controller.tokenRefreshSeconds | quote }}}
+            - {name: KFACTORY_TURN_TIMEOUT_SECONDS, value: {{ .Values.controller.turnTimeoutSeconds | quote }}}
+            - {name: KFACTORY_READY_TIMEOUT_SECONDS, value: {{ .Values.controller.readyTimeoutSeconds | quote }}}
+            - {name: KFACTORY_MAX_ATTEMPTS, value: {{ .Values.controller.maxAttempts | quote }}}
+            - {name: KFACTORY_RETRY_BACKOFF_SECONDS, value: {{ .Values.controller.retryBackoffSeconds | quote }}}
+            - {name: KFACTORY_PREVIEW_URL, value: {{ .Values.checks.previewUrl | default "" | quote }}}
+            # The only switch for the automatic route. Empty: a person merges everything.
+            - {name: KFACTORY_AUTO_CLASSES, value: {{ join "," (.Values.merge.autoClasses | default list) | quote }}}
+            - {name: KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME, value: {{ .Values.acceptanceTesterHarness | quote }}}
+            - {name: KFACTORY_HARNESS_NAME, value: {{ .Values.existingHarness | default "kfactory" | quote }}}
+            - {name: KFACTORY_ISSUE_WORKERS, value: {{ .Values.controller.issueWorkers | quote }}}
+            - {name: KFACTORY_AGENT_TEMPLATES, value: {{ .Values.controller.agentTemplates | mustToJson | quote }}}
+            # The ModelConfigs of `model: default` and `model: security`: the chart's or existing ones.
+            - {name: KFACTORY_MODEL_CONFIG, value: {{ include "kfactory.defaultModelConfig" . | quote }}}
+            - {name: KFACTORY_SECURITY_MODEL_CONFIG, value: {{ (include "kfactory.securityModel" . | fromJson).modelConfig | quote }}}
+            # tooling.allowedImages: the image repositories a definition's tooling may run.
+            - {name: KFACTORY_TOOLING_IMAGES, value: {{ join "," (.Values.tooling.allowedImages | default list) | quote }}}
+            # stepModels: each step's ModelConfig and Harness.
+            - {name: KFACTORY_STEP_MODELS, value: {{ include "kfactory.stepModelsEnv" . | quote }}}
+            # Replaces ${KFACTORY_GATEWAY} in role prompts, as the sandbox reaches the gateway.
+            - {name: KFACTORY_GATEWAY_URL, value: {{ include "kfactory.sandboxGatewayUrl" . | quote }}}
+          {{- if .Values.controller.webhook.enabled }}
+          ports:
+            - {name: webhook, containerPort: {{ .Values.controller.webhook.port }}}
+          {{- end }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            {{- if .Values.controller.webhook.enabled }}
+            - {name: webhook-secret, mountPath: /etc/kfactory/webhook, readOnly: true}
+            {{- end }}
+            - {name: author-key, mountPath: /etc/kfactory/author, readOnly: true}
+            - {name: reviewer-key, mountPath: /etc/kfactory/reviewer, readOnly: true}
+            - {name: merger-key, mountPath: /etc/kfactory/merger, readOnly: true}
+            - {name: kagent-token, mountPath: /var/run/secrets/kagent, readOnly: true}
+      volumes:
+        # The three App keys, from Secrets you create; the chart never creates or reads them.
+        {{- range $app := list "author" "reviewer" "merger" }}
+        {{- $s := (index $.Values.github.apps $app).keySecret }}
+        - name: {{ $app }}-key
+          secret:
+            secretName: {{ $s.name }}
+            defaultMode: 0440
+            items: [{key: {{ $s.key }}, path: private-key.pem}]
+        {{- end }}
+        {{- if .Values.controller.webhook.enabled }}
+        # The webhook's shared secret, from a Secret you create; read as a file, never over the API.
+        - name: webhook-secret
+          secret:
+            secretName: {{ .Values.controller.webhook.secret.name }}
+            defaultMode: 0440
+            items: [{key: {{ .Values.controller.webhook.secret.key }}, path: secret}]
+        {{- end }}
+        # How the controller signs in to kagent: a token of its own ServiceAccount for the audience
+        # kagent checks (kagent-invocation), rotated by the kubelet and read on every call.
+        - name: kagent-token
+          projected:
+            defaultMode: 0440
+            sources:
+              - serviceAccountToken:
+                  audience: kagent-invocation
+                  expirationSeconds: 3600
+                  path: token
+{{- if .Values.controller.webhook.enabled }}
+---
+# Webhook mode: where GitHub's deliveries reach the controller (POST /webhook). ClusterIP: the
+# chart does not expose it; your own ingress or gateway does, with TLS. The controller accepts a
+# delivery only when its signature matches the shared secret.
+apiVersion: v1
+kind: Service
+metadata:
+  name: kfactory-controller-webhook
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {app: kfactory-controller}
+  ports:
+    - {name: webhook, port: {{ .Values.controller.webhook.port }}, targetPort: webhook}
+{{- end }}

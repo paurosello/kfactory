@@ -1,0 +1,30 @@
+{{- $seen := dict }}
+{{- range $ns, $registration := .Values.repositories }}
+{{- if or (gt (len $ns) 63) (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $ns)) }}{{ fail (printf "invalid namespace %s" $ns) }}{{ end }}
+{{- $repo := required "registration requires repository" $registration.repository }}
+{{- if not (regexMatch "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" $repo) }}{{ fail "repository must be owner/name" }}{{ end }}
+{{- if hasKey $seen (lower $repo) }}{{ fail (printf "duplicate repository %s" $repo) }}{{ end }}
+{{- $_ := set $seen (lower $repo) true }}
+{{- $profile := required "registration requires profile" $registration.profile }}
+{{- if not (hasKey $.Values.profiles $profile) }}{{ fail (printf "unknown profile %s" $profile) }}{{ end }}
+{{- $values := mergeOverwrite (deepCopy $.Values.defaults) (deepCopy (index $.Values.profiles $profile)) (dict "github" (dict "repositories" (list $repo))) }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $ns | quote }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  project: {{ required "set project to a restricted Argo CD project" $.Values.project | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $ns | quote }}
+  source:
+    repoURL: {{ required "source.repoURL is required" $.Values.source.repoURL | quote }}
+    targetRevision: {{ required "source.targetRevision is required" $.Values.source.targetRevision | quote }}
+    path: {{ $.Values.source.path | quote }}
+    helm:
+      skipCrds: true
+      valuesObject:
+        {{- $values | toYaml | nindent 8 }}
+{{ end }}

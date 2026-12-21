@@ -1,0 +1,80 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: kfactoryruns.kfactory.dev
+spec:
+  group: kfactory.dev
+  scope: Namespaced
+  names:
+    plural: kfactoryruns
+    singular: kfactoryrun
+    kind: KFactoryRun
+    listKind: KFactoryRunList
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - {name: Repository, type: string, jsonPath: .spec.repository}
+        - {name: Issue, type: integer, jsonPath: .spec.issue}
+        - {name: PR, type: integer, jsonPath: .status.pullRequest}
+        - {name: Phase, type: string, jsonPath: .status.phase}
+        - {name: Stage, type: string, jsonPath: .status.stage}
+        - {name: Class, type: string, jsonPath: .status.classification}
+        - {name: Round, type: integer, jsonPath: .status.round}
+        - {name: Age, type: date, jsonPath: .metadata.creationTimestamp}
+        - {name: Reason, type: string, jsonPath: .status.reason, priority: 1}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            apiVersion: {type: string}
+            kind: {type: string}
+            metadata: {type: object}
+            spec:
+              type: object
+              required: [repository, issue]
+              x-kubernetes-validations:
+                - rule: self == oldSelf
+                  message: Run identity is immutable
+              properties:
+                repository: {type: string, pattern: '^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$', maxLength: 255}
+                issue: {type: integer, minimum: 1}
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: [Pending, Running, Waiting, NeedsInput, NeedsHuman, Paused, Ready, Merged, Closed]
+                stage: {type: string, maxLength: 64}
+                reason: {type: string, maxLength: 128}
+                deadline: {type: string, format: date-time}
+                title: {type: string, maxLength: 512}
+                pullRequest: {type: integer, minimum: 1}
+                round: {type: integer, minimum: 0}
+                head: {type: string, maxLength: 64}
+                mergeSHA: {type: string, maxLength: 64}
+                definitionSHA: {type: string, maxLength: 64}
+                classification: {type: string, maxLength: 64}
+                checks:
+                  type: object
+                  properties:
+                    passed: {type: integer, minimum: 0}
+                    failed: {type: integer, minimum: 0}
+                    pending: {type: integer, minimum: 0}
+                reviews:
+                  type: object
+                  maxProperties: 6
+                  additionalProperties: {type: string, maxLength: 32}
+                decision:
+                  type: object
+                  properties:
+                    route: {type: string, maxLength: 64}
+                    ready: {type: boolean}
+                startedAt: {type: string, format: date-time}
+                lastTransitionAt: {type: string, format: date-time}
+                firstHandoffAt: {type: string, format: date-time}
+                completedAt: {type: string, format: date-time}

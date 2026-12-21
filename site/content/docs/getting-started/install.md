@@ -1,0 +1,230 @@
+---
+title: "Install on Kubernetes"
+weight: 20
+---
+
+# Install on Kubernetes
+
+One installation of kfactory runs in **one namespace** and watches **one or more GitHub
+repositories** of one owner, listed in `github.repositories`. The token Secrets, which the
+gateway and Substrate use on the sessions' behalf, cover every listed repository, so list
+together only repositories that may share that reach. Otherwise install once per repository,
+or let the [platform chart](../../operations/platform) do that for you.
+
+> [!WARNING]
+> Isolate sandbox traffic before running untrusted tasks. Read [Security](../../security) and
+> keep `merge.autoClasses: []` for your first runs.
+
+## Check an existing platform
+
+From a kfactory checkout, prepare your values file using the prerequisites below.
+Use the local chart helper to check the file, then the target namespace, Kubernetes
+APIs, gateway class and Secret references.
+
+```sh
+scripts/install.sh -f ../my-values.yaml --offline
+scripts/install.sh -f ../my-values.yaml --context my-cluster -n kfactory
+```
+
+Append `--apply` to the second command to install or upgrade the local chart after
+the checks pass. Confirm the image in your values matches this checkout. The checks
+cannot verify Secret contents, model access, network isolation or GitHub permissions.
+
+## Overview
+
+1. Prepare the stack: kagent, Agent Substrate and agentgateway.
+2. Create four GitHub Apps and install them on the repository.
+3. Protect the default branch and create the labels.
+4. Create the Secrets and a values file.
+5. Install the Helm chart and check it.
+
+## The stack
+
+kfactory is written for this stack:
+
+| Component | Version |
+| --- | --- |
+| kagent OSS | `main`, built with the workspace `depth` change (CRDs, controller and harness image) |
+| Agent Substrate OSS | `v1.1.0-alpha2` |
+| agentgateway OSS | with its `agentgateway` GatewayClass |
+| kagent API group | `api.kagent.dev/v1alpha3` |
+| Harness | `claude` |
+
+On stock kagent CRDs the workspace `depth` field is pruned and reviewers miss the merge base.
+
+Configure the stack as follows:
+
+- **kagent ServiceAccount sign-in.** Set `config.server.auth.serviceAccount.authority: kubernetes`
+  in the kagent Helm values. The kfactory controller signs in with a projected token of its
+  ServiceAccount `kfactory-controller` (audience `kagent-invocation`).
+- **Substrate credential policy.** Add the kfactory namespace to the Substrate release's
+  `credentialProvider.namespacePolicies`:
+  `{atespace: <namespace>, allowedNamespaces: [<namespace>]}`, so sessions may use the model key
+  and the read token.
+- **Snapshot location.** A bucket or path the Substrate install can write session snapshots to.
+
+> [!CAUTION]
+> Use a dedicated cluster until you verify that sandbox access to the kagent runtime cannot
+> control other sessions. See [Network isolation](../../operations/network-isolation).
+
+## GitHub Apps
+
+Create four GitHub Apps and install each on every watched repository. Each needs Metadata: read plus
+the repository permissions below.
+
+| App | Permissions | Used for |
+| --- | --- | --- |
+| **Author** | Issues: write, Contents: write, Pull requests: write, Commit statuses: read, Checks: read, Actions: read. **No Workflows permission.** | The controller's own calls; the Secret `kfactory-git-read` (checkouts); the Secret `kfactory-author-token` (the `/author/*` route) |
+| **Reviewer** | Contents: read, Issues: read, Pull requests: write, Commit statuses: write | The Secret `kfactory-review-token` (the `/review/*` route) |
+| **Merger** | Pull requests: write, Contents: write, Commit statuses: write | `kfactory/decision`, `kfactory/definition`, `kfactory/route` when there is no router, the approval and the merge. Kept in the controller's memory only. |
+| **Preview** | Contents: read, Pull requests: read, Commit statuses: write | Argo CD in the preview cluster. Its key never enters the factory cluster. Only needed for [previews](../../operations/previews). |
+
+The reviewer App needs Issues: read so that reviewers can see the issue and its acceptance
+criteria. Without it the default acceptance tester answers `changes` on every head.
+
+The author App needs Actions: read so that the author sees why a GitHub Actions job failed (the
+failed step and the end of its log). Without it the author sees the failed check with no reason.
+
+Note each App's ID and the logins of the author and reviewer Apps (`<app-slug>[bot]`), and
+download a private key for the first three. See [Credentials](../../concepts/credentials) for
+why there are four.
+
+## The repository
+
+- **Branch protection** on the default branch: every context in the definition's
+  `checks.required` (default `ci` and `security-scan`) as a required status check, one
+  approving review, and code owner review if the repository has a `CODEOWNERS` file for its
+  protected paths. GitHub then refuses any merge that does not meet them, including the
+  factory's. You may also require the reviewer contexts (`kfactory/acceptance-tester`,
+  `kfactory/security`).
+- **Labels** the definition names. By default: `kfactory`, `kfactory:needs-info`,
+  `kfactory:ready`, `kfactory:needs-human` and `preview`. `kfactory onboard --apply` creates them.
+- **A CI workflow** whose jobs report the contexts in `checks.required`.
+- **The definition**, `.kfactory/` on the default branch: a
+  [version 1 definition](../../configuration/definition) that the repository owns.
+  `kfactory init` writes the starter once; without `.kfactory/factory.yaml` the factory does not
+  run in the repository.
+
+Prepare and check the configuration from a local checkout:
+
+```sh
+kfactory init                        # skip if .kfactory/ already exists
+kfactory validate --hints
+kfactory doctor --local
+kfactory plan --files docs/greeting.md
+```
+
+Compare the required checks with your actual CI job names, confirm any mandatory review rules, and
+merge the configuration into the default branch.
+
+## Secrets
+
+```sh
+kubectl create namespace kfactory
+
+kubectl -n kfactory create secret generic kfactory-author-app-key \
+  --from-file=private-key.pem=<author .pem>
+kubectl -n kfactory create secret generic kfactory-reviewer-app-key \
+  --from-file=private-key.pem=<reviewer .pem>
+kubectl -n kfactory create secret generic kfactory-merger-app-key \
+  --from-file=private-key.pem=<merger .pem>
+
+kubectl -n kfactory create secret generic kfactory-model \
+  --from-file=api-key=<file with the key>
+```
+
+The chart never creates a Secret; it only names them. Keep keys out of values files.
+
+## Values
+
+Copy the example values from a kfactory checkout that matches the release, to a place outside
+any repository. The Helm commands in these docs run from the root of that checkout and read
+`../my-values.yaml`:
+
+```sh
+cp chart/kfactory/values.example.yaml ../my-values.yaml
+```
+
+Set the repository, App IDs and bot logins, the model, the image, the Substrate worker image
+and the snapshot location. Leave `merge.autoClasses` empty. Every value is described in
+[Helm values](../../configuration/helm-values).
+
+## Install the chart
+
+### From a release
+
+Set `OWNER` to the lowercase registry owner and `VERSION` to the published version without
+the leading `v`.
+
+```sh
+helm install kfactory "oci://ghcr.io/${OWNER:?set OWNER}/kfactory/charts/kfactory" \
+  --version "${VERSION:?set VERSION}" -n kfactory -f ../my-values.yaml \
+  --set-string image.repository="ghcr.io/$OWNER/kfactory/runtime" \
+  --set-string image.tag="$VERSION" --wait
+```
+
+### From source
+
+Build the image from the root of the kfactory repository and push it to a registry the
+cluster can pull from:
+
+```sh
+docker build --build-arg VERSION=<version> -t <registry>/kfactory:<version> .
+docker push <registry>/kfactory:<version>
+```
+
+The `Dockerfile` builds one static binary onto `gcr.io/distroless/static-debian12:nonroot`.
+Without buildx the image is built for the build machine's architecture; use
+`docker buildx build --platform linux/amd64,linux/arm64 --push ...` for other clusters. For a
+local kind cluster, `kind load docker-image <registry>/kfactory:<version> --name <cluster>`
+instead of pushing.
+
+Then, from the root of the checkout:
+
+```sh
+helm lint chart/kfactory -f ../my-values.yaml
+helm install kfactory chart/kfactory -n kfactory -f ../my-values.yaml
+```
+
+The chart refuses to install, naming the value, when a required value is missing.
+
+## What gets installed
+
+| Object | Purpose |
+| --- | --- |
+| Deployment `kfactory-controller` (1 replica) | Runs `kfactory controller`: reads the definition, drives each issue, mints tokens into Secrets, publishes the ConfigMap `kfactory-definition`. |
+| Service `kfactory-controller-webhook` | Only with `controller.webhook.enabled`. ClusterIP. |
+| Deployment `kfactory-mcp-server` (2 replicas) and Service | Runs `kfactory mcp-server`: the agents' tools and the author's write path. |
+| Gateway `kfactory-gw`, HTTPRoutes `kfactory-author` and `kfactory-review` | The only path from a session to the tools. Each route verifies the session's JWT and adds its own token header. |
+| RemoteMCPServers `kfactory-author`, `kfactory-review` | The tool bindings, one per route. |
+| WorkerPool `kfactory-pool`, Harness `kfactory`, ModelConfigs `kfactory-model` and `kfactory-security-model` | Where agents run and which models they use. |
+| ModelConfig `kfactory-model-<step>` per `stepModels` entry; Harness `kfactory-codex` or `kfactory-kagent` when an entry asks for it | A model for one step. See [A model per step](../../configuration/helm-values#a-model-per-step). |
+
+The controller creates and patches the three token Secrets (`kfactory-git-read`,
+`kfactory-author-token`, `kfactory-review-token`) and the ConfigMap `kfactory-definition`.
+They are not part of the Helm release, so `helm upgrade` never resets them and
+`helm uninstall` leaves them behind. The same holds for the `kfactory-tools-<hash>` Harnesses it
+creates for [tooling images](../../configuration/tooling) when `tooling.allowedImages` is set.
+
+Both workloads run the same image as user 10001 with a read-only root file system.
+
+## Check the installation
+
+```sh
+kubectl -n kfactory rollout status deploy/kfactory-controller --timeout=180s
+kubectl -n kfactory rollout status deploy/kfactory-mcp-server --timeout=180s
+kubectl -n kfactory wait --for=condition=Programmed gateway/kfactory-gw --timeout=180s
+kubectl -n kfactory logs deploy/kfactory-controller --tail=50
+kubectl -n kfactory get configmap kfactory-definition -o jsonpath='{.data.<owner>\.<name>\.json}'   # one key per repository
+```
+
+With the GitHub CLI and kubectl configured:
+
+```sh
+kfactory doctor --github --cluster --repo example-org/orders --namespace kfactory
+kfactory onboard --repo example-org/orders           # preview missing labels
+kfactory onboard --repo example-org/orders --apply   # create them
+```
+
+On GitHub, the commit status `kfactory/definition` on the default branch head should be
+`success`. You are ready to [run your first issue](../first-issue).

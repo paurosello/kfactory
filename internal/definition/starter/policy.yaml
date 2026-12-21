@@ -1,0 +1,21 @@
+# The route policy. Every key may be left out; the values below are the defaults.
+# Globs are anchored at the repository root: "dir/**" is everything below dir, "**/" any depth.
+
+# Optional unconditional review rules. .kfactory/** stays protected.
+protected_paths: []
+sensitive_paths: []
+# Optional manifest rules for repositories that want a fixed floor.
+dependency_manifests: []
+
+# A change here always gets a preview deployment.
+preview_paths:
+  - "deploy/**"
+
+# What may take the low class.
+low:
+  max_files: 5
+  max_lines: 80                # additions plus deletions
+  paths: ["docs/**", "**/*.md", "tests/**"] # used without a router
+  bugfix_needs_test: true      # router checks bug fixes for relevant tests
+  # Without a router, match tests by path. Go keeps them beside the code: ["**/*_test.go", "tests/**"].
+  # test_paths: ["tests/**"]

@@ -1,0 +1,28 @@
+source:
+  repoURL: https://example.org/platform/kfactory.git
+  targetRevision: vX.Y.Z
+project: factories
+defaults:
+  image: {repository: registry.example/kfactory}
+  github:
+    apps:
+      author: {appId: "100001", botLogin: "example-author[bot]"}
+      reviewer: {appId: "100002", botLogin: "example-reviewer[bot]"}
+      merger: {appId: "100003"}
+  merge: {autoClasses: []}
+profiles:
+  standard-v1:
+    existingHarness: platform-claude
+    createModels: false
+    controller:
+      issueWorkers: 2
+      agentTemplates:
+        gate: platform-triage
+        author: platform-author
+        router: platform-router
+        reviewer/acceptance-tester: platform-acceptance-tester
+        reviewer: platform-review
+        reviewer/security: platform-security
+repositories:
+  factory-storefront: {repository: example-org/storefront, profile: standard-v1}
+  factory-orders: {repository: example-org/orders, profile: standard-v1}

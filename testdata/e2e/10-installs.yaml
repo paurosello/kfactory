@@ -1,0 +1,57 @@
+# Two installs: a controller Deployment per namespace whose container sets KFACTORY_REPOS. With no
+# nodes they never run; the TUI only reads their spec. example-org/handbook has no Agents.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storefront-factory
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: handbook-factory
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kfactory
+  namespace: storefront-factory
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kfactory-controller
+  template:
+    metadata:
+      labels:
+        app: kfactory-controller
+    spec:
+      containers:
+      - name: controller
+        image: example.test/kfactory:e2e
+        args: [controller]
+        env:
+        - name: KFACTORY_REPOS
+          value: example-org/storefront
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kfactory
+  namespace: handbook-factory
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kfactory-controller
+  template:
+    metadata:
+      labels:
+        app: kfactory-controller
+    spec:
+      containers:
+      - name: controller
+        image: example.test/kfactory:e2e
+        args: [controller]
+        env:
+        - name: KFACTORY_REPOS
+          value: example-org/handbook

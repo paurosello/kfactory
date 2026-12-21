@@ -1,0 +1,24 @@
+# kfactory
+
+> Experimental Kubernetes software factory. A labelled GitHub issue becomes a draft PR with verification, security review and a proof bundle. A person merges by default.
+
+For questions, read only the relevant sources and cite them. Check the installed version.
+Links track main. Substitute the corresponding tag or commit for version-specific answers.
+
+## Tasks
+
+- [Install and verify the prebuilt local CLI](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/install-cli.md)
+- [Local repository setup and validation](https://raw.githubusercontent.com/paurosello/kfactory/main/ONBOARD.md)
+- [Cluster installation, registration and upgrades](https://raw.githubusercontent.com/paurosello/kfactory/main/OPERATE.md)
+- [CLI diagnostics and issue inspection](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/ONBOARDING.md)
+- [Prerequisites, shared installs, verification and upgrades](https://raw.githubusercontent.com/paurosello/kfactory/main/chart/kfactory/README.md)
+- [Helm defaults and configuration](https://raw.githubusercontent.com/paurosello/kfactory/main/chart/kfactory/values.yaml)
+- [Argo CD inventory and dedicated namespaces](https://raw.githubusercontent.com/paurosello/kfactory/main/chart/kfactory-platform/README.md)
+- [Tested scenarios and the upgrade policy](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/RELEASE-READINESS.md)
+- [Trust boundaries and permissions](https://raw.githubusercontent.com/paurosello/kfactory/main/SECURITY.md)
+- [Scheduling and recovery](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/CONTROLLER.md)
+- [Interfaces and names](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/CONTRACT.md)
+- [Terminal dashboard](https://raw.githubusercontent.com/paurosello/kfactory/main/internal/tui/README.md)
+- [Offline acceptance tester dependencies](https://raw.githubusercontent.com/paurosello/kfactory/main/tooling/README.md)
+- [Overview and first issue](https://raw.githubusercontent.com/paurosello/kfactory/main/README.md)
+- [Command reference](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/cli.md)

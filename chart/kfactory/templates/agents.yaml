@@ -1,0 +1,25 @@
+# Inline Agents use these bindings by kind. Platform AgentTemplates must
+# supply their own tool bindings to the appropriate server.
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: kfactory-author
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  description: Issue and write tools for the issue this session belongs to.
+  url: {{ include "kfactory.gatewayUrl" . }}/author/mcp
+  protocol: STREAMABLE_HTTP
+  actorJwt: {audiences: [{{ .Values.mcpServer.audience }}], expirationSeconds: 900}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: kfactory-review
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  description: Route and review tools for the pull request head this session belongs to.
+  url: {{ include "kfactory.gatewayUrl" . }}/review/mcp
+  protocol: STREAMABLE_HTTP
+  actorJwt: {audiences: [{{ .Values.mcpServer.audience }}], expirationSeconds: 900}

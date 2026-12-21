@@ -1,0 +1,39 @@
+name: release-please
+
+# Keeps a "chore(main): release X.Y.Z" pull request open with the next version
+# and its CHANGELOG.md section, worked out from the Conventional Commits merged
+# since the last release. The same pull request sets version and appVersion in
+# chart/kfactory/Chart.yaml. Merging it tags the release, and the release
+# workflow then builds and attaches the archives and pushes the image.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-24.04
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5
+
+  # A tag pushed with the workflow token does not start other workflows, so the
+  # release workflow is called here instead of waiting for the tag. A called
+  # workflow gets no more than this job grants: packages: write is for the image.
+  release:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}

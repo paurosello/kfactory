@@ -1,0 +1,18 @@
+# Built binaries
+/kfactory
+dist/
+
+.DS_Store
+
+# The documentation site build (site/)
+site/public/
+site/resources/
+site/.hugo_build.lock
+
+# Local development and credentials
+/.claude/worktrees/
+.venv/
+.env
+.env.local
+*.pem
+*.key

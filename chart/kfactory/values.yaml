@@ -1,0 +1,241 @@
+# kfactory: from a labelled issue to a pull request a person can merge, on kagent OSS.
+# Required: image.repository, github.repositories, the three github.apps.*.appId,
+# github.apps.author.botLogin, github.apps.reviewer.botLogin, model.name (or model.existingModelConfig;
+# neither with createModels: false), substrate.workerPool.image and substrate.snapshotLocation (both
+# unless existingHarness is set), and the Secrets named below (App keys and model key), which you
+# create; the chart never does.
+
+github:
+  # The repositories this install works on, each "owner/name", all of one owner. All four Apps
+  # are installed on each. One controller watches them all; the token Secrets the sandboxes use
+  # cover every repository in the list.
+  repositories: []
+  # GitHub REST base URL. GraphQL is "<apiUrl>/graphql" for both workloads.
+  apiUrl: https://api.github.com
+  apps:
+    # Author App: Issues write, Contents write, Pull requests write, Commit statuses read,
+    # Checks read, Actions read (and Metadata read). No Workflows permission. The controller
+    # mints from it the tokens in the Secrets kfactory-git-read and kfactory-author-token, and
+    # its own token. Without Actions read the author gets no log of a failed Actions job.
+    author:
+      appId: ""
+      # Its login as it appears on its comments: "<app-slug>[bot]". Only its "Acceptance criteria"
+      # comment counts; empty means no criteria are ever found.
+      botLogin: ""
+      # Existing Secret with the App's private key (PEM).
+      keySecret: {name: kfactory-author-app-key, key: private-key.pem}
+    # Reviewer App: Contents read, Issues read, Pull requests write, Commit statuses write. Its
+    # token is the Secret kfactory-review-token.
+    reviewer:
+      appId: ""
+      # Its login, "<app-slug>[bot]". Its reviews are the ones counted.
+      botLogin: ""
+      keySecret: {name: kfactory-reviewer-app-key, key: private-key.pem}
+    # Merger App: Pull requests write, Contents write, Commit statuses write. Its token stays in
+    # the controller's memory; no gateway route carries it.
+    merger:
+      appId: ""
+      keySecret: {name: kfactory-merger-app-key, key: private-key.pem}
+
+kagent:
+  # The kagent controller, as reached from this namespace (sessions over gRPC-Web, turns over A2A).
+  # The controller signs in as its ServiceAccount (kfactory-controller) with a projected token for
+  # the audience kagent-invocation; kagent must run with the kagent chart value
+  # config.server.auth.serviceAccount.authority set.
+  url: http://kagent-controller.kagent.svc.cluster.local:8083
+
+# The Kubernetes API as the controller and the MCP server reach it.
+kubeApi: https://kubernetes.default.svc
+
+# The model of every role whose file says `model: default` (ModelConfig kfactory-model).
+model:
+  # An existing ModelConfig in this namespace, for example one the platform team owns. The chart then
+  # creates no kfactory-model, and the fields below serve only as what securityModel and stepModels
+  # fall back to.
+  existingModelConfig: ""
+  provider: Anthropic
+  name: ""
+  # Existing Secret with the provider's API key.
+  apiKeySecret: {name: kfactory-model, key: api-key}
+  # Anything else for the ModelConfig spec, for example  anthropic: {baseUrl: http://...}
+  extra: {}
+
+# The model of every role whose file says `model: security` (ModelConfig kfactory-security-model).
+# Every empty field takes the value of the same field in `model`, so by default it is the same model
+# (with every field empty and model.existingModelConfig set, that same existing ModelConfig).
+securityModel:
+  # An existing ModelConfig in this namespace; the chart then creates no kfactory-security-model.
+  existingModelConfig: ""
+  provider: ""
+  name: ""
+  apiKeySecret: {name: "", key: ""}
+  extra: {}
+
+# A model for one step, in place of model and securityModel. Keys: gate, author, router, reviewer,
+# reviewer/<role> (overrides reviewer). Each entry is the ModelConfig kfactory-model-<key> ("/"
+# becomes "-"). Empty provider and name take the value in `model`; apiKeySecret and extra do too,
+# but only when the provider is model's. harness is the kagent harness the step runs on: claude
+# (the default: the step keeps its Harness; Anthropic and Bedrock models), codex (OpenAI and
+# Bedrock; the ModelConfig needs openAI: {apiFormat: responses} in extra) or kagent (every
+# provider). The chart creates Harness kfactory-codex or kfactory-kagent when an entry asks for it.
+# existingModelConfig names an existing ModelConfig in this namespace in place of provider, name,
+# apiKeySecret and extra; the chart creates no ModelConfig for that step. With model an existing
+# ModelConfig, an entry without existingModelConfig needs its own name.
+# A step bound to an AgentTemplate (controller.agentTemplates) takes its model from the template.
+stepModels: {}
+#   author: {name: claude-opus-5-5}
+#   gate: {existingModelConfig: platform-haiku}
+#   reviewer:
+#     provider: OpenAI
+#     name: <model>
+#     apiKeySecret: {name: kfactory-openai, key: api-key}
+#     extra: {openAI: {apiFormat: responses}}
+#     harness: codex
+
+substrate:
+  # The issuer of the sessions' Actor JWTs and where the gateway and the MCP server read its keys.
+  issuer: https://idp.ate-system.svc
+  idp: {host: idp.ate-system.svc, port: 443, jwksPath: /openid/v1/jwks}
+  # The ClusterTrustBundle with the CA that signs the issuer's certificate. It is copied into a
+  # ConfigMap at install and upgrade. Set caBundle (PEM) to skip the lookup.
+  trustBundle: "servicedns.podcert.ate.dev:identity:primary-bundle"
+  caBundle: ""
+  workerPool:
+    # Sandboxes at once. A busy issue holds the author and one per reviewer of the definition's
+    # review stage (three with the starter definition that kfactory init writes).
+    replicas: 3
+    # The worker image of your Agent Substrate version, for example
+    # ghcr.io/kagent-dev/substrate/ateworker-gvisor:<your Substrate version>
+    image: ""
+    sandboxClass: gvisor
+    sandboxConfig: gvisor-default
+  # Where the sessions' snapshots go, for example s3://<bucket>/kfactory
+  snapshotLocation: ""
+
+gateway:
+  className: agentgateway
+  port: 8080
+  # The Service of the gateway the sessions call. It carries plain HTTP for sessions inside the
+  # cluster, so it stays ClusterIP; NodePort and LoadBalancer are accepted.
+  serviceType: ClusterIP
+  # The gateway URL as a sandbox reaches it, written into the author's submit command and in place
+  # of ${KFACTORY_GATEWAY} in role prompts. Empty:
+  # http://kfactory-gw.<namespace>.svc.cluster.local:<port>.
+  url: ""
+
+# Use a platform-owned Harness and its existing worker pool in this namespace.
+existingHarness: ""
+# Optional existing Harness with offline test tools for reviewer/acceptance-tester only.
+acceptanceTesterHarness: ""
+# Project tooling images. A repository's .kfactory/factory.yaml may name, under tooling.images,
+# an image for each kagent runtime (claude, codex, kagent): the runtime's own image with the
+# project's tools added, pinned by digest. The controller then runs the steps on a copy of their
+# Harness with that image (kfactory-tools-<hash>), but only for images under one of these
+# repository prefixes (ghcr.io/example-org admits ghcr.io/example-org/tools, not
+# ghcr.io/example-org-other). Empty: tooling is ignored and the controller gets no Harness access.
+tooling:
+  allowedImages: []
+  #   - ghcr.io/example-org
+# Disable chart ModelConfigs only when every enabled kind uses a platform AgentTemplate. To use the
+# platform's ModelConfigs with the inline roles instead, set existingModelConfig on the models.
+createModels: true
+
+controller:
+  issueWorkers: 1
+  # Existing AgentTemplates in this namespace. Unmapped kinds use inline templates.
+  # Keys: gate, author, router, reviewer, reviewer/<role> (overrides reviewer).
+  agentTemplates: {}
+  #   author: platform-author
+  #   reviewer: platform-review
+  #   reviewer/security: platform-security
+  # How often the controller reads the labelled issues and moves each one on by at most one step.
+  # With the webhook on, this is how often the controller looks at its Agents while one is
+  # unfinished (Kubernetes and kagent, not GitHub), and the wait before a follow-up pass.
+  pollSeconds: 15
+  # Webhook mode: GitHub tells the controller when something changed, instead of the controller
+  # asking every pollSeconds. Off by default. Setup: "Webhook instead of polling" in the README.
+  webhook:
+    enabled: false
+    # The port the controller listens on (POST /webhook) and the port of the Service
+    # kfactory-controller-webhook, which is rendered only when enabled. Above 1023.
+    port: 8090
+    # Existing Secret with the shared secret you also give the webhook on GitHub. You create it.
+    secret: {name: kfactory-webhook, key: secret}
+    # The controller reads GitHub at least this often, deliveries or not, so a delivery GitHub
+    # could not hand over delays an issue by this long at most. 0: never; such a change then
+    # waits for the next delivery.
+    resyncSeconds: 300
+  # Installation tokens live one hour; they are minted again after this.
+  tokenRefreshSeconds: 1800
+  # A turn not ended after this is treated as failed and retried on a new session.
+  turnTimeoutSeconds: 1800
+  # An Agent not Ready after this is Failed.
+  readyTimeoutSeconds: 360
+  # Attempts (sessions) per turn before the Agent is Failed and the issue goes to a person.
+  maxAttempts: 3
+  # Wait before a retry; it doubles with every attempt.
+  retryBackoffSeconds: 60
+
+# Labels, required checks, the preview context, the round limit and the checks timeout are not
+# values: they are part of the definition, read from .kfactory/factory.yaml on the repository's
+# default branch. A repository without .kfactory/factory.yaml is not run (kfactory init writes
+# one).
+checks:
+  # The preview URL shown in the proof bundle. Placeholders: {number} (the pull request number),
+  # {owner} and {repo} (the pull request's repository, {repo} without the owner, both as written
+  # in github.repositories). With several repositories, use {repo} so that each pull request links
+  # its own repository's preview, e.g. https://pr-{number}-{repo}.preview.example.
+  # Empty: no URL in the proof bundle.
+  previewUrl: ""
+
+merge:
+  # Classes the controller merges by itself (low, security-patch). Empty: every pull request is
+  # merged by a person, and kfactory/decision records "automatic (shadow)" where it would have
+  # merged. This is the only switch for the automatic route.
+  autoClasses: []
+
+mcpServer:
+  # The server keeps no state (the Agents are its session table), so it can run more than one replica.
+  replicas: 2
+  # How often the server lists the kfactory Agents. A session it does not know yet makes it list
+  # again at once, so this only bounds how stale its copy gets.
+  agentResyncSeconds: 10
+  # The audience of the Actor JWT a session presents to the tools. The gateway and the MCP server
+  # both check it, and both RemoteMCPServers request it.
+  audience: kfactory-mcp
+
+# The kfactory image (the Dockerfile at the top of the kfactory repository). Both workloads run it:
+# the controller with the argument `controller`, the MCP server with `mcp-server`.
+image:
+  # Required, for example ghcr.io/<owner>/kfactory/runtime. You build and push (or load) it; see the README.
+  repository: ""
+  # Empty: the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Requires a CNI enforcing NetworkPolicy. Inspect actual pod labels before opting in.
+networkPolicy:
+  enabled: false
+  # Only these pods in this namespace may reach the MCP server when enabled.
+  gatewayPodLabels: {}
+  workerEgress:
+    # Adds an egress allowlist for the selected worker pods. See README before enabling.
+    enabled: false
+    podLabels: {}
+    # Kubernetes NetworkPolicy egress rules in addition to the local gateway.
+    # Supply DNS and the dependencies of your Substrate installation.
+    extraRules: []
+
+# Controller-owned run summaries in the release namespace. Retention applies
+# to terminal runs only. Titles may contain private repository content.
+runs:
+  enabled: true
+  retentionDays: 30
+  includeTitles: false
+
+# Read-only dashboard, reached with kubectl port-forward. Listens only on loopback.
+# A dedicated NetworkPolicy also denies ingress when enforced by the cluster.
+web:
+  enabled: false
+  # Optional browser-facing base URL of the kagent UI for session links.
+  kagentUrl: ""

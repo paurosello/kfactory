@@ -1,0 +1,120 @@
+{{- include "kfactory.validate" . }}
+{{- if not .Values.existingHarness }}
+# The sandboxes the agents run in: a WorkerPool of this namespace (a Harness can only select a
+# WorkerPool in its own namespace, and the pool must carry both placement labels), the Harness
+# `kfactory` that every Agent names (plus kfactory-codex or kfactory-kagent when a step model
+# asks for one), and the models.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kfactory-worker
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: kfactory-pool
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kfactory.labels" . | nindent 4 }}
+    kagent.dev/worker-pool-name: kfactory-pool
+    kagent.dev/worker-pool-namespace: {{ .Release.Namespace }}
+spec:
+  replicas: {{ .Values.substrate.workerPool.replicas }}
+  sandboxClasses:
+    - name: {{ .Values.substrate.workerPool.sandboxClass }}
+      configRef: {name: {{ .Values.substrate.workerPool.sandboxConfig }}}
+  workerImage: {{ .Values.substrate.workerPool.image | quote }}
+  template:
+    serviceAccountName: kfactory-worker
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: kfactory
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  claude: {}
+  substrate:
+    workerPoolRef: {name: kfactory-pool}
+    snapshotPolicy:
+      location: {{ .Values.substrate.snapshotLocation | quote }}
+{{- range (include "kfactory.extraHarnesses" . | fromJsonArray) }}
+---
+# The Harness of the step models with `harness: {{ . }}`, on the same WorkerPool.
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: kfactory-{{ . }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "kfactory.labels" $ | nindent 4 }}
+spec:
+  {{ . }}: {}
+  substrate:
+    workerPoolRef: {name: kfactory-pool}
+    snapshotPolicy:
+      location: {{ $.Values.substrate.snapshotLocation | quote }}
+{{- end }}
+{{- end }}
+{{- if .Values.createModels }}
+{{- if not .Values.model.existingModelConfig }}
+---
+# The model of every inline role whose file says `model: default`.
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: kfactory-model
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  provider: {{ .Values.model.provider }}
+  model: {{ .Values.model.name | quote }}
+  apiKeySecret: {{ .Values.model.apiKeySecret.name }}
+  apiKeySecretKey: {{ .Values.model.apiKeySecret.key }}
+  {{- with .Values.model.extra }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- $sec := include "kfactory.securityModel" . | fromJson }}
+{{- if not $sec.existing }}
+---
+# The model of every role whose file says `model: security`: securityModel, with every empty field
+# taken from model.
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: kfactory-security-model
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  provider: {{ $sec.provider }}
+  model: {{ $sec.name | quote }}
+  apiKeySecret: {{ $sec.keyName }}
+  apiKeySecretKey: {{ $sec.keyKey }}
+  {{- with $sec.extra }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- range (include "kfactory.stepModels" . | fromJsonArray) }}
+{{- if not .existing }}
+---
+# The model of the {{ .key }} step (stepModels), for inline roles; runs on Harness {{ .harnessName }}.
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: {{ .modelConfig }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "kfactory.labels" $ | nindent 4 }}
+spec:
+  provider: {{ .provider }}
+  model: {{ .name | quote }}
+  apiKeySecret: {{ .keyName }}
+  apiKeySecretKey: {{ .keyKey }}
+  {{- with .extra }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,54 @@
+{{- $policy := .Values.networkPolicy }}
+{{- $worker := $policy.workerEgress }}
+{{- if and $worker.enabled (not $policy.enabled) }}
+{{- fail "networkPolicy.workerEgress.enabled requires networkPolicy.enabled" }}
+{{- end }}
+{{- if $policy.enabled }}
+{{- if not (and (kindIs "map" $policy.gatewayPodLabels) $policy.gatewayPodLabels) }}
+{{- fail "networkPolicy.gatewayPodLabels must select the gateway pods with a nonempty label map" }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kfactory-mcp-server
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {app: kfactory-mcp-server}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{- toYaml $policy.gatewayPodLabels | nindent 14 }}
+      ports:
+        - {protocol: TCP, port: 3000}
+{{- if $worker.enabled }}
+{{- if not (and (kindIs "map" $worker.podLabels) $worker.podLabels) }}
+{{- fail "networkPolicy.workerEgress.podLabels must select the workers with a nonempty label map" }}
+{{- end }}
+{{- if not (kindIs "slice" $worker.extraRules) }}
+{{- fail "networkPolicy.workerEgress.extraRules must be a list of egress rules" }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kfactory-worker
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- toYaml $worker.podLabels | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {{- toYaml $policy.gatewayPodLabels | nindent 14 }}
+      ports:
+        - {protocol: TCP, port: {{ .Values.gateway.port }}}
+    {{- with $worker.extraRules }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}

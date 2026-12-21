@@ -1,0 +1,57 @@
+# The kfactory documentation site. Build from this folder: hugo --minify (output in public/).
+# The theme is a Hugo module pinned in go.mod; `hugo mod get -u` moves it.
+baseURL = "https://example.org/kfactory/"
+title = "kfactory"
+disableKinds = ["taxonomy", "term", "rss"]
+enableGitInfo = false
+
+[module]
+  [[module.imports]]
+    path = "github.com/alex-shpak/hugo-book"
+
+[markup]
+  [markup.goldmark.renderer]
+    unsafe = true
+  [markup.tableOfContents]
+    startLevel = 2
+    endLevel = 3
+  [markup.highlight]
+    noClasses = false
+
+[params]
+  BookTheme = "auto"
+  BookLogo = "favicon.svg"
+  BookToC = true
+  BookSection = "docs"
+  BookSearch = true
+  BookComments = false
+  BookPortableLinks = false
+  BookRepo = "https://github.com/paurosello/kfactory"
+  BookEditLink = "https://github.com/paurosello/kfactory/edit/main/site/content/{{ .Path }}"
+
+[menu]
+  [[menu.after]]
+    name = "GitHub"
+    url = "https://github.com/paurosello/kfactory"
+    weight = 10
+  [[menu.after]]
+    name = "Releases"
+    url = "https://github.com/paurosello/kfactory/releases"
+    weight = 20
+
+# Publish the repository's agent index alongside the documentation.
+[[module.mounts]]
+  source = "static"
+  target = "static"
+[[module.mounts]]
+  source = "../llms.txt"
+  target = "static/llms.txt"
+[[module.mounts]]
+  source = "content"
+  target = "content"
+[[module.mounts]]
+  source = "../docs/install-cli.md"
+  target = "content/docs/getting-started/install-cli.md"
+[[module.mounts]]
+  source = "../docs/cli.md"
+  target = "content/docs/reference/cli.md"

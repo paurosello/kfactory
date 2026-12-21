@@ -1,0 +1,422 @@
+/* The field guide palette and its dark variant, shared with the homepage (static/explore.html).
+   static/theme.js sets data-theme on <html> to the reader's choice or the system setting;
+   without JavaScript it stays "auto" (BookTheme) and follows the system. */
+:root {
+  --kf-code: #252723;
+  --body-background: #faf9f5;
+  --body-font-color: #212321;
+  --color-link: #ad3909;
+  --color-visited-link: var(--color-link);
+  --color-accent-warning: #ff6828;
+  --gray-100: #f1f0e9;
+  --gray-200: #d8d8cf;
+  --gray-500: #888c82;
+  --kf-muted: #595e59;
+  --kf-surface: #fffefa;
+  --kf-tint: #ffeadb;
+  --kf-orange: #ff6828;
+  --kf-mono: 'SFMono-Regular', Consolas, monospace;
+  --kf-header: 74px;
+  --border-radius: 8px;
+  --toc-width: 14rem;
+  --layout-max-width: 82rem;
+}
+:root[data-theme="dark"] {
+  --body-background: #1d1e1b;
+  --body-font-color: #faf9f5;
+  --color-link: #ffa47a;
+  --gray-100: #2e302b;
+  --gray-200: #45473f;
+  --gray-500: #93978e;
+  --kf-muted: #c1c5bb;
+  --kf-surface: #252723;
+  --kf-tint: #482d20;
+  --kf-code: #141512;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --body-background: #1d1e1b;
+    --body-font-color: #faf9f5;
+    --color-link: #ffa47a;
+    --gray-100: #2e302b;
+    --gray-200: #45473f;
+    --gray-500: #93978e;
+    --kf-muted: #c1c5bb;
+    --kf-surface: #252723;
+    --kf-tint: #482d20;
+    --kf-code: #141512;
+  }
+}
+
+/* The light/dark switch (layouts/_partials/kf/theme-button.html): in the top bar on wide
+   screens, at the top of the menu on narrow ones. */
+.kf-theme {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: none;
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  color: var(--kf-muted);
+  cursor: pointer;
+}
+.kf-theme:hover {color: var(--color-link); border-color: var(--kf-orange)}
+.kf-theme svg {width: 17px; height: 17px}
+:root[data-theme="dark"] .kf-theme .kf-moon,
+:root:not([data-theme="dark"]) .kf-theme .kf-sun {display: none}
+.kf-menu-theme {display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 14px; color: var(--kf-muted)}
+@media screen and (min-width: 56.01rem) {
+  .kf-menu-theme {display: none}
+}
+body {font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif}
+code, pre, kbd {font-family: var(--kf-mono)}
+.book-brand a[href] {
+  display: flex;
+  gap: 9px;
+  font-size: 23px;
+  font-weight: 750;
+  letter-spacing: -1px;
+  color: var(--body-font-color);
+}
+.book-brand img {height: 32px}
+.book-header {padding: 14px 4%; border-bottom: 1px solid var(--gray-200)}
+.kf-top {display: none}
+@media screen and (min-width: 56.01rem) {
+  html {scroll-padding-top: calc(var(--kf-header) + 1rem)}
+  .book-container {margin-top: var(--kf-header)}
+  .book-menu .book-menu-content, .book-toc .book-toc-content {
+    top: var(--kf-header);
+    padding-top: 32px;
+  }
+  .book-menu .book-brand {display: none}
+  .book-menu-content {border-right: 1px solid var(--gray-200)}
+  .book-page {padding: 32px clamp(20px, 3vw, 44px)}
+  .kf-top {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 4;
+    height: var(--kf-header);
+    background: var(--body-background);
+    border-bottom: 1px solid var(--gray-200);
+  }
+  .kf-top > div {
+    width: min(1160px, 92%);
+    margin: auto;
+    justify-content: space-between;
+  }
+  .kf-top div {display: flex; align-items: center; height: 100%}
+  .kf-top .book-brand {margin: 0}
+  .kf-guide {gap: 32px}
+  .kf-resources {gap: 20px}
+  .kf-top :is(.kf-guide, .kf-resources) a {
+    display: flex;
+    height: 100%;
+    font-size: 14px;
+    font-weight: 550;
+    color: var(--kf-muted);
+    border-bottom: 3px solid transparent;
+  }
+  .kf-top .kf-resources a[aria-current] {
+    color: var(--body-font-color);
+    border-color: var(--kf-orange);
+    font-weight: 700;
+  }
+  .kf-top a[href]:hover {color: var(--color-link)}
+}
+@media screen and (min-width: 85rem) {
+  .book-container {padding-block: 0}
+}
+.kf-label, .book-section-flat > a, #TableOfContents:not(:empty)::before {
+  font: 600 12px/1.5 var(--kf-mono);
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  color: var(--color-link);
+}
+.kf-label {margin: 0 0 10px}
+.kf-label::before {
+  content: "";
+  display: inline-block;
+  background: var(--kf-orange);
+  width: 8px;
+  height: 8px;
+  margin-right: 9px;
+}
+.book-search {margin-top: 0}
+.book-search input {background: var(--kf-surface); padding: 11px 12px}
+.book-menu nav ul a, .book-toc nav a {line-height: 1.4; color: var(--kf-muted)}
+.book-menu nav ul a {padding: 7px 10px; border-radius: 7px}
+.book-menu nav .book-section-flat > a {color: var(--body-font-color)}
+.book-menu nav a[href]:hover, .book-toc nav a[href]:hover {
+  opacity: 1;
+  color: var(--color-link);
+}
+.book-menu nav ul a.active {
+  background: var(--kf-tint);
+  color: var(--color-link);
+  font-weight: 600;
+  box-shadow: inset 3px 0 var(--kf-orange);
+}
+.book-toc {font-size: 13px}
+#TableOfContents:has(li)::before {content: "On this page"; display: block; margin-bottom: 10px}
+.book-page .markdown {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  color: var(--kf-muted);
+
+  :is(h1,h2,h3,h4,h5,h6,strong) {color: var(--body-font-color); font-weight: 700}
+  h1 {font-size: clamp(36px, 4vw, 54px); line-height: 1.1; letter-spacing: -.055em}
+  h2 {font-size: 28px; letter-spacing: -1px}
+  h3 {letter-spacing: -.4px}
+  a[href]:hover {text-underline-offset: .2em}
+  img {border-radius: 12px}
+  code {border-radius: 5px}
+  pre {border-radius: 10px; font-size: 15px}
+  @media screen {
+    pre {background: var(--kf-code); color: #f4f4eb}
+  }
+  .language-text .line {white-space: pre-wrap; display: block}
+  table {display: block; max-width: 100%; overflow-wrap: normal; background: var(--kf-surface); font-size: 15px}
+  @media (max-width: 48rem) {
+    table tr :is(td, th) {padding: 8px; font-size: 14px}
+  }
+  th {background: var(--gray-100); color: var(--body-font-color)}
+  blockquote {background: var(--kf-surface); padding: 14px 20px}
+  .kf-flow {padding: 18px; border: 1px solid var(--gray-200); border-radius: 16px; background: var(--kf-surface)}
+}
+.book-footer {margin-top: 32px; border-top: 1px solid var(--gray-200)}
+
+/* The issue flow diagram (layouts/_shortcodes/issue-flow.html). */
+.kf-flow {
+  --kf-line: var(--gray-500);
+  --kf-loop: var(--color-accent-warning);
+  margin: var(--space-16) 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-16);
+
+  svg {
+    display: block;
+    flex: 1 1 340px;
+    max-width: 460px;
+    height: auto;
+    font-size: 11px;
+  }
+
+  .kf-edges line, .kf-edges polyline {
+    fill: none;
+    stroke: var(--kf-line);
+    stroke-width: 1.5;
+    marker-end: url(#kf-arrow);
+  }
+  .kf-edges .kf-optin { stroke-dasharray: 2 3; }
+  .kf-edges text { fill: var(--body-font-color); opacity: 0.7; }
+
+  .kf-loops line, .kf-loops polyline {
+    fill: none;
+    stroke: var(--kf-loop);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+    marker-end: url(#kf-arrow-loop);
+  }
+  .kf-loops text { fill: var(--kf-loop); }
+
+  .kf-arrow-head { fill: var(--kf-line); }
+  .kf-arrow-head-loop { fill: var(--kf-loop); }
+
+  .kf-node {
+    cursor: pointer;
+    outline: none;
+
+    rect {
+      fill: var(--gray-100);
+      stroke: var(--gray-500);
+      stroke-width: 1;
+    }
+    text {
+      fill: var(--body-font-color);
+      font-size: 13px;
+      text-anchor: middle;
+    }
+    &:hover rect, &:focus-visible rect { stroke: var(--color-link); }
+    &.kf-selected rect { stroke: var(--color-link); stroke-width: 2.5; }
+  }
+
+  /* Beside the diagram when there is room, under it otherwise; it follows the reader down. */
+  .kf-flow-info {
+    flex: 1 1 220px;
+    position: sticky;
+    top: var(--space-16);
+    min-height: 7rem;
+    padding: var(--space-8) var(--space-16);
+    border-left: 3px solid var(--color-link);
+    background: var(--gray-100);
+    border-radius: var(--border-radius);
+
+    p { margin: var(--space-4) 0; }
+  }
+}
+
+/* Keep the light syntax palette for print and use dark code panels on screen. */
+/* Generated using: hugo gen chromastyles --style=github */
+
+/* Background */ .bg { background-color:#f7f7f7; }
+/* PreWrapper */ .chroma { background-color:#f7f7f7;-webkit-text-size-adjust:none; }
+/* Error */ .chroma .err { color:#f6f8fa;background-color:#82071e }
+/* LineLink */ .chroma .lnlinks { outline:none;text-decoration:none;color:inherit }
+/* LineTableTD */ .chroma .lntd { vertical-align:top;padding:0;margin:0;border:0; }
+/* LineTable */ .chroma .lntable { border-spacing:0;padding:0;margin:0;border:0; }
+/* LineHighlight */ .chroma .hl { background-color:#dedede }
+/* LineNumbersTable */ .chroma .lnt { white-space:pre;-webkit-user-select:none;user-select:none;margin-right:0.4em;padding:0 0.4em 0 0.4em;color:#7f7f7f }
+/* LineNumbers */ .chroma .ln { white-space:pre;-webkit-user-select:none;user-select:none;margin-right:0.4em;padding:0 0.4em 0 0.4em;color:#7f7f7f }
+/* Line */ .chroma .line { display:flex; }
+/* Keyword */ .chroma .k { color:#cf222e }
+/* KeywordConstant */ .chroma .kc { color:#cf222e }
+/* KeywordDeclaration */ .chroma .kd { color:#cf222e }
+/* KeywordNamespace */ .chroma .kn { color:#cf222e }
+/* KeywordPseudo */ .chroma .kp { color:#cf222e }
+/* KeywordReserved */ .chroma .kr { color:#cf222e }
+/* KeywordType */ .chroma .kt { color:#cf222e }
+/* NameAttribute */ .chroma .na { color:#1f2328 }
+/* NameClass */ .chroma .nc { color:#1f2328 }
+/* NameConstant */ .chroma .no { color:#0550ae }
+/* NameDecorator */ .chroma .nd { color:#0550ae }
+/* NameEntity */ .chroma .ni { color:#6639ba }
+/* NameLabel */ .chroma .nl { color:#900;font-weight:bold }
+/* NameNamespace */ .chroma .nn { color:#24292e }
+/* NameOther */ .chroma .nx { color:#1f2328 }
+/* NameTag */ .chroma .nt { color:#0550ae }
+/* NameBuiltin */ .chroma .nb { color:#6639ba }
+/* NameBuiltinPseudo */ .chroma .bp { color:#6a737d }
+/* NameVariable */ .chroma .nv { color:#953800 }
+/* NameVariableClass */ .chroma .vc { color:#953800 }
+/* NameVariableGlobal */ .chroma .vg { color:#953800 }
+/* NameVariableInstance */ .chroma .vi { color:#953800 }
+/* NameVariableMagic */ .chroma .vm { color:#953800 }
+/* NameFunction */ .chroma .nf { color:#6639ba }
+/* NameFunctionMagic */ .chroma .fm { color:#6639ba }
+/* LiteralString */ .chroma .s { color:#0a3069 }
+/* LiteralStringAffix */ .chroma .sa { color:#0a3069 }
+/* LiteralStringBacktick */ .chroma .sb { color:#0a3069 }
+/* LiteralStringChar */ .chroma .sc { color:#0a3069 }
+/* LiteralStringDelimiter */ .chroma .dl { color:#0a3069 }
+/* LiteralStringDoc */ .chroma .sd { color:#0a3069 }
+/* LiteralStringDouble */ .chroma .s2 { color:#0a3069 }
+/* LiteralStringEscape */ .chroma .se { color:#0a3069 }
+/* LiteralStringHeredoc */ .chroma .sh { color:#0a3069 }
+/* LiteralStringInterpol */ .chroma .si { color:#0a3069 }
+/* LiteralStringOther */ .chroma .sx { color:#0a3069 }
+/* LiteralStringRegex */ .chroma .sr { color:#0a3069 }
+/* LiteralStringSingle */ .chroma .s1 { color:#0a3069 }
+/* LiteralStringSymbol */ .chroma .ss { color:#032f62 }
+/* LiteralNumber */ .chroma .m { color:#0550ae }
+/* LiteralNumberBin */ .chroma .mb { color:#0550ae }
+/* LiteralNumberFloat */ .chroma .mf { color:#0550ae }
+/* LiteralNumberHex */ .chroma .mh { color:#0550ae }
+/* LiteralNumberInteger */ .chroma .mi { color:#0550ae }
+/* LiteralNumberIntegerLong */ .chroma .il { color:#0550ae }
+/* LiteralNumberOct */ .chroma .mo { color:#0550ae }
+/* Operator */ .chroma .o { color:#0550ae }
+/* OperatorWord */ .chroma .ow { color:#0550ae }
+/* OperatorReserved */ .chroma .or { color:#0550ae }
+/* Punctuation */ .chroma .p { color:#1f2328 }
+/* Comment */ .chroma .c { color:#57606a }
+/* CommentHashbang */ .chroma .ch { color:#57606a }
+/* CommentMultiline */ .chroma .cm { color:#57606a }
+/* CommentSingle */ .chroma .c1 { color:#57606a }
+/* CommentSpecial */ .chroma .cs { color:#57606a }
+/* CommentPreproc */ .chroma .cp { color:#57606a }
+/* CommentPreprocFile */ .chroma .cpf { color:#57606a }
+/* GenericDeleted */ .chroma .gd { color:#82071e;background-color:#ffebe9 }
+/* GenericEmph */ .chroma .ge { color:#1f2328 }
+/* GenericInserted */ .chroma .gi { color:#116329;background-color:#dafbe1 }
+/* GenericOutput */ .chroma .go { color:#1f2328 }
+/* GenericUnderline */ .chroma .gl { text-decoration:underline }
+/* TextWhitespace */ .chroma .w { color:#fff }
+
+@media screen {
+  /* Generated using: hugo gen chromastyles --style=github-dark */
+
+  /* Background */ .bg { color:#e6edf3;background-color:#0d1117; }
+  /* PreWrapper */ .chroma { color:#e6edf3;background-color:#0d1117;-webkit-text-size-adjust:none; }
+  /* Error */ .chroma .err { color:#f85149 }
+  /* LineLink */ .chroma .lnlinks { outline:none;text-decoration:none;color:inherit }
+  /* LineTableTD */ .chroma .lntd { vertical-align:top;padding:0;margin:0;border:0; }
+  /* LineTable */ .chroma .lntable { border-spacing:0;padding:0;margin:0;border:0; }
+  /* LineHighlight */ .chroma .hl { background-color:#6e7681 }
+  /* LineNumbersTable */ .chroma .lnt { white-space:pre;-webkit-user-select:none;user-select:none;margin-right:0.4em;padding:0 0.4em 0 0.4em;color:#737679 }
+  /* LineNumbers */ .chroma .ln { white-space:pre;-webkit-user-select:none;user-select:none;margin-right:0.4em;padding:0 0.4em 0 0.4em;color:#6e7681 }
+  /* Line */ .chroma .line { display:flex; }
+  /* Keyword */ .chroma .k { color:#ff7b72 }
+  /* KeywordConstant */ .chroma .kc { color:#79c0ff }
+  /* KeywordDeclaration */ .chroma .kd { color:#ff7b72 }
+  /* KeywordNamespace */ .chroma .kn { color:#ff7b72 }
+  /* KeywordPseudo */ .chroma .kp { color:#79c0ff }
+  /* KeywordReserved */ .chroma .kr { color:#ff7b72 }
+  /* KeywordType */ .chroma .kt { color:#ff7b72 }
+  /* NameClass */ .chroma .nc { color:#f0883e;font-weight:bold }
+  /* NameConstant */ .chroma .no { color:#79c0ff;font-weight:bold }
+  /* NameDecorator */ .chroma .nd { color:#d2a8ff;font-weight:bold }
+  /* NameEntity */ .chroma .ni { color:#ffa657 }
+  /* NameException */ .chroma .ne { color:#f0883e;font-weight:bold }
+  /* NameLabel */ .chroma .nl { color:#79c0ff;font-weight:bold }
+  /* NameNamespace */ .chroma .nn { color:#ff7b72 }
+  /* NameOther */ .chroma .nx { color:#e6edf3 }
+  /* NameProperty */ .chroma .py { color:#79c0ff }
+  /* NameTag */ .chroma .nt { color:#7ee787 }
+  /* NameVariable */ .chroma .nv { color:#79c0ff }
+  /* NameVariableClass */ .chroma .vc { color:#79c0ff }
+  /* NameVariableGlobal */ .chroma .vg { color:#79c0ff }
+  /* NameVariableInstance */ .chroma .vi { color:#79c0ff }
+  /* NameVariableMagic */ .chroma .vm { color:#79c0ff }
+  /* NameFunction */ .chroma .nf { color:#d2a8ff;font-weight:bold }
+  /* NameFunctionMagic */ .chroma .fm { color:#d2a8ff;font-weight:bold }
+  /* Literal */ .chroma .l { color:#a5d6ff }
+  /* LiteralDate */ .chroma .ld { color:#79c0ff }
+  /* LiteralString */ .chroma .s { color:#a5d6ff }
+  /* LiteralStringAffix */ .chroma .sa { color:#79c0ff }
+  /* LiteralStringBacktick */ .chroma .sb { color:#a5d6ff }
+  /* LiteralStringChar */ .chroma .sc { color:#a5d6ff }
+  /* LiteralStringDelimiter */ .chroma .dl { color:#79c0ff }
+  /* LiteralStringDoc */ .chroma .sd { color:#a5d6ff }
+  /* LiteralStringDouble */ .chroma .s2 { color:#a5d6ff }
+  /* LiteralStringEscape */ .chroma .se { color:#79c0ff }
+  /* LiteralStringHeredoc */ .chroma .sh { color:#79c0ff }
+  /* LiteralStringInterpol */ .chroma .si { color:#a5d6ff }
+  /* LiteralStringOther */ .chroma .sx { color:#a5d6ff }
+  /* LiteralStringRegex */ .chroma .sr { color:#79c0ff }
+  /* LiteralStringSingle */ .chroma .s1 { color:#a5d6ff }
+  /* LiteralStringSymbol */ .chroma .ss { color:#a5d6ff }
+  /* LiteralNumber */ .chroma .m { color:#a5d6ff }
+  /* LiteralNumberBin */ .chroma .mb { color:#a5d6ff }
+  /* LiteralNumberFloat */ .chroma .mf { color:#a5d6ff }
+  /* LiteralNumberHex */ .chroma .mh { color:#a5d6ff }
+  /* LiteralNumberInteger */ .chroma .mi { color:#a5d6ff }
+  /* LiteralNumberIntegerLong */ .chroma .il { color:#a5d6ff }
+  /* LiteralNumberOct */ .chroma .mo { color:#a5d6ff }
+  /* Operator */ .chroma .o { color:#ff7b72;font-weight:bold }
+  /* OperatorWord */ .chroma .ow { color:#ff7b72;font-weight:bold }
+  /* OperatorReserved */ .chroma .or { color:#ff7b72;font-weight:bold }
+  /* Comment */ .chroma .c { color:#8b949e;font-style:italic }
+  /* CommentHashbang */ .chroma .ch { color:#8b949e;font-style:italic }
+  /* CommentMultiline */ .chroma .cm { color:#8b949e;font-style:italic }
+  /* CommentSingle */ .chroma .c1 { color:#8b949e;font-style:italic }
+  /* CommentSpecial */ .chroma .cs { color:#8b949e;font-weight:bold;font-style:italic }
+  /* CommentPreproc */ .chroma .cp { color:#8b949e;font-weight:bold;font-style:italic }
+  /* CommentPreprocFile */ .chroma .cpf { color:#8b949e;font-weight:bold;font-style:italic }
+  /* GenericDeleted */ .chroma .gd { color:#ffa198;background-color:#490202 }
+  /* GenericEmph */ .chroma .ge { font-style:italic }
+  /* GenericError */ .chroma .gr { color:#ffa198 }
+  /* GenericHeading */ .chroma .gh { color:#79c0ff;font-weight:bold }
+  /* GenericInserted */ .chroma .gi { color:#56d364;background-color:#0f5323 }
+  /* GenericOutput */ .chroma .go { color:#8b949e }
+  /* GenericPrompt */ .chroma .gp { color:#8b949e }
+  /* GenericStrong */ .chroma .gs { font-weight:bold }
+  /* GenericSubheading */ .chroma .gu { color:#79c0ff }
+  /* GenericTraceback */ .chroma .gt { color:#ff7b72 }
+  /* GenericUnderline */ .chroma .gl { text-decoration:underline }
+  /* TextWhitespace */ .chroma .w { color:#6e7681 }
+}

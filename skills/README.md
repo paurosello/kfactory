@@ -1,0 +1,41 @@
+# Skills for agents setting up kfactory
+
+For a one-time setup, paste this prompt into a coding assistant in the target checkout.
+
+```text
+Onboard this repository to kfactory using https://raw.githubusercontent.com/paurosello/kfactory/main/ONBOARD.md
+Prepare a local change, validate it, and tell me what still needs an operator. Leave GitHub and the cluster unchanged.
+```
+
+The [standalone guide](../ONBOARD.md) also works without the CLI. For repeated use,
+install the skill below.
+
+One skill an agent can follow to put a repository under the factory. It is a folder with a
+`SKILL.md` (when to use it, and the workflow) and the reference it reads.
+
+| Skill | What it does |
+|---|---|
+| [kfactory-definition](kfactory-definition/SKILL.md) | Writes the starter `.kfactory/` files with `kfactory init`, edits them to fit the repository (`factory.yaml`, `policy.yaml`, `roles/*.yaml`) and checks them with the factory's own loader (`kfactory validate --hints REPO_ROOT`). |
+
+To make it available to an agent, copy or link the folder into the place its harness reads
+skills from (for Claude Code, `.claude/skills/` in a project or in the home directory). The
+skill needs the `kfactory` binary on the path (`go build -o kfactory .` in a kfactory checkout).
+
+Platform AgentTemplate bindings are [installation settings](../chart/kfactory/README.md#platform-managed-agents);
+they apply on top of any repository's definition.
+
+The four GitHub Apps are not covered by a skill: a person creates and installs them by hand, as
+the prerequisites in [the chart README](../chart/kfactory/README.md) describe.
+
+A repository without `.kfactory/factory.yaml` is not run by the factory. Begin with
+`kfactory init` and `kfactory doctor --local`. `init` writes the starter definition once; from
+then on the repository owns and maintains every file, and kfactory never changes them.
+
+## What has been checked
+
+- The definition skill's check is `kfactory validate --hints REPO_ROOT`: the same loader as the
+  CI check (`kfactory validate /repo` in the image), plus the hints an agent needs while writing
+  the files. The unit tests of `internal/validate` run it on the example definition
+  (`internal/testdata/demo-repo/.kfactory/`), on a copy with a role file removed, on a folder
+  without `.kfactory/` (which fails), and with `--hints` on a few small made-up trees that
+  trigger some of the hints.

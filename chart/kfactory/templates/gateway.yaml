@@ -1,0 +1,78 @@
+# The agentgateway every kfactory session talks to. It is plain HTTP and meant
+# for sessions inside the cluster, so its Service is ClusterIP unless gateway.serviceType says
+# otherwise (without these parameters the gateway class gives it a LoadBalancer Service).
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayParameters
+metadata:
+  name: kfactory-gw
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  service:
+    spec:
+      type: {{ .Values.gateway.serviceType }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: kfactory-gw
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  gatewayClassName: {{ .Values.gateway.className }}
+  infrastructure:
+    parametersRef:
+      group: agentgateway.dev
+      kind: AgentgatewayParameters
+      name: kfactory-gw
+  listeners:
+    - name: http
+      port: {{ .Values.gateway.port }}
+      protocol: HTTP
+      allowedRoutes: {namespaces: {from: Same}}
+---
+# Substrate's identity provider, which signs every session's Actor JWT. The gateway reads its keys
+# through this backend, with Substrate's service CA.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: kfactory-substrate-idp
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  static: {host: {{ .Values.substrate.idp.host }}, port: {{ .Values.substrate.idp.port }}}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: kfactory-substrate-idp-tls
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+spec:
+  targetRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: kfactory-substrate-idp}]
+  backend:
+    tls:
+      caCertificateRefs: [{kind: ConfigMap, name: kfactory-substrate-ca, key: ca.crt}]
+      sni: {{ .Values.substrate.idp.host }}
+---
+{{- /* The CA: substrate.caBundle if set, otherwise copied from the cluster's trust bundle. `helm
+       template` cannot read the cluster, so it renders a placeholder instead of failing. */}}
+{{- $ca := .Values.substrate.caBundle }}
+{{- $onCluster := lookup "v1" "Namespace" "" "kube-system" }}
+{{- if and (not $ca) $onCluster }}
+{{- $version := ternary "certificates.k8s.io/v1" "certificates.k8s.io/v1beta1" (.Capabilities.APIVersions.Has "certificates.k8s.io/v1/ClusterTrustBundle") }}
+{{- $bundle := lookup $version "ClusterTrustBundle" "" .Values.substrate.trustBundle }}
+{{- if not $bundle }}
+{{- fail (printf "ClusterTrustBundle %q was not found. Is Agent Substrate installed? Otherwise set substrate.caBundle to the PEM of the CA that signs %s." .Values.substrate.trustBundle .Values.substrate.idp.host) }}
+{{- end }}
+{{- $ca = $bundle.spec.trustBundle }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kfactory-substrate-ca
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "kfactory.labels" . | nindent 4 }}
+data:
+  ca.crt: |
+    {{- $ca | default "# filled at install time from the ClusterTrustBundle" | nindent 4 }}

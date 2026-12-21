@@ -1,0 +1,53 @@
+# Pods in pr-* namespaces: no privileged containers, no hostPath volumes, no host network.
+#
+# Engine: the built-in ValidatingAdmissionPolicy (admissionregistration.k8s.io/v1, stable since
+# Kubernetes 1.30). Nothing to install, and it matches on the request's namespace NAME
+# (request.namespace in matchConditions). Pod Security Admission labels would need less YAML,
+# but they live on the Namespace, and a chart that declares its own Namespace overrides the
+# labels Argo CD sets (sync options page, managedNamespaceMetadata). This policy does not
+# depend on anything the chart can write.
+#
+# It checks Pods, so it covers Pods made by any controller. A rejected Pod from a Deployment
+# shows as a FailedCreate event on its ReplicaSet; the Application then never becomes healthy.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kfactory-preview-pods
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "pods/ephemeralcontainers"]
+  matchConditions:
+    - name: preview-namespace
+      expression: "request.namespace.startsWith('pr-')"
+  validations:
+    - expression: >-
+        object.spec.containers.all(c, !has(c.securityContext) ||
+        !has(c.securityContext.privileged) || c.securityContext.privileged == false)
+      message: privileged containers are not allowed in preview namespaces
+    - expression: >-
+        !has(object.spec.initContainers) || object.spec.initContainers.all(c,
+        !has(c.securityContext) || !has(c.securityContext.privileged) ||
+        c.securityContext.privileged == false)
+      message: privileged init containers are not allowed in preview namespaces
+    - expression: >-
+        !has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c,
+        !has(c.securityContext) || !has(c.securityContext.privileged) ||
+        c.securityContext.privileged == false)
+      message: privileged ephemeral containers are not allowed in preview namespaces
+    - expression: "!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath))"
+      message: hostPath volumes are not allowed in preview namespaces
+    - expression: "!has(object.spec.hostNetwork) || object.spec.hostNetwork == false"
+      message: host network is not allowed in preview namespaces
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: kfactory-preview-pods
+spec:
+  policyName: kfactory-preview-pods
+  validationActions: [Deny]

@@ -1,0 +1,32 @@
+# The route policy. Every key may be left out; the factory's default then applies.
+# This repository opts into mandatory review and a fixed manifest rule.
+# Globs are anchored at the repository root: "dir/**" is everything below dir, "**/" any depth.
+
+# Any change here makes the class sensitive. .kfactory/** is protected even when left out.
+# CODEOWNERS lists the same paths and the sensitive ones, as a second lock.
+protected_paths:
+  - ".github/**"
+  - Dockerfile
+  - .dockerignore              # changes what the image build sees
+  - "deploy/templates/rbac*.yaml"
+  - ".kfactory/**"
+  - CODEOWNERS
+
+# Also sensitive: code a person must review.
+sensitive_paths:
+  - "app/auth/**"
+
+# Changed alone: a security patch candidate. Changed with anything else: sensitive.
+dependency_manifests:
+  - requirements.txt
+
+# A change here always gets a preview deployment.
+preview_paths:
+  - "deploy/**"
+
+# What may take the low class.
+low:
+  max_files: 5
+  max_lines: 80                # additions plus deletions
+  paths: ["docs/**", "**/*.md", "tests/**"]
+  bugfix_needs_test: true      # outside low.paths, the diff must also touch a test (low.test_paths, default tests/**)

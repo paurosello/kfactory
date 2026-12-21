@@ -1,0 +1,64 @@
+# The fence around previews. The author agent writes the chart that Argo CD applies, so this
+# project (with policy/) is what limits what a pull request can put on the preview cluster.
+#
+# Semantics, read in Argo CD v3.6.6 source (pkg/apis/application/v1alpha1/app_project_types.go,
+# IsGroupKindNamePermitted and isDestinationMatched):
+# - clusterResourceWhitelist: an empty list permits no cluster-scoped resource. The one entry
+#   below permits Namespaces named pr-* only, for CreateNamespace=true and so that the Application
+#   that owns pr-<repo>-<n> (see managedNamespaceMetadata in applicationset.yaml) may delete it: Argo CD
+#   neither tracks nor deletes a live resource its project does not permit.
+# - namespaceResourceWhitelist: when set, only the listed kinds may be created.
+# - destinations: namespaces are matched as globs, so pr-* matches pr-<repo>-1, pr-<repo>-2, ...
+#   of every repository.
+#
+# PLACEHOLDER: OWNER/REPO in sourceRepos.
+#
+# A second repository shares this project: add its URL to sourceRepos, next to the first, and
+# apply a copy of applicationset.yaml for it (README.md, "A second repository"). Its previews get
+# the same fence.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: kfactory-previews
+  namespace: argocd
+spec:
+  description: Pull request previews of the repositories in sourceRepos
+  sourceRepos:
+    - "https://github.com/OWNER/REPO.git"
+    # - "https://github.com/OWNER/OTHER-REPO.git"   # a second repository
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "pr-*"
+  clusterResourceWhitelist:
+    # Needed for CreateNamespace=true (the v3.6.6 sync code checks every task, the namespace
+    # included, against this list) and for deleting pr-<repo>-<n> with its Application. Limited by
+    # name to pr-* ("Restrict Cluster-Scoped Resources by Name" on the projects page).
+    - group: ""
+      kind: Namespace
+      name: "pr-*"
+  namespaceResourceWhitelist:
+    # What the chart renders, plus ConfigMap for ordinary app configuration.
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ConfigMap
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+    # Children, listed so they show in the Argo CD resource tree (the whitelist also filters
+    # the tree). A chart could create these directly; policy/ covers Pods however they come.
+    - group: apps
+      kind: ReplicaSet
+    - group: ""
+      kind: Pod
+  # Left out on purpose, so a preview cannot create them: Secret, ServiceAccount, Role,
+  # RoleBinding, NetworkPolicy, ResourceQuota, LimitRange, PersistentVolumeClaim, Job,
+  # CronJob, DaemonSet, StatefulSet, Ingress, Gateway, Endpoints, EndpointSlice, and every
+  # custom resource but HTTPRoute.
+  #
+  # Known limit: every pr-* namespace is a permitted destination, so a chart that sets
+  # metadata.namespace explicitly can write into another pull request's namespace, and the
+  # Namespace entry above lets a chart declare the Namespace of another pull request, of this or
+  # another repository. One shared project cannot tell one pr-* namespace from another; see
+  # README.md.

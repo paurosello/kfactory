@@ -1,0 +1,136 @@
+# Agents of example-org/storefront, one per kind the definition in 15-definition.yaml uses (it has no route
+# stage, so no router) and in different phases, labelled and annotated
+# as the controller does. The Ready conditions are status, which the API server takes only through
+# the status subresource: scripts/e2e.sh sets them after applying this file.
+#
+#   issue 21: the gate, Idle
+#   issue 12, PR 13: the author (Idle, round 2) and two reviewers
+#                    (acceptance-tester TurnSent; security SessionOpen and not ready, with no
+#                    annotations naming the repository: it is found through its repo-key)
+#   issue 8, PR 9:   the author, Failed
+#   no app label:    an Agent the TUI must not list
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: spec-gate-storefront-21
+  namespace: storefront-factory
+  labels:
+    app.kubernetes.io/name: kfactory
+    kfactory.dev/role: spec-gate
+    kfactory.dev/kind: gate
+    kfactory.dev/repo-key: 5e1d0c9a4b7f
+    kfactory.dev/issue: "21"
+    kfactory.dev/session-id: 0b9e6a52-4c1d-4f0e-9a3b-2d7c8e1f6a01
+  annotations:
+    kfactory.dev/issue-ref: example-org/storefront#21
+    kfactory.dev/phase: Idle
+    kfactory.dev/attempt: "1"
+    kfactory.dev/turn-for: issue
+    kfactory.dev/definition: 3f2a9c1e7b4d6058a1c2e3f4a5b6c7d8e9f01234
+spec:
+  type: Declarative
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: author-storefront-12
+  namespace: storefront-factory
+  labels:
+    app.kubernetes.io/name: kfactory
+    kfactory.dev/role: author
+    kfactory.dev/kind: author
+    kfactory.dev/repo-key: 5e1d0c9a4b7f
+    kfactory.dev/issue: "12"
+    kfactory.dev/pr-number: "13"
+    kfactory.dev/session-id: 7c3f1e88-2a6b-4d90-8e15-6b4a9d2c0f12
+  annotations:
+    kfactory.dev/issue-ref: example-org/storefront#12
+    kfactory.dev/pull-request: example-org/storefront#13
+    kfactory.dev/branch: kfactory/issue-12
+    kfactory.dev/phase: Idle
+    kfactory.dev/attempt: "1"
+    kfactory.dev/round: "2"
+    kfactory.dev/turn-for: round-2
+    kfactory.dev/definition: 3f2a9c1e7b4d6058a1c2e3f4a5b6c7d8e9f01234
+spec:
+  type: Declarative
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: acceptance-tester-storefront-13-a4c9e07
+  namespace: storefront-factory
+  labels:
+    app.kubernetes.io/name: kfactory
+    kfactory.dev/role: acceptance-tester
+    kfactory.dev/kind: reviewer
+    kfactory.dev/repo-key: 5e1d0c9a4b7f
+    kfactory.dev/issue: "12"
+    kfactory.dev/pr-number: "13"
+    kfactory.dev/head: a4c9e07d2b8f61534e0a9c7d1b3f5e2a8c6d4b90
+    kfactory.dev/session-id: 9a2e4c6d-8b1f-4e37-a5d9-0c2b7e4f6a34
+  annotations:
+    kfactory.dev/issue-ref: example-org/storefront#12
+    kfactory.dev/pull-request: example-org/storefront#13
+    kfactory.dev/merge-base: 2b7d9f1a3c5e4068b2d4f6a8c0e1b3d5f7a9c2e4
+    kfactory.dev/phase: TurnSent
+    kfactory.dev/attempt: "1"
+    kfactory.dev/definition: 3f2a9c1e7b4d6058a1c2e3f4a5b6c7d8e9f01234
+spec:
+  type: Declarative
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: security-storefront-13-a4c9e07
+  namespace: storefront-factory
+  labels:
+    app.kubernetes.io/name: kfactory
+    kfactory.dev/role: security
+    kfactory.dev/kind: reviewer
+    kfactory.dev/repo-key: 5e1d0c9a4b7f
+    kfactory.dev/issue: "12"
+    kfactory.dev/pr-number: "13"
+    kfactory.dev/head: a4c9e07d2b8f61534e0a9c7d1b3f5e2a8c6d4b90
+    kfactory.dev/session-id: 4f8b2d6e-0a3c-4b59-9e71-5d2a8c4e6b45
+  annotations:
+    kfactory.dev/phase: SessionOpen
+    kfactory.dev/attempt: "2"
+    kfactory.dev/definition: 3f2a9c1e7b4d6058a1c2e3f4a5b6c7d8e9f01234
+spec:
+  type: Declarative
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: author-storefront-8
+  namespace: storefront-factory
+  labels:
+    app.kubernetes.io/name: kfactory
+    kfactory.dev/role: author
+    kfactory.dev/kind: author
+    kfactory.dev/repo-key: 5e1d0c9a4b7f
+    kfactory.dev/issue: "8"
+    kfactory.dev/pr-number: "9"
+    kfactory.dev/session-id: 6e0c4a8f-2b5d-4c7a-8f93-7a4c0e6b8d56
+  annotations:
+    kfactory.dev/issue-ref: example-org/storefront#8
+    kfactory.dev/pull-request: example-org/storefront#9
+    kfactory.dev/branch: kfactory/issue-8
+    kfactory.dev/phase: Failed
+    kfactory.dev/attempt: "3"
+    kfactory.dev/round: "1"
+    kfactory.dev/last-error: turn timed out after 1800 seconds
+    kfactory.dev/definition: 3f2a9c1e7b4d6058a1c2e3f4a5b6c7d8e9f01234
+spec:
+  type: Declarative
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: helpdesk-assistant
+  namespace: storefront-factory
+  labels:
+    app.kubernetes.io/name: helpdesk
+spec:
+  type: Declarative
