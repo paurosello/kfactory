@@ -23,12 +23,11 @@ awaits a live candidate run.
 | Author declines | One hand-off comment and a needs-human label stop further rounds. |
 | Controller restart | Interrupt delivery after `kfactory/decision` publication. Confirm one proof and one review request, with no replay of approval or merge. |
 | Concurrent issues | Two labelled issues keep separate branches, sessions, reviews and proof bundles. |
-| Preview | Preview status names the correct head and resources are removed after closure. |
 | Webhook | Signed events wake reconciliation, duplicate events do not repeat work and resync recovers a missed delivery. |
 | Security patch | An eligible dependency fix passes the advisory check. Missing evidence sends the change to a person. |
 | Automatic merge | In a dedicated opt-in run, verify branch protection, App approval and merge of the reviewed head. A changed head or refusal must prevent that merge. |
 
-Keep previews, webhook mode, security patch automation and automatic merges experimental
+Keep webhook mode, security patch automation and automatic merges experimental
 until verified independently. Keep automatic merging disabled in the default install.
 
 ## Upgrading before 1.0

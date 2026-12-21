@@ -40,7 +40,6 @@ with the subcommands `controller`, `mcp-server`, `validate`, `tui`, `web`, `conf
 - `tooling/`: the Go, Python and Node sandbox tooling images for the acceptance tester.
 - `scripts/`: `install.sh` (checks and installs the local chart), `e2e.sh`, and `release.sh` and
   `checksums.sh` for the release archives.
-- `preview/`: Argo CD manifests for the preview cluster.
 - `skills/`: skills for an agent setting up a repository.
 - `ONBOARD.md`, `OPERATE.md`, `llms.txt`: the entry points for coding agents (repository setup,
   cluster operation, questions); `kfactory llm` serves them offline.
@@ -51,7 +50,7 @@ with the subcommands `controller`, `mcp-server`, `validate`, `tui`, `web`, `conf
 
 `docs/CONTRACT.md` is the contract for names and interfaces. Keep it in step with any change to
 behaviour, names or interfaces, in the same commit, and the same for the READMEs (the root one,
-the chart's, `internal/tui/README.md`, `internal/web/README.md`, `preview/README.md`, `skills/`),
+the chart's, `internal/tui/README.md`, `internal/web/README.md`, `skills/`),
 the CLI reference `docs/cli.md` (a test requires a section for every subcommand) and the pages of `site/`
 that describe it (Helm values, environment variables, the definition format, the CLI). `CHANGELOG.md` is written
 by release-please from the commit messages: never edit it by hand, write the commit message instead.

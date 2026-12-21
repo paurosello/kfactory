@@ -134,7 +134,7 @@ func merged(maps ...map[string]StatusView) map[string]StatusView {
 
 var (
 	green  = map[string]StatusView{"ci": st("success", ""), "security-scan": st("success", "")}
-	routed = map[string]StatusView{cRoute: st("success", "class=low preview=no")}
+	routed = map[string]StatusView{cRoute: st("success", "class=low")}
 	inputs = &MergeInputs{}
 	ready  = []string{"kfactory", "kfactory:ready"}
 )
@@ -257,86 +257,19 @@ func TestNextStepTable(t *testing.T) {
 		check(t, readyView(d, nil, withAgents(map[string]AgentSummary{"router": ag("router", "TurnSent", "", 0, headH)})), "wait")
 		check(t, readyView(d, nil, withAgents(map[string]AgentSummary{"router": ag("router", "Failed", "", 0, headH)})), "give_up")
 	})
-	previewRoute := map[string]StatusView{cRoute: st("success", "class=normal preview=yes")}
-	previewPR := withPR(prv(func(p *PRView) { p.Labels = []string{"preview"} }))
-	t.Run("test_4_waits_for_checks_without_the_preview", func(t *testing.T) {
-		check(t, readyView(d, previewRoute), "wait", reasonIs("waiting for ci, security-scan"))
+	t.Run("test_4_waits_for_checks", func(t *testing.T) {
+		check(t, readyView(d, routed), "wait", reasonIs("waiting for ci, security-scan"))
 		check(t, readyView(d, merged(routed, map[string]StatusView{"ci": st("pending", "")})), "wait")
-		check(t, readyView(d, merged(previewRoute, green)), "start_reviewers", roles("acceptance-tester", "security"))
-	})
-	t.Run("test_4_stale_preview_label_removed_before_security_passes", func(t *testing.T) {
-		check(t, readyView(d, nil, previewPR), "remove_preview_label")
-		check(t, readyView(d, previewRoute, previewPR), "remove_preview_label")
-		check(t, readyView(d, merged(previewRoute, green), previewPR), "remove_preview_label")
-		check(t, readyView(d, merged(routed, green, map[string]StatusView{"kfactory/security": st("success", "")}), previewPR),
-			"remove_preview_label")
-	})
-	t.Run("test_stale_preview_label_removed_before_anything_else", func(t *testing.T) {
-		// a new head from a running author turn, or from a person's push, has no statuses yet
-		busy := withAgents(map[string]AgentSummary{"author": ag("author", "TurnSent", "round-2", 2, "")})
-		check(t, readyView(d, nil, previewPR, busy), "remove_preview_label")
-		check(t, readyView(d, nil, previewPR, withIssue([]string{"kfactory", "kfactory:ready", "kfactory:needs-human"})), "remove_preview_label")
-		check(t, readyView(d, nil, previewPR, withIssue([]string{"kfactory:ready"})), "remove_preview_label")
-		check(t, readyView(d, map[string]StatusView{cDecision: st("success", "not ready")}, previewPR), "remove_preview_label")
-	})
-	securityPassed := merged(previewRoute, green, map[string]StatusView{"kfactory/security": st("success", "")})
-	running := withAgents(map[string]AgentSummary{"acceptance-tester": ag("acceptance-tester", "TurnSent", "", 0, headH),
-		"security": ag("security", "Done", "", 0, headH)})
-	t.Run("test_5a_preview_label_added_once_security_passes", func(t *testing.T) {
-		check(t, readyView(d, securityPassed, running), "add_preview_label")
-		check(t, readyView(d, securityPassed, running, previewPR), "wait", reasonHas("acceptance-tester"))
-		changes := merged(previewRoute, green, map[string]StatusView{"kfactory/security": st("failure", ""), "kfactory/acceptance-tester": st("success", "")})
-		check(t, readyView(d, changes), "author_turn", round(2), reasonHas("security"))
-	})
-	t.Run("test_6a_preview_timed_from_the_security_verdict", func(t *testing.T) {
-		statuses := merged(securityPassed, map[string]StatusView{"kfactory/acceptance-tester": st("success", ""),
-			"kfactory/security": st("success", "", now0-10)})
-		s := check(t, readyView(d, statuses, previewPR), "wait", reasonIs("waiting for argocd/preview"))
-		if s.Until != now0-10+1800+1 {
-			t.Error(s.Until)
-		}
-		statuses["argocd/preview"] = st("success", "")
-		check(t, readyView(d, statuses, previewPR), "gather")
-	})
-	t.Run("test_4_preview_not_waited_for_without_preview", func(t *testing.T) {
 		check(t, readyView(d, merged(routed, green)), "start_reviewers", roles("acceptance-tester", "security"))
 	})
 	t.Run("test_4_checks_failure_is_next_round", func(t *testing.T) {
 		check(t, readyView(d, merged(routed, green, map[string]StatusView{"ci": st("failure", "")})), "author_turn",
 			round(2), turnFor("round-2"), reasonHas("ci"))
 	})
-	reviewed := func(securitySince float64, preview StatusView) map[string]StatusView {
-		old := map[string]StatusView{cRoute: st("success", "class=normal preview=yes", now0-4000),
-			"ci": st("success", "", now0-4000), "security-scan": st("success", "", now0-4000)}
-		return merged(old, map[string]StatusView{"kfactory/acceptance-tester": st("success", ""),
-			"kfactory/security": st("success", "", securitySince), "argocd/preview": preview})
-	}
-	t.Run("test_6a_preview_failure_waits_until_the_time_limit", func(t *testing.T) {
-		statuses := reviewed(now0-1799, st("failure", ""))
-		check(t, readyView(d, statuses, previewPR), "wait", reasonHas("argocd/preview"))
-		statuses["argocd/preview"] = st("error", "")
-		check(t, readyView(d, statuses, previewPR), "wait")
-		statuses["argocd/preview"] = st("success", "")
-		check(t, readyView(d, statuses, previewPR), "gather")
-	})
-	t.Run("test_6a_preview_failure_after_the_time_limit_is_next_round", func(t *testing.T) {
-		statuses := reviewed(now0-1801, st("failure", ""))
-		check(t, readyView(d, statuses, previewPR), "author_turn", round(2), reasonHas("failed: argocd/preview"))
-		check(t, readyView(d, statuses, withRound(3), withInputs(inputs), previewPR), "finish", human(true), firstReasonHas("argocd/preview"))
-	})
-	t.Run("test_6a_preview_never_reported_needs_a_person", func(t *testing.T) {
-		statuses := reviewed(now0-1801, StatusView{})
-		delete(statuses, "argocd/preview")
-		check(t, readyView(d, statuses, withInputs(inputs), previewPR), "finish", human(true), firstReasonHas("argocd/preview never reported"))
-	})
-	t.Run("test_4_ci_failure_never_starts_the_preview", func(t *testing.T) {
-		statuses := merged(previewRoute, green, map[string]StatusView{"ci": st("failure", "")})
-		check(t, readyView(d, statuses), "author_turn", round(2), reasonIs("failed: ci"))
-	})
 	t.Run("test_4_checks_timeout_missing_check_needs_a_person", func(t *testing.T) {
-		statuses := map[string]StatusView{cRoute: st("success", "class=low preview=no", now0-1801), "ci": st("success", "")}
+		statuses := map[string]StatusView{cRoute: st("success", "class=low", now0-1801), "ci": st("success", "")}
 		check(t, readyView(d, statuses, withInputs(inputs)), "finish", human(true), firstReasonHas("security-scan never reported"))
-		statuses[cRoute] = st("success", "class=low preview=no", now0-1799)
+		statuses[cRoute] = st("success", "class=low", now0-1799)
 		check(t, readyView(d, statuses), "wait")
 	})
 	t.Run("test_5_green_starts_both_reviewers_or_the_missing_one", func(t *testing.T) {
@@ -368,7 +301,7 @@ func TestNextStepTable(t *testing.T) {
 	t.Run("test_6_round_limit_on_failed_check_and_on_timeout", func(t *testing.T) {
 		check(t, readyView(d, merged(routed, green, map[string]StatusView{"ci": st("failure", "")}), withRound(3), withInputs(inputs)),
 			"finish", human(true), firstReasonHas("ci"))
-		statuses := map[string]StatusView{cRoute: st("success", "class=low preview=no", now0-4000)}
+		statuses := map[string]StatusView{cRoute: st("success", "class=low", now0-4000)}
 		check(t, readyView(d, statuses, withRound(3), withInputs(inputs)), "finish", human(true))
 	})
 	bothPass := merged(routed, green, map[string]StatusView{"kfactory/acceptance-tester": st("success", ""), "kfactory/security": st("success", "")})
@@ -376,14 +309,14 @@ func TestNextStepTable(t *testing.T) {
 		check(t, readyView(d, bothPass), "gather")
 		check(t, readyView(d, bothPass, withInputs(inputs)), "finish", human(false), routeIs("automatic (shadow)"))
 		check(t, readyView(d, bothPass, withInputs(inputs), withAuto("low")), "finish", routeIs("automatic"))
-		s := check(t, readyView(d, merged(bothPass, map[string]StatusView{cRoute: st("success", "class=normal preview=no")}),
+		s := check(t, readyView(d, merged(bothPass, map[string]StatusView{cRoute: st("success", "class=normal")}),
 			withInputs(inputs), withAuto("low", "normal")), "finish", routeIs("human"))
 		if !s.Decision.Ready {
 			t.Error("ready")
 		}
 	})
 	t.Run("inline security findings override pass but missing evidence alone goes to a person", func(t *testing.T) {
-		statuses := merged(bothPass, map[string]StatusView{cRoute: st("success", "class=security-patch preview=no")})
+		statuses := merged(bothPass, map[string]StatusView{cRoute: st("success", "class=security-patch")})
 		check(t, readyView(d, statuses, withInputs(&MergeInputs{SecurityFindings: 1})), "author_turn")
 		check(t, readyView(d, statuses, withInputs(&MergeInputs{}), withAuto("security-patch")), "finish", routeIs("human"))
 	})
@@ -425,7 +358,7 @@ func TestNextStepTable(t *testing.T) {
 		check(t, readyView(d, nil, withPR(prv(func(p *PRView) { p.State = "closed" })), func(v *View) { v.AgentCount = 0 }), "wait")
 	})
 	t.Run("test_3_router_done_without_readable_route_gives_up", func(t *testing.T) {
-		check(t, readyView(d, map[string]StatusView{cRoute: st("success", "class=bogus preview=maybe")},
+		check(t, readyView(d, map[string]StatusView{cRoute: st("success", "class=bogus")},
 			withAgents(map[string]AgentSummary{"router": ag("router", "Done", "", 0, headH)})), "give_up")
 	})
 	t.Run("test_needs_human_waits", func(t *testing.T) {
@@ -488,7 +421,7 @@ func TestNextStepTable(t *testing.T) {
 			d.Labels.NeedsHuman = "factory:person"
 			d.Checks.Required = []string{"build"}
 		})
-		statuses := map[string]StatusView{cRoute: st("success", "class=low preview=no", now0-61)}
+		statuses := map[string]StatusView{cRoute: st("success", "class=low", now0-61)}
 		check(t, readyView(nd, statuses, withInputs(inputs)), "finish", human(true), firstReasonHas("no result within 60s: build"))
 		check(t, baseView(nd, withPR(prv()), withIssue(append(append([]string{}, ready...), "factory:person"))), "wait",
 			reasonIs("with a person (factory:person)"))
@@ -517,10 +450,13 @@ func TestNextStepTable(t *testing.T) {
 		check(t, readyView(d, changesTester, withAgents(map[string]AgentSummary{"author": ag("author", "TurnSent", "round-2", 2, "")}), dec), "wait")
 	})
 	t.Run("test_helpers", func(t *testing.T) {
-		if r := parseRoute("class=security-patch preview=no"); r == nil || *r != (Route{"security-patch", false}) {
+		if r := parseRoute("class=security-patch"); r == nil || *r != (Route{"security-patch"}) {
 			t.Errorf("%v", r)
 		}
-		if parseRoute("class=bogus preview=no") != nil || parseRoute("") != nil {
+		if r := parseRoute("class=low other=1"); r == nil || r.Class != "low" {
+			t.Errorf("text after the class: %v", r)
+		}
+		if parseRoute("class=bogus") != nil || parseRoute("") != nil {
 			t.Error("unreadable routes")
 		}
 		comments := []ghComment{{ID: 1, User: &ghUser{Login: "a"}}, {ID: 2, User: &ghUser{Login: "x[bot]", Type: "Bot"}},

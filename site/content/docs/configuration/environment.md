@@ -39,7 +39,6 @@ used when a variable is unset.
 | `KFACTORY_READY_TIMEOUT_SECONDS` | `controller.readyTimeoutSeconds` | Agent Ready time limit. Default `360`. |
 | `KFACTORY_MAX_ATTEMPTS` | `controller.maxAttempts` | Sessions per turn. Default `3`. |
 | `KFACTORY_RETRY_BACKOFF_SECONDS` | `controller.retryBackoffSeconds` | First retry delay; doubles per attempt. Default `60`. |
-| `KFACTORY_PREVIEW_URL` | `checks.previewUrl` | Preview URL template with `{number}`, `{owner}` and `{repo}`. Empty by default. |
 | `KFACTORY_AUTO_CLASSES` | `merge.autoClasses` | Comma-separated classes merged automatically. Empty by default. |
 | `KFACTORY_HARNESS_NAME` | `existingHarness` | Harness for new Agents. Default `kfactory`. |
 | `KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME` | `acceptanceTesterHarness` | Harness for the `acceptance-tester` reviewer only. Empty inherits. |

@@ -295,17 +295,17 @@ function journey(){
   ['Assess risk',8,'What kind of review does this need?',
    'An agent reads the changes to see what they could affect. A wording fix and a change to who can sign in may touch the same file, but they carry different risks.',
    ['Safety rules','The repository sets a minimum level of review. The agent can ask for more scrutiny. It cannot waive a required check.'],
-   ['Preview','Some changes also need a temporary deployment so the team can check the running software before merging.']],
+   ['Result','The change gets a risk class. Ordinary and sensitive changes always need a person to merge them.']],
   ['Run checks',5,'Does the change pass the project’s tests?',
    'GitHub runs the automated checks configured for the project, such as tests and security scans. kfactory waits for the required results on the latest version of the pull request.',
    ['Passed','Independent reviewers can now check whether the change actually solves the issue.'],
    ['Failed','The author can try again with the failure details. If a required result never arrives before the deadline, kfactory asks a person to investigate.']],
   ['Review',7,'Does it solve the problem safely?',
-   'Two agents review the same version in parallel. Either can ask the author to make changes. If a preview is required, it can start once the security review passes.',
+   'Two agents review the same version in parallel. Either can ask the author to make changes.',
    ['Tester','Writes and runs independent tests based on the original checklist, including cases the author may have missed.'],
    ['Security','Checks whether the change could expose data, grant unintended access or weaken an existing safeguard.']],
   ['Decide',2,'Who can merge the change?',
-   'kfactory checks that the required tests, reviews and any preview passed for the latest version. It posts a summary on the pull request with the changes, results and reasons for its decision.',
+   'kfactory checks that the required tests and reviews passed for the latest version. It posts a summary on the pull request with the changes, results and reasons for its decision.',
    ['By default','A person reads the evidence and decides whether to merge. If the author cannot finish or runs out of attempts, kfactory explains what still needs attention.'],
    ['Optional','An operator can allow automatic merging for low-risk changes or verified security patches. GitHub’s branch rules still apply.']]
  ]
@@ -400,7 +400,7 @@ function ops(){
  const cases=[
   ['I labelled an issue, but nothing started.','Check that the issue is open, the label matches the repository settings and the controller watches this repository. Check access for all three GitHub Apps. If the controller hits a temporary error, it waits before trying again, starting at one second and doubling up to five minutes.'],
   ['The agent asked a question. What should I do?','Reply on the GitHub issue with the missing details. Describe the result you expect and how someone could verify it. The agent reads the conversation again before work starts.'],
-  ['A required check never appeared.','Compare the check names in the workflow with the results GitHub reports on the latest commit. Check that the automation runs on draft pull requests. A required preview can start only after security passes. If a required result never arrives, the factory asks a person for help after 30 minutes by default.'],
+  ['A required check never appeared.','Compare the check names in the workflow with the results GitHub reports on the latest commit. Check that the automation runs on draft pull requests. If a required result never arrives, the factory asks a person for help after 30 minutes by default.'],
   ['Why is the author working on the same pull request again?','A failed check or review can send the change back for another attempt. The author updates the same branch and the new version goes through checks and review again. The default limit is three rounds, including the first draft.'],
   ['An agent stopped responding.','Look at its latest error in the terminal dashboard. A failed turn can retry in a fresh session. By default there are three attempts with a starting delay of 60 seconds. These retries are separate from the author’s revision limit.'],
   ['The issue says kfactory:needs-human.','Read the issue comment to see why work stopped. The author may have declined, used all available rounds or been blocked by a missing check. For a missing check, fix the trigger or configuration, push a new commit and then remove the label to resume.']
