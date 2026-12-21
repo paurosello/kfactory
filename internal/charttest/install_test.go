@@ -21,7 +21,12 @@ func TestInstallScript(t *testing.T) {
 	writeCommand("helm", `
 case "$1" in
   lint) exec "$HELM_BIN" "$@" ;;
-  template) exec "$HELM_BIN" template "$2" "$3" "$4" "$5" "$6" "$7" ;;
+  template)
+    case "$*" in
+      # No cluster here: stand in for the CA the server render copies from it.
+      *--dry-run=server*) exec "$HELM_BIN" template "$2" "$3" "$4" "$5" "$6" "$7" --set substrate.caBundle=from-cluster ;;
+      *) exec "$HELM_BIN" "$@" ;;
+    esac ;;
   upgrade) exit 0 ;;
   *) exit 1 ;;
 esac
@@ -50,6 +55,8 @@ esac
 	t.Setenv("HELM_BIN", realHelm)
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("KUBECONFIG", filepath.Join(dir, "no-cluster"))
+	// The example values set no substrate.caBundle, as in an ordinary install.
+	valuesFile := filepath.Join(chartDir, "values.example.yaml")
 	badValues := filepath.Join(dir, "missing key.yaml")
 	if err := os.WriteFile(badValues, []byte(readFile(t, valuesFile)+"\ncontroller:\n  webhook:\n    enabled: true\n    secret: {name: example-key}\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -75,6 +82,11 @@ esac
 			calls := string(raw)
 			if (err == nil) != tc.ok || strings.Contains(calls, "--dry-run=server") != tc.cluster || strings.Contains(calls, "upgrade --install kfactory") != tc.apply {
 				t.Fatalf("err %v\n%s\n%s", err, out, calls)
+			}
+			for _, call := range strings.Split(calls, "\n") {
+				if strings.Contains(call, "allowPlaceholderCA") && (strings.Contains(call, "--dry-run=server") || strings.HasPrefix(call, "upgrade")) {
+					t.Errorf("placeholder CA allowed on the cluster: %s", call)
+				}
 			}
 			if tc.cluster && tc.ok {
 				for _, want := range []string{"--kube-context example-context", "get gatewayclass agentgateway", "get secret kfactory-model", "get secret kfactory-author-app-key", "get secret kfactory-reviewer-app-key", "get secret kfactory-merger-app-key"} {

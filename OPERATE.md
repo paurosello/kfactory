@@ -37,7 +37,8 @@ For local repository changes only, follow [ONBOARD.md](ONBOARD.md).
   For a source checkout, [the installer](scripts/install.sh) checks its local chart
   offline, then against the cluster. Only use `--apply` after approval.
 - For an Argo CD fleet use the [platform guide](chart/kfactory-platform/README.md)
-  and the dedicated namespace procedure below.
+  and the dedicated namespace procedure below. Argo CD needs
+  [Substrate's CA](chart/kfactory-platform/README.md#substrates-ca) in the values.
 
 ## Add a repository
 
@@ -73,7 +74,8 @@ For local repository changes only, follow [ONBOARD.md](ONBOARD.md).
   every watched repository that has none, convert any `extends` file to the explicit
   files, and merge them to the default branch.
   Never delete sessions or Agents as routine cleanup.
-- Render and dry-run the new values. Preserve repository coverage and merge policy.
+- Render and dry-run the new values. Rendering without cluster access needs `substrate.caBundle`
+  ([why and how](chart/kfactory/README.md#substrates-ca-without-cluster-access)). Preserve repository coverage and merge policy.
   Rehearse upgrade and rollback on a disposable install before production. Explain that
   Helm rollback cannot reverse GitHub writes or restore sessions. After approval upgrade
   the pinned chart and image together, or change the GitOps revision and image together.

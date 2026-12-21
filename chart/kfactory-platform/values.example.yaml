@@ -10,6 +10,13 @@ defaults:
       reviewer: {appId: "100002", botLogin: "example-reviewer[bot]"}
       merger: {appId: "100003"}
   merge: {autoClasses: []}
+  substrate:
+    # Substrate's CA (public, not a secret), which Argo CD cannot copy from the cluster. Replace
+    # this invented value, and update it when the CA rotates. See README.md, Substrate's CA.
+    caBundle: |
+      -----BEGIN CERTIFICATE-----
+      REPLACE-WITH-THE-CA-OF-YOUR-CLUSTER
+      -----END CERTIFICATE-----
 profiles:
   standard-v1:
     existingHarness: platform-claude

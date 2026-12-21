@@ -16,8 +16,9 @@ ownership. Each factory stores its run history in its own namespace.
    on each repository. Templates and Harness references resolve locally, so distribute those
    resources to each namespace first.
 2. Copy [values.example.yaml](values.example.yaml) outside this checkout. Replace the source,
-   revision, image and App metadata. Set a matching image tag for an unreleased checkout.
-   Keep credentials in Secrets. Values in Applications are visible to readers of the Application.
+   revision, image, App metadata and [Substrate's CA](#substrates-ca). Set a matching image tag
+   for an unreleased checkout. Keep credentials in Secrets. Values in Applications are visible to
+   readers of the Application.
 3. Choose shared `defaults` and named `profiles`. Each profile is a set of kfactory Helm
    values merged over defaults. Use a fresh profile name to roll changes out incrementally.
    Put merge policy, Harness and template choices here. These Helm profiles are unrelated to
@@ -37,6 +38,42 @@ Render and inspect the Applications first. Install the platform chart in the Arg
 helm template factories chart/kfactory-platform -n argocd -f ../fleet.yaml
 helm upgrade --install factories chart/kfactory-platform -n argocd -f ../fleet.yaml
 ```
+
+## Substrate's CA
+
+The gateway and the MCP server verify Substrate's identity provider with its CA. A Helm install
+copies the CA from the cluster. Argo CD renders without cluster access, so set it as
+`substrate.caBundle`, normally in `defaults`. The platform chart refuses a registration whose
+defaults and profile set none. Read the PEM from the cluster that runs the factories:
+
+```sh
+kubectl get clustertrustbundles.certificates.k8s.io \
+  servicedns.podcert.ate.dev:identity:primary-bundle -o jsonpath='{.spec.trustBundle}'
+```
+
+The name is the default of `substrate.trustBundle`; use yours if you set another. kubectl picks
+the API version the cluster serves (`v1`, else `v1beta1`). Copy the whole output:
+
+```yaml
+defaults:
+  substrate:
+    caBundle: |
+      -----BEGIN CERTIFICATE-----
+      REPLACE-WITH-THE-CA-OF-YOUR-CLUSTER
+      -----END CERTIFICATE-----
+```
+
+A CA certificate is public, so it may appear in an Application. Nothing refreshes this copy. When
+Substrate rotates its CA, read the bundle again, update `caBundle`, upgrade the platform
+release and sync each Application, then restart the MCP server in each namespace:
+
+```sh
+kubectl -n factory-orders rollout restart deploy/kfactory-mcp-server
+```
+
+Never set `substrate.allowPlaceholderCA` here: it is for checking the kfactory chart offline.
+
+## Sync and retire
 
 Sync each Application manually in Argo CD after reviewing its diff. Run
 `kfactory doctor --cluster --namespace factory-orders --repo example-org/orders` from the

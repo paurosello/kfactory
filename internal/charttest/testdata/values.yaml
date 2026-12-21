@@ -13,6 +13,11 @@ model:
 securityModel:
   name: example-security-model
 substrate:
+  # Rendering without a cluster needs a CA. An invented one, not a certificate.
+  caBundle: |
+    -----BEGIN CERTIFICATE-----
+    INVENTED-CA-FOR-TESTS
+    -----END CERTIFICATE-----
   workerPool:
     image: registry.example/substrate/ateworker-gvisor:v0.0.0
   snapshotLocation: s3://example-bucket/kfactory

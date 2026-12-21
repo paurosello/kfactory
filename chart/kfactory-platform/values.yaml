@@ -5,6 +5,7 @@ source:
   path: chart/kfactory
 project: ""
 # Shared kfactory values, then per-profile values. Never include secret contents.
+# Together they must set substrate.caBundle: Argo CD cannot copy Substrate's CA from the cluster.
 defaults: {}
 profiles: {}
 # Keyed by the target namespace. Each entry selects a profile and owner/name.

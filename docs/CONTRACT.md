@@ -11,7 +11,12 @@ was written from are not part of this repository. What has run on a cluster is i
 
 - `scripts/install.sh -f VALUES [-n NAMESPACE] [--context NAME] [--offline | --apply]`
   lints and renders the local Helm chart. It checks cluster prerequisites unless offline.
-  Only `--apply` runs Helm upgrade or install.
+  Only `--apply` runs Helm upgrade or install. The local render sets `substrate.allowPlaceholderCA`;
+  the cluster render and the install do not.
+- Substrate's CA (ConfigMap `kfactory-substrate-ca`, key `ca.crt`) is Helm value `substrate.caBundle`,
+  or a copy of the ClusterTrustBundle `substrate.trustBundle` when Helm reaches the cluster. Without
+  either, rendering fails. `substrate.allowPlaceholderCA: true` renders a placeholder instead, for offline
+  checks only; it never replaces the copy when Helm reaches the cluster.
 
 - [AI onboarding](../ONBOARD.md) is a standalone local setup guide. `onboard` previews
   inferred configuration and checks GitHub by default. Use `--local` for offline operation
@@ -30,7 +35,8 @@ was written from are not part of this repository. What has run on a cluster is i
   `llm schema onboard` and `llm schema find` describe the JSON responses.
 - `config resolve [root]` prints the expanded version 1 JSON used at the ConfigMap boundary.
 - [Registration](../chart/kfactory-platform/README.md) maps each namespace to one repository
-  and Helm profile via an Argo CD Application. `existingHarness` selects a local Harness
+  and Helm profile via an Argo CD Application. The defaults or the profile must set
+  `substrate.caBundle`, which Argo CD cannot copy from the cluster. `existingHarness` selects a local Harness
   (`KFACTORY_HARNESS_NAME`, default `kfactory`) and suppresses chart worker resources.
   `createModels: false` requires gate, author and reviewer bindings and suppresses chart ModelConfigs.
   It also requires a model for the router: a router binding, `stepModels.router.existingModelConfig` or

@@ -28,7 +28,7 @@ image took one issue end to end on one local cluster. See [Test status](#test-st
 | RemoteMCPServers `kfactory-author`, `kfactory-review` | The tool bindings, one per route. The chart creates no AgentTemplates. Use inline templates or bind existing ones below. |
 | WorkerPool `kfactory-pool`, Harness `kfactory` (claude), ModelConfigs `kfactory-model` and `kfactory-security-model` | Where the agents run and which models they use. A role file with `model: security` uses `kfactory-security-model`, which is the same model unless `securityModel` says otherwise. `model.existingModelConfig` and `securityModel.existingModelConfig` name existing ModelConfigs to use instead; the chart then skips its own. |
 | ModelConfig `kfactory-model-<step>` per `stepModels` entry, Harnesses `kfactory-codex` and `kfactory-kagent` when an entry asks for them | A model for one step. See [A model per step](#a-model-per-step). |
-| ConfigMap `kfactory-substrate-ca` | Substrate's CA (`substrate.caBundle`, or copied from the ClusterTrustBundle `substrate.trustBundle` at install and upgrade), with which the gateway and the MCP server read the issuer's keys. |
+| ConfigMap `kfactory-substrate-ca` | Substrate's CA (`substrate.caBundle`, or copied from the ClusterTrustBundle `substrate.trustBundle` at install and upgrade; see [Substrate's CA without cluster access](#substrates-ca-without-cluster-access)), with which the gateway and the MCP server read the issuer's keys. |
 | NetworkPolicies `kfactory-mcp-server` and `kfactory-worker` (only with `networkPolicy.enabled` and `networkPolicy.workerEgress.enabled`) | See [Network isolation](#network-isolation). |
 
 Routes and paths:
@@ -388,6 +388,33 @@ this guide from the repository's `chart/` directory.
 The chart refuses to install, with a message that names the value, when a required value is
 missing. Every value is described in [`values.yaml`](values.yaml).
 
+### Substrate's CA without cluster access
+
+The chart copies Substrate's CA from the ClusterTrustBundle `substrate.trustBundle` while Helm
+talks to the cluster. Argo CD, `helm template` and `--dry-run=client` render without it, so there
+the chart refuses to render until `substrate.caBundle` holds the PEM. Without the CA the MCP
+server would deny every tool call while its pods look healthy. Read it with:
+
+```sh
+kubectl get clustertrustbundles.certificates.k8s.io \
+  servicedns.podcert.ate.dev:identity:primary-bundle -o jsonpath='{.spec.trustBundle}'
+```
+
+kubectl picks the API version the cluster serves, as the chart does (`v1`, else `v1beta1`). The CA
+is public, not a secret. The copy in your values must be updated when Substrate rotates its CA.
+For Argo CD fleets see the [platform chart](../kfactory-platform/README.md#substrates-ca).
+
+To preview an install, use `--dry-run=server`, which copies the CA. To check only the chart, set
+`substrate.allowPlaceholderCA=true`, which puts a placeholder where the CA belongs:
+
+```sh
+helm template kfactory ./kfactory -n kfactory -f my-values.yaml \
+  --set substrate.allowPlaceholderCA=true >/dev/null
+```
+
+Never apply that output, and do not keep the setting in your values file. `scripts/install.sh`
+sets it only for its local render. An install that reaches the cluster ignores it.
+
 ### Several repositories in one install
 
 List them in `github.repositories`; one controller watches them all:
@@ -723,8 +750,8 @@ An upgrade restarts a workload only when its image or its settings changed. Push
 under a new tag and set `image.tag`; a rebuilt image under the same tag is not picked up by an
 upgrade (`rollout restart` both Deployments, with `image.pullPolicy: Always` if the tag is pulled
 from a registry). The token Secrets and `kfactory-definition` are not part of the release. If
-Substrate rotates its CA, run `helm upgrade` again, then
-`kubectl -n kfactory rollout restart deploy/kfactory-mcp-server`.
+Substrate rotates its CA, run `helm upgrade` again (with the new PEM in `substrate.caBundle` if you
+set it), then `kubectl -n kfactory rollout restart deploy/kfactory-mcp-server`.
 
 To remove kfactory: scale the controller to 0, delete each Agent's kagent session (ids in the
 label `kfactory.dev/session-id`) as the controller's ServiceAccount, delete the Agents
@@ -790,12 +817,14 @@ What is checked locally:
   key or token value; the automatic classes default to empty; polling is the default, and
   webhook mode adds the port, the secret mount and the Service, with no Secret and no RBAC change;
   `github.repositories` is joined into `KFACTORY_REPOS`, and a list with two owners, a repeated
-  repository or a name without an owner is refused with a message.
+  repository or a name without an owner is refused with a message; rendering without the cluster
+  needs `substrate.caBundle` or `substrate.allowPlaceholderCA`, and against a faked API server the
+  CA comes from the ClusterTrustBundle even with `allowPlaceholderCA`.
   It also renders the step models (`testdata/step-models.yaml`), existing ModelConfigs
   (`testdata/existing-models.yaml`), AgentTemplate bindings, `acceptanceTesterHarness`,
   `tooling.allowedImages` and the network policies with [`values.example.yaml`](values.example.yaml),
   runs `scripts/install.sh` against faked `helm` and `kubectl`, and renders the
-  [platform chart](../kfactory-platform/README.md) with its example values.
+  [platform chart](../kfactory-platform/README.md) with its example values and without a CA.
   It does not check the environment variables against the Go code itself.
 - Each Go package keeps its unit tests next to its code; `go test ./...` from the top of the
   repository runs them all. This README vouches only for `internal/charttest`.
