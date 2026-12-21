@@ -102,9 +102,10 @@ func kubeError(what string, err error) error {
 	var status apierrors.APIStatus
 	if errors.As(err, &status) {
 		s := status.Status()
-		return fmt.Errorf("%s: Kubernetes answered %d: %s", what, s.Code, truncate(s.Message, 300))
+		return transientIf(transientStatus(int(s.Code)),
+			fmt.Errorf("%s: Kubernetes answered %d: %s", what, s.Code, truncate(s.Message, 300)))
 	}
-	return fmt.Errorf("%s: %v", what, err)
+	return transientError{fmt.Errorf("%s: %w", what, err)} // no answer at all
 }
 
 func (k *kubeClient) ctx() (context.Context, context.CancelFunc) {

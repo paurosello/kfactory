@@ -54,7 +54,7 @@ short hash of `owner/name`.
 | `kfactory.dev/attempt` | Current attempt (session) number |
 | `kfactory.dev/task-id` | The current kagent task |
 | `kfactory.dev/retry-after` | When a retry may start |
-| `kfactory.dev/last-error` | The last error; `waiting: ...` while a refused send is retried |
+| `kfactory.dev/last-error` | The last error; `waiting: ...` while a step is tried again without a new attempt, after a refused send or a [temporary error](../../operations/controller#outages) |
 | `kfactory.dev/round` | Author: the round of its current or last turn |
 | `kfactory.dev/turn-for` | Gate and author: what the current turn answers (`issue`, a comment id, or `round-<n>`) |
 | `kfactory.dev/turn-queued` | When that turn was recorded |
