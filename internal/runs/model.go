@@ -42,6 +42,7 @@ type Checks struct {
 	Passed  int `json:"passed"`
 	Failed  int `json:"failed"`
 	Pending int `json:"pending"`
+	Skipped int `json:"skipped,omitempty"`
 }
 type Decision struct {
 	Route string `json:"route"`

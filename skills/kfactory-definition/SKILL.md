@@ -72,7 +72,8 @@ errors and several names have limits.
 **`factory.yaml`**
 
 - `checks.required`: the exact CI check names from step 1. These are also what branch protection
-  should require.
+  should require. A required job must not be conditional and must run on draft pull requests: a
+  skipped check does not count as passed and hands the issue to a person.
 - `stages`: drop `gate`, `route` or reviewers only when asked to; the reference says what each
   removal changes. The automatic merge route needs at least one reviewer with `security: true`.
   Delete the role file of a role no stage names any more.

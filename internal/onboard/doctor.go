@@ -106,8 +106,10 @@ func (o options) githubFindings(d *definition.Definition, missing []string, labe
 	} else {
 		contexts := prs[0].checks()
 		for _, name := range d.Checks.Required {
-			if _, ok := contexts[name]; !ok {
+			if state, ok := contexts[name]; !ok {
 				add("warning", fmt.Sprintf("%s absent on PR #%d", name, prs[0].Number))
+			} else if state == "SKIPPED" {
+				add("warning", fmt.Sprintf("%s was skipped on PR #%d. A skipped check does not count as passed, its job must run on every pull request, drafts included", name, prs[0].Number))
 			} else {
 				add("ok", "Observed "+name)
 			}

@@ -296,11 +296,13 @@ func summarizeEvidence(s *runs.Status, v View) {
 	}
 	s.Checks = &runs.Checks{}
 	for _, name := range checks {
-		switch v.Statuses[name].State {
-		case "success":
+		switch st := v.Statuses[name]; {
+		case st.State == "success":
 			s.Checks.Passed++
-		case "failure", "error":
+		case st.State == "failure" || st.State == "error":
 			s.Checks.Failed++
+		case st.State == stateSkipped && !st.Unsettled:
+			s.Checks.Skipped++
 		default:
 			s.Checks.Pending++
 		}

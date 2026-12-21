@@ -99,7 +99,8 @@ why there are four.
   `kfactory/security`).
 - **Labels** the definition names. By default: `kfactory`, `kfactory:needs-info`,
   `kfactory:ready`, `kfactory:needs-human` and `preview`. `kfactory onboard --apply` creates them.
-- **A CI workflow** whose jobs report the contexts in `checks.required`.
+- **A CI workflow** whose jobs report the contexts in `checks.required`. They must run on every
+  pull request, drafts included: a skipped required check does not count as passed.
 - **The definition**, `.kfactory/` on the default branch: a
   [version 1 definition](../../configuration/definition) that the repository owns.
   `kfactory init` writes the starter once; without `.kfactory/factory.yaml` the factory does not

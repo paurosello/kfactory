@@ -58,8 +58,8 @@ list and watch runs. Without them the Live view still works and the tab says tha
 unavailable.
 
 Each run shows the issue, the phase, the stage, the reason, the class, the route decision, the
-counts of passed, failed and pending checks, each reviewer's verdict, and when it started, last
-changed, was first handed over, is due and finished. It links to the issue, the pull request with
+counts of passed, failed, pending and any skipped checks, each reviewer's verdict, and when it
+started, last changed, was first handed over, is due and finished. It links to the issue, the pull request with
 its checks and files, and the head, merge and definition commits. The issue title appears only
 when `runs.includeTitles` is set.
 

@@ -133,6 +133,11 @@ characters, without commas, and all five differ.
 Use the names a pull request actually reports. Watch matrix jobs, reusable workflows,
 conditional jobs and external providers.
 
+A required job must not be conditional. A check that GitHub skipped never ran, so it does not
+count as passed, and the issue goes to a person. That includes a job with an `if:` that leaves
+out draft pull requests (the factory works on a draft), and a job whose `needs:` failed while the
+failed job is not itself required. A check that ran and reported `neutral` counts as passed.
+
 ## `limits`
 
 | Key | Default | Range | Meaning |

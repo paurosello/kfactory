@@ -78,16 +78,37 @@ func personReply(comments []ghComment) (string, float64) {
 	return reply, at
 }
 
-// checkState is a check run as a status state.
+// stateSkipped is the state of a check run that GitHub skipped: its job never ran, so it neither
+// passed nor failed. Commit statuses have no such state.
+const stateSkipped = "skipped"
+
+// checkState is a check run as a status state. neutral is a result a check that ran chose to
+// give, so it passes; skipped is no result at all.
 func checkState(run ghCheckRun) string {
 	if run.Status != "completed" {
 		return "pending"
 	}
 	switch run.Conclusion {
-	case "success", "neutral", "skipped":
+	case "success", "neutral":
 		return "success"
+	case "skipped":
+		return stateSkipped
 	}
 	return "failure"
+}
+
+// statePrecedence orders the states of several runs and statuses that share one name: the
+// highest is the name's state. A run that gave a result replaces one that was skipped.
+func statePrecedence(state string) int {
+	switch state {
+	case stateSkipped:
+		return 0
+	case "success":
+		return 1
+	case "pending":
+		return 2
+	}
+	return 3
 }
 
 // verdictOf maps a kfactory/<role> status state to the review verdict; "" for none.

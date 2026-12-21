@@ -231,8 +231,12 @@ With `argocd/preview` set to `success`, the preview App also comments on the pul
 not read that comment.
 
 For each required name the controller reads every page of the latest check runs and commit
-status history. It takes the newest status per context. Every run and status sharing the name
-must pass. A failure takes precedence over pending, which takes precedence over success.
+status history. It takes the newest status per context. A failure takes precedence over
+pending, which takes precedence over success, which takes precedence over skipped. A `neutral`
+check run counts as success: the check ran and chose that result. A `skipped` one never ran and
+never counts as passed. The name is skipped only when no other run or status of it gave a
+result. While the check suite of a skipped run is not `completed` (a re-run, for example), the
+name counts as pending.
 For factory contexts in the table it checks the status creator against the installed App's
 bot login. A check run cannot supply a factory status. A conflicting run or unexpected
 creator blocks the decision. External CI and preview producers are configured through GitHub
@@ -276,7 +280,11 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
 4. Route set: wait for the `checks.required` contexts. A failed check or a pending check at the
    checks deadline requests another author round. If a required context never appeared
    by `limits.checksTimeoutSeconds` after `kfactory/route`, hand off to a person instead of
-   requesting a round for that absence.
+   requesting a round for that absence. A skipped required context also hands off to a person
+   and requests no round by itself. That waits until every other required context has its
+   result, or for the deadline, and a failure still requests a round first. So a required job
+   must not be conditional (`if:`, or `needs:` on a job that is not itself required), and must run on draft
+   pull requests, which is what the factory opens.
 5. Checks green: one Agent per reviewer of the `review` stage for that head (all at once). No
    reviewers: go to 7 (by way of 6a). Once every security reviewer (none: right away) is at
    `pass` and `preview=yes`, add the `preview` label, while the other reviewers may still run.
@@ -287,8 +295,8 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
 6a. Every reviewer at `pass` and `preview=yes`: wait for `checks.preview`. The deadline is
    `limits.checksTimeoutSeconds` after the newest of `kfactory/route`, the required contexts
    and the security reviewers' statuses. A preview failure waits until the deadline, then
-   requests another author round; a preview context that never appeared by the deadline hands
-   off to a person.
+   requests another author round; a preview context that never appeared by the deadline, or was
+   skipped, hands off to a person.
    In round 2 or later the author may answer with `decline` instead of a commit: go to 7 with a
    hand-off ("the author declined round <N>"); no further round.
 7. Every reviewer of the `review` stage at `pass`, the limit reached, or a decline: take the

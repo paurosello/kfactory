@@ -52,6 +52,11 @@ A required context never appeared before `limits.checksTimeoutSeconds`. Compare
 help), check the CI triggers for the `kfactory/issue-*` branches, then push and remove the
 `needsHuman` label.
 
+**The hand-off says `required check skipped`.**
+GitHub skipped the job, so nothing was checked. Look for an `if:` on it, such as one that leaves
+out draft pull requests, and for a job it `needs:` that failed or was skipped. Make the job
+unconditional or require another check, then push and remove the `needsHuman` label.
+
 **The acceptance tester answers `changes` on every head.**
 Its sandbox is missing your test tools (see [Acceptance tester sandbox](../acceptance-tester-sandbox)), or the
 reviewer App lacks Issues: read and cannot see the acceptance criteria.

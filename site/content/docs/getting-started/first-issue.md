@@ -77,6 +77,7 @@ when:
 - the round limit is reached,
 - the author declines to change anything in round 2 or later,
 - an Agent fails (its attempts are used up),
-- a required check never appeared before the checks timeout.
+- a required check never appeared before the checks timeout,
+- a required check was skipped.
 
 The comment says what resumes the work. See [Troubleshooting](../../operations/troubleshooting).
