@@ -1,5 +1,11 @@
 # kfactory
 
+> [!WARNING]
+> **Preview software.** kfactory is a preview and is not meant to be used as is yet.
+> Expect breaking changes, and run it only against disposable repositories on a dedicated cluster.
+> It also needs a kagent build with the workspace `depth` change, which is not in upstream kagent yet
+> ([kagent-dev/kagent#4017](https://github.com/kagent-dev/kagent/issues/4017)).
+
 Label a GitHub issue `kfactory`. An agent opens a draft PR, an independent acceptance tester
 tests the change, and a security reviewer examines the diff. You get a **proof bundle**
 with the commits, checks, reviews and merge decision. A person merges by default.
