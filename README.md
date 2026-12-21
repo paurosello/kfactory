@@ -4,6 +4,8 @@ Label a GitHub issue `kfactory`. An agent opens a draft PR, an independent accep
 tests the change, and a security reviewer examines the diff. You get a **proof bundle**
 with the commits, checks, reviews and merge decision. A person merges by default.
 
+[Explore the workflow](https://paurosello.github.io/kfactory/) · [Read the documentation](https://paurosello.github.io/kfactory/docs/)
+
 ![Review sends PR #57 back to the author once. The revised PR passes CI and review. Policy allows auto-merge for this low-risk change, so kfactory merges the PR and issue #42 closes.](site/static/images/kfactory.gif)
 
 The router reads the diff to classify risk and recognize security updates across
