@@ -29,7 +29,7 @@ func (s *Server) getIssue(h http.Header, _ toolArgs) (wp.Obj, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.log.info("get_issue sub=%s issue=%d comments=%d", c.sub, c.e.Issue, len(comments))
+	s.log.info("get_issue sub=%s repo=%s issue=%d comments=%d", c.sub, c.e.Repo, c.e.Issue, len(comments))
 	view, err := issueView(issue)
 	if err != nil {
 		return nil, err
@@ -66,7 +66,7 @@ func (s *Server) ask(h http.Header, a toolArgs) (wp.Obj, error) {
 	if _, err := s.call(c.token, "POST", s.repoPath(c.e.Repo, "/issues/%d/labels", n), wp.Obj{{"labels", []string{label}}}); err != nil {
 		return nil, err
 	}
-	s.log.info("ask sub=%s issue=%d comment=%s", c.sub, n, asText(wp.Get(comment, "id")))
+	s.log.info("ask sub=%s repo=%s issue=%d comment=%s", c.sub, c.e.Repo, n, asText(wp.Get(comment, "id")))
 	return wp.Obj{{"status", "asked"}, {"label", label}, {"url", wp.Get(comment, "html_url")}}, nil
 }
 
@@ -94,7 +94,7 @@ func (s *Server) accept(h http.Header, a toolArgs) (wp.Obj, error) {
 	if _, err := s.call(c.token, "POST", s.repoPath(c.e.Repo, "/issues/%d/labels", n), wp.Obj{{"labels", []string{label}}}); err != nil {
 		return nil, err
 	}
-	s.log.info("accept sub=%s issue=%d comment=%s", c.sub, n, asText(wp.Get(comment, "id")))
+	s.log.info("accept sub=%s repo=%s issue=%d comment=%s", c.sub, c.e.Repo, n, asText(wp.Get(comment, "id")))
 	return wp.Obj{{"status", "accepted"}, {"label", label}, {"url", wp.Get(comment, "html_url")}}, nil
 }
 
@@ -156,9 +156,9 @@ func (s *Server) gateUndecided(c *caller, tool string) error {
 		if _, err := s.call(c.token, "POST", s.repoPath(c.e.Repo, "/issues/%d/labels", n), wp.Obj{{"labels", []string{label}}}); err != nil {
 			return err
 		}
-		s.log.info("%s sub=%s issue=%d recovered-label=%s", tool, c.sub, n, label)
+		s.log.info("%s sub=%s repo=%s issue=%d recovered-label=%s", tool, c.sub, c.e.Repo, n, label)
 	}
-	s.log.info("refused sub=%s issue=%d reason=gate-already-decided tool=%s comment=%s", c.sub, n, tool,
+	s.log.info("refused sub=%s repo=%s issue=%d reason=gate-already-decided tool=%s comment=%s", c.sub, c.e.Repo, n, tool,
 		asText(wp.Get(decision, "id")))
 	return fmt.Errorf("nothing was posted: the gate's decision on this issue is already posted (its %s), "+
 		"and only one ask or accept per turn is accepted; a new turn comes only after a person comments. Do "+
@@ -252,7 +252,7 @@ func (s *Server) getTask(h http.Header, _ toolArgs) (wp.Obj, error) {
 	if c.e.Resolution != nil {
 		submit = "Use resolve_base with the merged text for each base_conflicts file from get_feedback, or decline if unsafe. Do not use submit.sh."
 	}
-	s.log.info("get_task sub=%s issue=%d round=%d pr=%s", c.sub, n, rnd, prLog)
+	s.log.info("get_task sub=%s repo=%s issue=%d round=%d pr=%s", c.sub, c.e.Repo, n, rnd, prLog)
 	return wp.Obj{
 		{"issue", issue},
 		{"acceptance_criteria", criteria},
@@ -283,7 +283,7 @@ func (s *Server) getFeedback(h http.Header, _ toolArgs) (wp.Obj, error) {
 		return nil, err
 	}
 	if pr == nil {
-		s.log.info("get_feedback sub=%s issue=%d pr=none", c.sub, c.e.Issue)
+		s.log.info("get_feedback sub=%s repo=%s issue=%d pr=none", c.sub, c.e.Repo, c.e.Issue)
 		return wp.Obj{{"pull_request", nil}, {"head", nil}, {"failed_checks", []any{}}, {"reviews", []any{}}}, nil
 	}
 	headV, err := wp.Path(pr, "head", "sha")
@@ -364,7 +364,7 @@ func (s *Server) getFeedback(h http.Header, _ toolArgs) (wp.Obj, error) {
 		reviews = append(reviews, wp.Obj{{"profile", m[1]}, {"verdict", m[2]},
 			{"body", wp.Runes(wp.Str(wp.Get(r, "body")), maxBody)}, {"comments", shown}})
 	}
-	s.log.info("get_feedback sub=%s issue=%d pr=%s head=%s failed=%d reviews=%d", c.sub, c.e.Issue, number, head,
+	s.log.info("get_feedback sub=%s repo=%s issue=%d pr=%s head=%s failed=%d reviews=%d", c.sub, c.e.Repo, c.e.Issue, number, head,
 		len(failed), len(reviews))
 	out := wp.Obj{{"pull_request", wp.Obj{{"number", numberV}, {"url", pr["html_url"]}}}, {"head", headV},
 		{"failed_checks", failed}, {"reviews", reviews}}
@@ -415,7 +415,7 @@ func (s *Server) actionsFailure(c *caller, id string) (string, string) {
 	summary, tail := "", ""
 	status, job, err := s.github(c.token, "GET", s.repoPath(c.e.Repo, "/actions/jobs/%s", id), nil)
 	if err != nil || status >= 400 {
-		s.log.warning("get_feedback sub=%s job=%s steps-unavailable status=%d", c.sub, id, status)
+		s.log.warning("get_feedback sub=%s repo=%s job=%s steps-unavailable status=%d", c.sub, c.e.Repo, id, status)
 	} else {
 		var steps []string
 		for _, st := range wp.List(wp.Get(job, "steps")) {
@@ -431,7 +431,7 @@ func (s *Server) actionsFailure(c *caller, id string) (string, string) {
 	if text, isText := data.(string); err == nil && status < 400 && isText {
 		tail = logTail(text)
 	} else {
-		s.log.warning("get_feedback sub=%s job=%s log-unavailable status=%d", c.sub, id, status)
+		s.log.warning("get_feedback sub=%s repo=%s job=%s log-unavailable status=%d", c.sub, c.e.Repo, id, status)
 	}
 	return summary, tail
 }
@@ -503,7 +503,7 @@ func (s *Server) decline(h http.Header, a toolArgs) (wp.Obj, error) {
 		mine := s.cfg.AuthorBotLogin == "" || wp.Get(wp.Get(cm, "user"), "login") == s.cfg.AuthorBotLogin
 		first, _, _ := strings.Cut(wp.Str(wp.Get(cm, "body")), "\n")
 		if mine && strings.TrimSpace(first) == marker {
-			s.log.info("refused sub=%s issue=%d pr=%d reason=already-declined round=%d", c.sub, c.e.Issue, num, rnd)
+			s.log.info("refused sub=%s repo=%s issue=%d pr=%d reason=already-declined round=%d", c.sub, c.e.Repo, c.e.Issue, num, rnd)
 			return nil, fmt.Errorf("nothing was posted: round %d is already declined on the pull request. Do "+
 				"not call decline again; reply with one line saying the round was declined.", rnd)
 		}
@@ -513,7 +513,7 @@ func (s *Server) decline(h http.Header, a toolArgs) (wp.Obj, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.log.info("decline sub=%s issue=%d pr=%d round=%d comment=%s", c.sub, c.e.Issue, num, rnd, asText(wp.Get(comment, "id")))
+	s.log.info("decline sub=%s repo=%s issue=%d pr=%d round=%d comment=%s", c.sub, c.e.Repo, c.e.Issue, num, rnd, asText(wp.Get(comment, "id")))
 	return wp.Obj{{"status", "declined"}, {"round", rnd}, {"pull_request", numberV}, {"url", wp.Get(comment, "html_url")}}, nil
 }
 
@@ -679,7 +679,7 @@ func (s *Server) getPR(h http.Header, _ toolArgs) (wp.Obj, error) {
 		return nil, err
 	}
 	scopeKind, _ := scope.Get("kind")
-	s.log.info("get_pr sub=%s role=%s number=%d head=%s scope=%s", c.sub, role, number, asText(headV), asText(scopeKind))
+	s.log.info("get_pr sub=%s repo=%s role=%s number=%d head=%s scope=%s", c.sub, c.e.Repo, role, number, asText(headV), asText(scopeKind))
 	title, err := wp.Index(pr, "title")
 	if err != nil {
 		return nil, err
@@ -776,7 +776,7 @@ func (s *Server) setRoute(h http.Header, a toolArgs) (wp.Obj, error) {
 	if err := s.checkHead(c.token, c.e); err != nil {
 		var stale *staleError
 		if errors.As(err, &stale) {
-			s.log.info("refused sub=%s number=%d reason=head-moved pinned=%s", c.sub, c.e.PR, wp.Runes(head, 8))
+			s.log.info("refused sub=%s repo=%s number=%d reason=head-moved pinned=%s", c.sub, c.e.Repo, c.e.PR, wp.Runes(head, 8))
 			return nil, fmt.Errorf("nothing was set: %s. Do not call set_route again; reply with one line saying "+
 				"the pull request moved on.", stale.msg)
 		}
@@ -787,7 +787,7 @@ func (s *Server) setRoute(h http.Header, a toolArgs) (wp.Obj, error) {
 		return nil, err
 	}
 	if existing := finalStatus(sts, ctxRoute); existing != nil {
-		s.log.info("refused sub=%s number=%d reason=route-already-set head=%s", c.sub, c.e.PR, head)
+		s.log.info("refused sub=%s repo=%s number=%d reason=route-already-set head=%s", c.sub, c.e.Repo, c.e.PR, head)
 		return nil, fmt.Errorf("nothing was set: the route of commit %s is already '%s', and only one route per head is accepted. "+
 			"Do not call set_route again.", wp.Runes(head, 8), asText(wp.Get(existing, "description")))
 	}
@@ -816,7 +816,7 @@ func (s *Server) setRoute(h http.Header, a toolArgs) (wp.Obj, error) {
 	if err := s.setStatus(c.token, c.e.Repo, head, ctxRoute, "success", description); err != nil {
 		return nil, err
 	}
-	s.log.info("set_route sub=%s number=%d head=%s proposed=%s accepted=%t recorded=%q floor=%s reasons=%q", c.sub,
+	s.log.info("set_route sub=%s repo=%s number=%d head=%s proposed=%s accepted=%t recorded=%q floor=%s reasons=%q", c.sub, c.e.Repo,
 		c.e.PR, head, routeClass, result.Accepted, description, floor.Floor, wp.Runes(reasons, 300))
 	floorReasons := floor.Reasons
 	if floorReasons == nil {
@@ -844,7 +844,7 @@ func (s *Server) postReview(h http.Header, a toolArgs) (wp.Obj, error) {
 		inStage = inStage || r == profile
 	}
 	if !inStage {
-		s.log.info("refused sub=%s number=%d reason=not-in-review-stage role=%s", c.sub, number, profile)
+		s.log.info("refused sub=%s repo=%s number=%d reason=not-in-review-stage role=%s", c.sub, c.e.Repo, number, profile)
 		return nil, fmt.Errorf("nothing was posted: %s is not a reviewer of the factory's current review "+
 			"stage. Do not call post_review again; reply with one line saying so.", profile)
 	}
@@ -864,7 +864,7 @@ func (s *Server) postReview(h http.Header, a toolArgs) (wp.Obj, error) {
 	if err := s.checkHead(c.token, c.e); err != nil {
 		var stale *staleError
 		if errors.As(err, &stale) {
-			s.log.info("refused sub=%s number=%d reason=head-moved pinned=%s", c.sub, number, wp.Runes(head, 8))
+			s.log.info("refused sub=%s repo=%s number=%d reason=head-moved pinned=%s", c.sub, c.e.Repo, number, wp.Runes(head, 8))
 			return nil, fmt.Errorf("nothing was posted: %s. Do not call post_review again; reply with one line "+
 				"saying the pull request moved on before the review was posted.", stale.msg)
 		}
@@ -904,9 +904,9 @@ func (s *Server) postReview(h http.Header, a toolArgs) (wp.Obj, error) {
 			if err := s.setStatus(c.token, c.e.Repo, head, context, state, prior); err != nil {
 				return nil, err
 			}
-			s.log.info("post_review sub=%s number=%d recovered-status=%s head=%s", c.sub, number, prior, head)
+			s.log.info("post_review sub=%s repo=%s number=%d recovered-status=%s head=%s", c.sub, c.e.Repo, number, prior, head)
 		}
-		s.log.info("refused sub=%s number=%d reason=already-reviewed profile=%s head=%s", c.sub, number, profile, head)
+		s.log.info("refused sub=%s repo=%s number=%d reason=already-reviewed profile=%s head=%s", c.sub, c.e.Repo, number, profile, head)
 		return nil, fmt.Errorf("nothing was posted: your %s review of commit %s is already on the "+
 			"pull request, and only one per head and profile is accepted. Do not call "+
 			"post_review again; reply with one line saying the review is posted.", profile, wp.Runes(head, 8))
@@ -981,8 +981,8 @@ func (s *Server) postReview(h http.Header, a toolArgs) (wp.Obj, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.log.info("post_review sub=%s number=%d profile=%s verdict=%s review=%s comments=%d commit=%s",
-		c.sub, number, profile, verdict, asText(reviewID), len(comments), head)
+	s.log.info("post_review sub=%s repo=%s number=%d profile=%s verdict=%s review=%s comments=%d commit=%s",
+		c.sub, c.e.Repo, number, profile, verdict, asText(reviewID), len(comments), head)
 	return wp.Obj{{"review_id", reviewID}, {"status", "posted"}, {"verdict", verdict}, {"url", wp.Get(review, "html_url")},
 		{"comments", len(comments)}}, nil
 }

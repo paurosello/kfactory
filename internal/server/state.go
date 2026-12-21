@@ -348,21 +348,21 @@ func (s *Server) identify(h http.Header, action string) (*caller, error) {
 			return nil, err
 		}
 		if d = s.definition(e.Repo); d == nil {
-			s.log.info("refused sub=%s action=%s reason=no-definition", sub, action)
+			s.log.info("refused sub=%s repo=%s action=%s reason=no-definition", sub, e.Repo, action)
 			return nil, &runtimeError{notLoaded}
 		}
 	}
 	if e.Kind == "" {
-		s.log.info("denied sub=%s action=%s role=%s reason=no-kind", sub, action, e.Role)
+		s.log.info("denied sub=%s repo=%s action=%s role=%s reason=no-kind", sub, e.Repo, action, e.Role)
 		return nil, &deniedError{"this session's Agent has no kfactory.dev/kind label, so no tool is available to it"}
 	}
 	if !slices.Contains(owners[action], e.Kind) {
-		s.log.info("denied sub=%s action=%s role=%s kind=%s reason=not-owned-by-kind", sub, action, e.Role, e.Kind)
+		s.log.info("denied sub=%s repo=%s action=%s role=%s kind=%s reason=not-owned-by-kind", sub, e.Repo, action, e.Role, e.Kind)
 		return nil, &deniedError{fmt.Sprintf("%s is not available to a role of kind %s", action, e.Kind)}
 	}
 	token := strings.TrimSpace(h.Get(tokenHeader[e.Kind]))
 	if token == "" {
-		s.log.info("denied sub=%s action=%s role=%s reason=no-credential-for-kind", sub, action, e.Role)
+		s.log.info("denied sub=%s repo=%s action=%s role=%s reason=no-credential-for-kind", sub, e.Repo, action, e.Role)
 		return nil, &deniedError{"the GitHub credential for this role is missing on this route; try again later"}
 	}
 	return &caller{sub: sub, e: e, token: token, d: d}, nil
