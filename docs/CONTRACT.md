@@ -267,10 +267,12 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
 2. `ready` (or no `gate` stage), no pull request: author turn, round 1.
 3. Pull request head without `kfactory/route`: the `route` stage's router Agent for that head; no
    `route` stage: the controller sets `kfactory/route` to the rule floor of `policy.classify`.
-   On every head, before the route: a pull request that carries the `preview` label while the head has
-   no route asking for a preview, or not yet a `pass` from every security reviewer of the
-   `review` stage, loses the label. Agent code reaches the preview cluster only after its
-   security review.
+   On every head, before any other step (also while the author's turn runs, the issue is with a
+   person, or a decision is published): a pull request that carries the `preview` label while the
+   head has no route asking for a preview, or not yet a `pass` from every security reviewer of the
+   `review` stage, loses the label. The label also comes off before the controller sends the
+   author a further round, so that round's head never exists on a labelled pull request. Agent
+   code reaches the preview cluster only after its security review.
 4. Route set: wait for the `checks.required` contexts. A failed check or a pending check at the
    checks deadline requests another author round. If a required context never appeared
    by `limits.checksTimeoutSeconds` after `kfactory/route`, hand off to a person instead of

@@ -2,7 +2,9 @@
 
 The default router can request a preview in addition to those required by policy.
 The controller adds the `preview` label only after every security reviewer passed the head, and
-takes it off a new head until that head's security review passed.
+takes it off a new head until that head's security review passed. It also takes the label off
+before it sends the author a further round, so the preview is removed for that round and comes
+back once the new head passed its security review.
 A preview context that never reports by the checks deadline now causes a human
 handoff. Check the preview label and notification context against the resolved definition.
 
