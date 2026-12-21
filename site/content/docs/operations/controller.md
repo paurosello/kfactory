@@ -112,7 +112,9 @@ cluster over HTTPS; if it cannot, stay with polling.
    `kfactory-controller-webhook` on port 8090.
 
 3. **Expose `/webhook` over HTTPS** with your own ingress or public Gateway. Pass the body on
-   unchanged or the signature breaks. Do not use `kfactory-gw`: it serves plain HTTP for
+   unchanged, with a `Content-Length` header, or the signature breaks. A
+   `kubectl port-forward svc/...` tunnel follows one pod and stops on every controller restart.
+   Do not use `kfactory-gw`: it serves plain HTTP for
    sessions and must stay internal.
 
    ```yaml
@@ -147,8 +149,11 @@ cluster over HTTPS; if it cannot, stay with polling.
 5. **Check it.** GitHub sends a `ping` when the webhook is saved.
 
    ```sh
-   kubectl -n kfactory logs deploy/kfactory-controller | grep -E 'started|webhook'
+   kubectl -n kfactory logs deploy/kfactory-controller | grep -E 'started|webhook|full pass'
    ```
+
+   Each full pass is logged with what started it and how long it took, for example
+   `full pass (delivery) done in 1.8s`.
 
    | Response | Meaning |
    | --- | --- |
@@ -156,6 +161,7 @@ cluster over HTTPS; if it cannot, stay with polling.
    | `401` | Signature missing or wrong: the secrets differ, or something changed the body |
    | `503` | The Secret's key is empty |
    | `404`, `405` | Not `POST /webhook` |
+   | `411` | No `Content-Length`: the body arrived chunked |
    | timeout | GitHub cannot reach the controller |
 
 To rotate the secret, update the Secret and GitHub; the controller picks up the mounted file

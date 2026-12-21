@@ -152,14 +152,14 @@ func (s *Server) submit(c *caller, body []byte) (int, wp.Obj, bool) {
 		var re *runtimeError
 		switch {
 		case errors.As(err, &we):
-			s.log.info("change refused sub=%s issue=%d status=%d files=%d reason=%s", c.sub, c.e.Issue, we.Status,
+			s.log.info("change refused sub=%s repo=%s issue=%d status=%d files=%d reason=%s", c.sub, c.e.Repo, c.e.Issue, we.Status,
 				len(we.Files), wp.Runes(we.Message, 200))
 			return we.Status, we.Answer(), false
 		case errors.As(err, &re):
-			s.log.info("change failed sub=%s issue=%d error=%s", c.sub, c.e.Issue, wp.Runes(err.Error(), 200))
+			s.log.info("change failed sub=%s repo=%s issue=%d error=%s", c.sub, c.e.Repo, c.e.Issue, wp.Runes(err.Error(), 200))
 			return 502, wp.Obj{{"error", err.Error()}}, false
 		}
-		s.log.warning("change failed sub=%s issue=%d error=%s", c.sub, c.e.Issue, wp.Runes(err.Error(), 200))
+		s.log.warning("change failed sub=%s repo=%s issue=%d error=%s", c.sub, c.e.Repo, c.e.Issue, wp.Runes(err.Error(), 200))
 		return 500, nil, true
 	}
 	base, err := s.defaultBranch(c.token, c.e.Repo)
@@ -186,7 +186,7 @@ func (s *Server) submit(c *caller, body []byte) (int, wp.Obj, bool) {
 	pr, _ := get("pull_request").(wp.Obj)
 	prNumber, _ := pr.Get("number")
 	protectedOut, _ := get("protected").([]string)
-	s.log.info("change sub=%s issue=%d round=%s commit=%s changed=%s pr=%s protected=%d", c.sub, c.e.Issue,
+	s.log.info("change sub=%s repo=%s issue=%d round=%s commit=%s changed=%s pr=%s protected=%d", c.sub, c.e.Repo, c.e.Issue,
 		asText(get("round")), asText(get("commit")), asText(get("changed")), asText(prNumber), len(protectedOut))
 	return 200, result, false
 }

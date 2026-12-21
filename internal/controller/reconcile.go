@@ -446,14 +446,14 @@ func (c *Controller) reconcile() error {
 		if c.definition != nil {
 			inForce = definitionSource(c.definition)
 		}
-		c.logf(fmt.Sprintf("reading the definition failed; in force: %s: %v", inForce, err))
+		c.logf(fmt.Sprintf("%s: reading the definition failed; in force: %s: %v", c.cfg.Repo, inForce, err))
 	}
 	if c.definition == nil {
 		c.definition = c.publishedDefinition()
 	}
 	d := c.definition
 	if d == nil {
-		c.logf("no valid definition yet: nothing is started or moved on")
+		c.logf(c.cfg.Repo + ": no valid definition yet: nothing is started or moved on")
 		return nil
 	}
 	byIssue, order, active, err := c.agentsByIssue()

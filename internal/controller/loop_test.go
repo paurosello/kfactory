@@ -340,9 +340,13 @@ func runPasses(t *testing.T, h *harness, port int, after [][2]bool, deliveries [
 
 func TestRunLoop(t *testing.T) {
 	t.Run("test_polling", func(t *testing.T) {
-		r := runPasses(t, newHarness(t), 0, [][2]bool{{true, false}, {false, false}, {false, true}}, []bool{false, false, false})
+		h := newHarness(t)
+		r := runPasses(t, h, 0, [][2]bool{{true, false}, {false, false}, {false, true}}, []bool{false, false, false})
 		if !reflect.DeepEqual(r.waits, []int{15, 15, 15}) || len(r.sleeps) != 0 || r.started != 0 {
 			t.Errorf("%+v", r)
+		}
+		if h.hasLog("full pass (") {
+			t.Error("polling logs no line per pass:", h.tail(5))
 		}
 		if !reflect.DeepEqual(r.passes, []string{"full", "full", "full"}) {
 			t.Error("polling never ticks:", r.passes)
@@ -350,8 +354,19 @@ func TestRunLoop(t *testing.T) {
 	})
 
 	t.Run("test_webhook", func(t *testing.T) {
-		r := runPasses(t, newHarness(t), 8090, [][2]bool{{true, false}, {false, false}, {false, false}, {false, true}, {false, true}},
+		h := newHarness(t)
+		r := runPasses(t, h, 8090, [][2]bool{{true, false}, {false, false}, {false, false}, {false, true}, {false, true}},
 			[]bool{false, true, false, false, false})
+		// Each full pass is logged with what started it; a tick is not.
+		var said []string
+		for _, l := range h.logs {
+			if why, ok := strings.CutPrefix(l, "full pass ("); ok {
+				said = append(said, why[:strings.Index(why, ")")])
+			}
+		}
+		if !reflect.DeepEqual(said, []string{"start", "follow-up", "delivery", "follow-up"}) {
+			t.Error(said, h.tail(10))
+		}
 		// A step is followed by a full pass; the idle pass waits for the resync; the pass the
 		// delivery asked for is followed by one more full pass, though it found nothing; with only
 		// an unfinished Agent left, the passes after that are ticks.

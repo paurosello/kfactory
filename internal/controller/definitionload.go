@@ -161,7 +161,7 @@ func (c *Controller) loadDefinition() error {
 	}
 	if err != nil {
 		msg := oneLine(err.Error())
-		c.logf(fmt.Sprintf("definition at %s is invalid, no new issue starts: %s", truncate(head, 8), msg))
+		c.logf(fmt.Sprintf("%s: definition at %s is invalid, no new issue starts: %s", c.cfg.Repo, truncate(head, 8), msg))
 		c.definitionOK = false
 		if c.definition == nil {
 			c.definition = c.publishedDefinition()
@@ -180,8 +180,8 @@ func (c *Controller) loadDefinition() error {
 		if c.definition != nil {
 			kept = definitionSource(c.definition)
 		}
-		c.logf(fmt.Sprintf("definition at %s is valid but publishing it to ConfigMap %s failed, "+
-			"so it is not adopted; the one in force is kept (%s): %v", truncate(head, 8), definition.ConfigMap, kept, err))
+		c.logf(fmt.Sprintf("%s: definition at %s is valid but publishing it to ConfigMap %s failed, "+
+			"so it is not adopted; the one in force is kept (%s): %v", c.cfg.Repo, truncate(head, 8), definition.ConfigMap, kept, err))
 		c.definitionRetry = true
 		return nil
 	}
@@ -189,7 +189,7 @@ func (c *Controller) loadDefinition() error {
 	if err := c.setDefinitionStatus(head, "success", "valid: "+d.Source.Kind); err != nil {
 		return err
 	}
-	c.logf(fmt.Sprintf("definition at %s: %s", truncate(head, 8), definitionSource(d)))
+	c.logf(fmt.Sprintf("%s: definition at %s: %s", c.cfg.Repo, truncate(head, 8), definitionSource(d)))
 	c.definitionHead = head
 	return nil
 }

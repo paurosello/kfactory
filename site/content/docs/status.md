@@ -33,12 +33,19 @@ a second round for the docs reviewer, every reviewer passed and the issue reache
 an earlier issue without the image it had requested changes in every round, since it could run
 nothing.
 
+On 21 December 2026 chart 0.7.0 ran on one local cluster in webhook mode with real GitHub
+deliveries, and then over two repositories of one owner. Signed deliveries answered `202` and
+started a pass, unsigned ones `401`, and a rotated secret took effect without a restart. Two
+issues, one in each repository, were labelled in the same second; each got its gate, author and
+pull request in its own repository. A listed repository the Apps could not reach was skipped and
+retried while the others were served. Not run: a resync making up for a lost delivery, and
+duplicate deliveries.
+
 ## Not yet run with the Go implementation
 
 - the gate's questions (`needsInfo`) and a reply;
 - a declined round, the conflict answer, the retry from the issue branch;
 - a preview;
-- webhook mode against real GitHub deliveries;
 - any step on the `kfactory-codex` Harness, and tooling images for the `claude` and `codex`
   runtimes;
 - the automatic merge and the security reviewers' patch verification;
@@ -71,8 +78,8 @@ they are verified.
 ## Limits
 
 - The repositories of one installation share one owner and one set of tokens; each has its own
-  definition, read from its default branch. More than one repository per installation has not
-  run on a cluster. There is no per-issue or per-branch definition.
+  definition, read from its default branch. Two repositories per installation ran on a cluster
+  on 21 December 2026. There is no per-issue or per-branch definition.
 - Only the first round's description becomes the pull request body. The router's reasons are
   logged, not posted.
 - A Failed Agent sends the issue to a person; nothing restarts it.
