@@ -13,8 +13,27 @@ and checks their versions as the original runtime user.
 
 ## Build locally
 
-Find the Alpine runtime for the chosen Harness in the platform's
-`config.harnessImages`. Set `RUNTIME` to its full reference including
+kagent publishes the Alpine runtimes as
+`ghcr.io/kagent-dev/kagent/claude-harness`, `codex-harness` and `golang-adk`
+(the `kagent` runtime). The kagent chart of your install's version pins their
+digests, and this prints them without a cluster:
+
+```sh
+helm template kagent oci://ghcr.io/kagent-dev/kagent/helm/kagent --version <kagent version> \
+  --show-only templates/controller-configmap.yaml \
+  | yq '.data."controller.yaml"' | yq '.harnessImages'
+```
+
+An install with a registry mirror or its own `config.harnessImages` differs.
+Read what it uses from the cluster, with a kagent release named `kagent` in
+the namespace `kagent`:
+
+```sh
+kubectl -n kagent get configmap kagent-controller \
+  -o jsonpath='{.data.controller\.yaml}' | yq '.harnessImages'
+```
+
+Set `RUNTIME` to the full reference of your runtime's line, including
 `@sha256:` and 64 lowercase hex digits. Use a digest without a tag.
 Have that image available locally for the target architecture. The build
 host needs Docker with BuildKit and access to the base image's Alpine package

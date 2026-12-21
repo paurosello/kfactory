@@ -161,11 +161,23 @@ cluster over HTTPS; if it cannot, stay with polling.
 To rotate the secret, update the Secret and GitHub; the controller picks up the mounted file
 without a restart. To go back to polling, disable the mode, upgrade and delete the webhook.
 
-## Runtime selection
+## Harness selection
 
-`KFACTORY_HARNESS_NAME` (`existingHarness`) selects the Harness for newly created Agents and
-defaults to `kfactory`. Template selection is independent of the Harness. When the definition
-names a [tooling image](../../configuration/tooling) for that Harness's runtime and
-`KFACTORY_TOOLING_IMAGES` allows it, the Agent runs on the controller's `kfactory-tools-<hash>`
-copy of the Harness instead; the controller logs each copy it creates and each image it refuses. See
+Every Agent runs on a kagent Harness, which names the runtime (`claude`, `codex` or `kagent`)
+and the worker pool that supplies the sandbox. When the controller creates an Agent, it takes
+the first Harness that applies:
+
+1. The Harness of the step's [step model](../../configuration/helm-values#a-model-per-step),
+   when its entry sets `harness: codex` or `harness: kagent`.
+2. For the acceptance tester, `KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME`
+   (`acceptanceTesterHarness`), when set.
+3. `KFACTORY_HARNESS_NAME` (`existingHarness`), which defaults to `kfactory`.
+
+Then, unless the Harness came from rule 2, the controller looks for a
+[tooling image](../../configuration/tooling): when the definition names one for that Harness's
+runtime and `KFACTORY_TOOLING_IMAGES` (`tooling.allowedImages`) allows it, the Agent runs on the
+`kfactory-tools-<hash>` copy of the Harness instead. The controller logs each copy it creates
+and each image it refuses.
+
+Template selection is independent of the Harness. See
 [Managing many repositories](../platform).
