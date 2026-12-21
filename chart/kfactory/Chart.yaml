@@ -4,6 +4,6 @@ description: A proof-of-concept software factory on kagent OSS, from a labelled 
 type: application
 # release-please sets both versions between these markers (release-please-config.json).
 # x-release-please-start-version
-version: 0.6.0
-appVersion: "0.6.0"
+version: 0.7.0
+appVersion: "0.7.0"
 # x-release-please-end
