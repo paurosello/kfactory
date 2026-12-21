@@ -65,11 +65,23 @@ If only a stale base blocks automatic merge, the controller waits for GitHub to 
 mergeability. A clean update preserves the round count. Conflicts use the next author round
 and pin both commits. See [base conflict resolution](CONTRACT.md#base-conflict-resolution).
 
-## Runtime selection
+## Harness selection
 
-`KFACTORY_HARNESS_NAME` selects a local Harness for newly created Agents and defaults to
-`kfactory`. A step model with its own Harness takes precedence, then
-`KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME` for the acceptance tester. Template selection is independent of the Harness. See the
+Every Agent runs on a kagent Harness, which names the runtime (`claude`, `codex` or `kagent`)
+and the worker pool that supplies the sandbox. When the controller creates an Agent, it takes
+the first Harness that applies:
+
+1. The Harness of the step's [step model](../chart/kfactory/README.md#a-model-per-step), when
+   its entry sets `harness: codex` or `harness: kagent`.
+2. For the acceptance tester, `KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME`, when set.
+3. `KFACTORY_HARNESS_NAME`, which defaults to `kfactory`.
+
+Then, unless the Harness came from rule 2, the controller looks for a
+[tooling image](../chart/kfactory/README.md#project-tooling-images): when the definition names
+one for that Harness's runtime and `KFACTORY_TOOLING_IMAGES` allows it, the Agent runs on the
+`kfactory-tools-<hash>` copy of the Harness instead.
+
+Template selection is independent of the Harness. See the
 [installation guide](../chart/kfactory/README.md#platform-managed-agents).
 
 ## Run history
