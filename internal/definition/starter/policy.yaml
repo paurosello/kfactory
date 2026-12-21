@@ -7,10 +7,6 @@ sensitive_paths: []
 # Optional manifest rules for repositories that want a fixed floor.
 dependency_manifests: []
 
-# A change here always gets a preview deployment.
-preview_paths:
-  - "deploy/**"
-
 # What may take the low class.
 low:
   max_files: 5

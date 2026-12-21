@@ -3,9 +3,9 @@
 Installs kfactory into one namespace of a cluster that already runs kagent OSS, Agent Substrate
 OSS and agentgateway OSS. After the install, an open issue in a watched repository that a person
 labels `kfactory` is checked by a spec gate agent, implemented by an author agent on the branch
-`kfactory/issue-<n>` as a draft pull request, routed, checked by CI (and a preview when the route
-asks for one), reviewed by reviewer agents, and handed to a person with a proof bundle, or merged
-by the factory for the classes you switch on. No agent holds a GitHub credential. Those stages,
+`kfactory/issue-<n>` as a draft pull request, routed, checked by CI, reviewed by
+reviewer agents, and handed to a person with a proof bundle, or merged by the factory for the
+classes you switch on. No agent holds a GitHub credential. Those stages,
 the labels, the checks, the limits and the inline prompts come from the definition (see
 [The definition](#the-definition)); with the starter definition that `kfactory init` writes the
 reviewers are the acceptance tester and a security reviewer.
@@ -239,8 +239,8 @@ What the factory does is read from the watched repository; what it may do stays 
 
 | In the repository (`.kfactory/` on the default branch) | In the install (values and code) |
 |---|---|
-| `factory.yaml`: the labels (trigger, needs-info, ready, needs-human, preview), the required CI contexts and the preview context, the round limit and the checks timeout, the stages (`gate`, `author`, `route`, `checks`, `review`, `decide`; `author`, `checks` and `decide` are required, `review` lists 0 to 6 reviewers), the optional tooling images | Which token each kind of role gets (the gateway routes and the RemoteMCPServers); which image repositories may supply tooling images (`tooling.allowedImages`) |
-| `policy.yaml`: the route policy (protected, sensitive and preview paths, dependency manifests, the `low` class limits) | The write path's checks and the merge step |
+| `factory.yaml`: the labels (trigger, needs-info, ready, needs-human), the required CI contexts, the round limit and the checks timeout, the stages (`gate`, `author`, `route`, `checks`, `review`, `decide`; `author`, `checks` and `decide` are required, `review` lists 0 to 6 reviewers), the optional tooling images | Which token each kind of role gets (the gateway routes and the RemoteMCPServers); which image repositories may supply tooling images (`tooling.allowedImages`) |
+| `policy.yaml`: the route policy (protected and sensitive paths, dependency manifests, the `low` class limits) | The write path's checks and the merge step |
 | `roles/<name>.yaml`: one file per role named in the stages: its kind (`gate`, `author`, `router` or `reviewer`), description, model (`default` or `security`), whether its findings count as security findings, and its prompt | `merge.autoClasses`, attempts, turn and ready timeouts, the poll interval, polling or webhook, the models and the model of each step (`stepModels`) |
 
 The format and its limits are in section 13 of the build contract. `.kfactory/**` is always a
@@ -255,9 +255,9 @@ not run: the controller sets `kfactory/definition` to `failure` with a message p
 `kfactory init`, and starts no issue. There is no definition built into the binary to fall back
 to. `kfactory init` writes the starter once: `factory.yaml` (the spec gate, author, router,
 acceptance tester and security stages, the labels `kfactory`, `kfactory:needs-info`,
-`kfactory:ready`, `kfactory:needs-human` and `preview`, required checks `ci` and
-`security-scan` or the detected job names, preview context `argocd/preview`, three rounds and a
-checks timeout of 1800 seconds), `policy.yaml` and one complete file under `roles/` for every
+`kfactory:ready` and `kfactory:needs-human`, required checks `ci` and
+`security-scan` or the detected job names, three rounds and a checks
+timeout of 1800 seconds), `policy.yaml` and one complete file under `roles/` for every
 role the stages name. From then on the repository owns those files; upgrading kfactory never
 changes them.
 
@@ -271,14 +271,6 @@ docker run --rm -v "$PWD/.kfactory:/repo/.kfactory:ro" <image> validate /repo
 It exits 0 when the files are valid, and 1 with one line naming the file and the key when they
 are not or when there is no `.kfactory/factory.yaml`. As a CI step, run that command on every pull
 request head, from the repository's checkout, with an image the CI can pull.
-
-**The preview cluster follows two of these names.** The Argo CD manifests under `preview/` (at the
-top of this project, not part of the chart) use the defaults: `preview/applicationset.yaml`
-deploys only pull requests with the label `preview`, and `preview/notifications.yaml` reports the
-context `argocd/preview`. A definition that changes `labels.preview` or `checks.preview` needs the
-same change in those manifests. Otherwise no preview is deployed, or the controller waits for a
-context that never comes, and once `limits.checksTimeoutSeconds` passes the pull request goes
-to a person when that context never reported.
 
 **Status on GitHub.** The controller sets the commit status `kfactory/definition` on the default
 branch head: `success` when the definition there is valid, `failure` with the message when it is
@@ -304,7 +296,7 @@ the proof bundle names it.
    release): add `{atespace: <namespace>, allowedNamespaces: [<namespace>]}` to its
    `credentialProvider.namespacePolicies`, so sessions may use the model key and the read token.
 4. **A snapshot location** the Substrate install can write to.
-5. **Four GitHub Apps**, each installed on every repository in `github.repositories`
+5. **Three GitHub Apps**, each installed on every repository in `github.repositories`
    (repository permissions, plus Metadata read):
 
    | App | Permissions | Used for |
@@ -312,7 +304,6 @@ the proof bundle names it.
    | Author | Issues: write, Contents: write, Pull requests: write, Commit statuses: read, Checks: read, Actions: read. **No Workflows permission.** | The controller's own calls; Secret `kfactory-git-read` (contents read, checkouts); Secret `kfactory-author-token` (the `/author/*` route) |
    | Reviewer | Contents: read, Issues: read, Pull requests: write, Commit statuses: write | Secret `kfactory-review-token` (the `/review/*` route) |
    | Merger | Pull requests: write, Contents: write, Commit statuses: write | `kfactory/decision`, `kfactory/definition` on the default branch head, `kfactory/route` when the definition has no route stage, the approval and the merge, in the controller's memory only |
-   | Preview | Contents: read, Pull requests: read, Commit statuses: write | Argo CD in the preview cluster (not this chart); its key never enters this cluster |
 
    The reviewer App needs Issues: read so that `get_pr` can give the reviewers the issue and its
    acceptance criteria. Without it the default acceptance tester answers `changes` on every
@@ -324,7 +315,7 @@ the proof bundle names it.
    the permission is missing.
 
    Note each App's ID, the logins `<app-slug>[bot]` of the author and reviewer Apps, and download a
-   private key for the first three.
+   private key for each.
 6. **Branch protection on the default branch** of the repository: every context in the
    definition's `checks.required` (default `ci`, `security-scan`) as a required status check, one
    approving review, and code owner review if the repository has a CODEOWNERS file for its
@@ -333,7 +324,7 @@ the proof bundle names it.
    and `kfactory/security`) as a required check as well is consistent with the design but not
    named by the contract.
 7. **The repository side**: the labels the definition names (by default `kfactory`,
-   `kfactory:needs-info`, `kfactory:ready`, `kfactory:needs-human` and `preview`); a CI workflow
+   `kfactory:needs-info`, `kfactory:ready` and `kfactory:needs-human`); a CI workflow
    whose jobs report the contexts in the definition's `checks.required`; `.kfactory/`
    on the default branch with `factory.yaml`, optionally `policy.yaml`, and `roles/` (written by
    `kfactory init`; without `factory.yaml` the repository is not run).
@@ -438,8 +429,7 @@ refresh, the controller checks access for the author, reviewer and merger Apps. 
 repository and App for any failed check and skips that repository while serving the others. The
 controller rechecks partial access after five minutes or `controller.tokenRefreshSeconds`, whichever
 comes first. If none pass it mints no tokens and retries on the next poll. See
-[controller recovery](../../docs/CONTROLLER.md#watched-repositories). For previews, check the
-preview App's selected repositories separately in GitHub.
+[controller recovery](../../docs/CONTROLLER.md#watched-repositories).
 
 The three token Secrets cover the repositories that passed all three checks. The gateway and
 Substrate use them on the sessions' behalf. The MCP server acts only on the repository of the
@@ -449,11 +439,6 @@ different owners.
 Each repository needs its own branch protection and, in webhook mode, its own webhook (all of
 them can use the same URL and secret). To add or remove a repository, change the list and
 upgrade; the controller and the MCP server restart with it.
-
-With previews, put `{repo}` in `checks.previewUrl` (for example
-`https://pr-{number}-{repo}.preview.example`): with `{number}` alone, pull request 1 of every
-repository links the same preview. `{owner}` is also replaced. `preview/README.md` (at the top of
-this project) shows the Argo CD side for a second repository.
 
 ## Run history
 
@@ -706,7 +691,7 @@ over HTTPS. If it cannot, stay with polling.
    | Pull requests | The author opened the pull request or pushed a new head; a label changed; it was merged or closed |
    | Pull request reviews | A reviewer agent posted its review |
    | Pushes | The default branch moved, so the definition is read again |
-   | Statuses | `kfactory/route`, the reviewers' `kfactory/<role>`, the preview context, any required check that reports as a commit status |
+   | Statuses | `kfactory/route`, the reviewers' `kfactory/<role>`, any required check that reports as a commit status |
    | Check runs | The required checks that GitHub Actions jobs report |
 
    An event you leave out is not lost, only late: the next full pass, at the latest the resync,
@@ -777,11 +762,11 @@ created). To keep the namespace, also delete those Harnesses:
 
 ## Test status
 
-**The Go binary first ran on a cluster as 0.2.0.** With the Go binary and its image, one issue of the demo repository went from the trigger label to `kfactory/decision` on one local cluster (14 December 2026): a definition without a gate stage, three reviewers, class low, no preview, round 1, shadow merge. Not run in that run: the gate stage and its tools, a second round (feedback, decline, the conflict answer, the retry from the issue branch), a preview, webhook mode, the automatic merge and the security patch check; the gate stage and later rounds ran with the Go binary on 15 December 2026 (below).
+**The Go binary first ran on a cluster as 0.2.0.** With the Go binary and its image, one issue of the demo repository went from the trigger label to `kfactory/decision` on one local cluster (14 December 2026): a definition without a gate stage, three reviewers, class low, round 1, shadow merge. Not run in that run: the gate stage and its tools, a second round (feedback, decline, the conflict answer, the retry from the issue branch), webhook mode, the automatic merge and the security patch check; the gate stage and later rounds ran with the Go binary on 15 December 2026 (below).
 
 Not run on a cluster yet: a declined round and its hand-off comment, a
 retry from the issue branch, a definition without a router or without reviewers, a role renamed
-while its issue is in flight, a preview route, the automatic merge itself and two issues at
+while its issue is in flight, the automatic merge itself and two issues at
 once. Any step on the `kfactory-codex`
 Harness has not run on a cluster: the chart test renders it and the controller tests check the
 Agents it produces. Webhook mode and an install with more than one repository ran on 21 December
@@ -864,8 +849,6 @@ Unverified points (from the code's comments, this chart and the runs above):
   resumes a pending review request. An interrupted automatic merge on a still-open pull
   request goes to a person. A stop after kagent accepted a turn and before the Agent says
   `TurnSent` can still send that turn again.
-- The preview context may go `failure` and later `success` on one head.
-- Whether a namespace Argo CD created for a preview is removed on close.
 
 ## Limits
 
@@ -881,7 +864,6 @@ Unverified points (from the code's comments, this chart and the runs above):
 - A retried author session in round 1 starts again from the default branch head; in round 2 and
   later it starts from the head of the issue branch `kfactory/issue-<n>`. The round 2 retry path
   has not run on a cluster.
-- Reviewers do not reach the preview.
 - One definition per repository, read from its default branch; there is no per-issue or
   per-branch definition.
 - [Network isolation](#network-isolation) is opt-in. The chart cannot establish whether the

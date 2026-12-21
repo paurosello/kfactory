@@ -12,7 +12,7 @@ code does; this page says what of it has been seen working.
 
 Chart **0.2.0**, the first release of the Go binary, took **one issue** of the demo repository
 from the trigger label to `kfactory/decision` on one local cluster: a definition without a gate
-stage, three reviewers, class `low`, no preview, round 1, shadow merge.
+stage, three reviewers, class `low`, round 1, shadow merge.
 
 On 15 December 2026 the unreleased main branch ran on one local kind cluster. The stack was kagent
 built from its main branch with the workspace `depth` change, every step on the `kagent` Harness
@@ -45,7 +45,6 @@ duplicate deliveries.
 
 - the gate's questions (`needsInfo`) and a reply;
 - a declined round, the conflict answer, the retry from the issue branch;
-- a preview;
 - any step on the `kfactory-codex` Harness, and tooling images for the `claude` and `codex`
   runtimes;
 - the automatic merge and the security reviewers' patch verification;
@@ -67,12 +66,11 @@ an isolated cluster:
 | Author declines | One hand-off comment and a needs-human label stop further rounds. |
 | Controller restart | One proof and one review request after an interrupted delivery, with no replayed approval or merge. |
 | Concurrent issues | Separate branches, sessions, reviews and proof bundles. |
-| Preview | The preview status names the right head; resources are removed after close. |
 | Webhook | Signed events wake reconciliation, duplicates do not repeat work, resync recovers a lost delivery. |
 | Security patch | Every security reviewer verifies an eligible dependency fix and cites evidence for the same advisory; a plain pass or missing evidence goes to a person. |
 | Automatic merge | Branch protection, App approval and merge of the reviewed head; a moved head or refusal prevents it. |
 
-Keep previews, webhook mode, security patch automation and automatic merges experimental until
+Keep webhook mode, security patch automation and automatic merges experimental until
 they are verified.
 
 ## Limits
@@ -83,7 +81,6 @@ they are verified.
 - Only the first round's description becomes the pull request body. The router's reasons are
   logged, not posted.
 - A Failed Agent sends the issue to a person; nothing restarts it.
-- Reviewers do not reach the preview.
 - The write path does not support symlinks, submodules or file modes.
 - Automatic security patch merges depend on reviewer verification of one dependency
   and evidence for the same advisory from each security reviewer.

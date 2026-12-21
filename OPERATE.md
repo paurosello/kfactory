@@ -44,12 +44,11 @@ For local repository changes only, follow [ONBOARD.md](ONBOARD.md).
 
 - Confirm the full owner/name, the definition on the default branch (a repository without
   `.kfactory/factory.yaml` is not run; its owner writes one with `kfactory init`), required checks, labels,
-  branch protection and access for author, reviewer and merger Apps. Check the preview App
-  and per-repo webhook if enabled. Report any missing repo setup separately.
+  branch protection and access for author, reviewer and merger Apps. Check the
+  per-repo webhook if enabled. Report any missing repo setup separately.
 - **Shared Helm release.** Confirm the same owner and permission to share credentials.
   Otherwise propose an isolated install. Append once to `github.repositories` in the
-  existing values. Preserve every other entry and setting. Check preview URLs include
-  `{repo}`. Render and dry-run the [same chart version](chart/kfactory/README.md#several-repositories-in-one-install)
+  existing values. Preserve every other entry and setting. Render and dry-run the [same chart version](chart/kfactory/README.md#several-repositories-in-one-install)
   with the complete updated values. Both workloads restart on a list change.
 - **Argo CD platform.** Follow the [inventory format](chart/kfactory-platform/README.md).
   Use a fresh namespace with its own prerequisites and an existing approved profile.

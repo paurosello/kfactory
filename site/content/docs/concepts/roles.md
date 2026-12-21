@@ -31,7 +31,7 @@ stages, or [add your own](../../configuration/role-files#adding-a-reviewer).
 | `author` | author | default | Implements one accepted issue, round by round, submitting each round as one commit. |
 | `acceptance-tester` | reviewer | default | Writes and runs independent tests of one pull request head and reports reproducible evidence. |
 | `security` | reviewer | security | Reviews one pull request head for security problems. `security: true`: its inline comments count as security findings and trigger a revision even on a passing review, up to the round limit. It also [verifies dependency fixes](../routing#the-security-patch-check). |
-| `router` | router | security | Reads patches and proposes the class and preview for each head within the policy limits. |
+| `router` | router | security | Reads patches and proposes the class for each head within the policy limits. |
 
 ## The author
 

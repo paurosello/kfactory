@@ -225,7 +225,7 @@ func newWorld(t *testing.T, c *clock) *world {
 		reviewComments: map[int64][]map[string]any{}, contents: map[[2]string]string{}, requested: map[int][]string{},
 		nextNumber: 1, nextID: 1000,
 		sessions: map[string]string{}, tasks: map[string]*fTask{}, sessionRequests: map[string]string{},
-		specScript: []string{"accept"}, route: "class=low preview=no",
+		specScript: []string{"accept"}, route: "class=low",
 		ci: map[int]map[string]string{}, verdicts: map[[2]string]string{}, authorScript: map[int][]string{},
 	}
 	main := shaOf("main-0")
@@ -1092,7 +1092,7 @@ func testConfig(t *testing.T) *Config {
 		GitHubAPI: "https://gh.test", GitHubGraphQL: "https://gh.test/graphql", KubeAPI: "http://kube.test",
 		KagentURL: "http://kagent.test", KagentTokenFile: tok, Poll: 15, Resync: 300,
 		Refresh: 1800, TurnTimeout: 1800, ReadyTimeout: 360, MaxAttempts: 3, RetryBackoff: 60,
-		PreviewURL: "https://pr-{number}.preview.example", AutoClasses: []string{}, GatewayURL: "http://gw.test",
+		AutoClasses: []string{}, GatewayURL: "http://gw.test",
 		ModelConfigs: map[string]string{"default": "kfactory-model", "security": "kfactory-security-model"}}
 }
 

@@ -232,7 +232,7 @@ func TestConfigurationViewShowsStagesRolesAndSettings(t *testing.T) {
 	mustContain(t, v, "[2 Configuration]", "Loaded from .kfactory/ on the default branch at 9bf9667",
 		"As published by the controller in namespace kfactory", "Stages",
 		"1 Gate", "spec-gate", "3 Route", "2 Author", "3 Route", "4 Checks", "5 Review", "6 Decide",
-		"After 3 rounds without a pass", "Gives up after 30", "[ci]", "[security-scan]", "[argocd/preview]",
+		"After 3 rounds without a pass", "Gives up after 30", "[ci]", "[security-scan]",
 		"model: default · 2 agents", "model: security · security · 1 agent", "acceptance-tester",
 		"Labels", "kfactory:needs-human", "Checks and limits", "Checks timeout", "1800 s",
 		"Route policy: paths", ".kfactory/**", "Route policy: low class", "Bug fix needs a test", "yes")

@@ -6,7 +6,7 @@
 # create; the chart never does.
 
 github:
-  # The repositories this install works on, each "owner/name", all of one owner. All four Apps
+  # The repositories this install works on, each "owner/name", all of one owner. All three Apps
   # are installed on each. One controller watches them all; the token Secrets the sandboxes use
   # cover every repository in the list.
   repositories: []
@@ -183,17 +183,9 @@ controller:
   # Wait before a retry; it doubles with every attempt.
   retryBackoffSeconds: 60
 
-# Labels, required checks, the preview context, the round limit and the checks timeout are not
-# values: they are part of the definition, read from .kfactory/factory.yaml on the repository's
-# default branch. A repository without .kfactory/factory.yaml is not run (kfactory init writes
-# one).
-checks:
-  # The preview URL shown in the proof bundle. Placeholders: {number} (the pull request number),
-  # {owner} and {repo} (the pull request's repository, {repo} without the owner, both as written
-  # in github.repositories). With several repositories, use {repo} so that each pull request links
-  # its own repository's preview, e.g. https://pr-{number}-{repo}.preview.example.
-  # Empty: no URL in the proof bundle.
-  previewUrl: ""
+# Labels, required checks, the round limit and the checks timeout are not values: they are part of
+# the definition, read from .kfactory/factory.yaml on the repository's default branch. A
+# repository without .kfactory/factory.yaml is not run (kfactory init writes one).
 
 merge:
   # Classes the controller merges by itself (low, security-patch). Empty: every pull request is

@@ -3,7 +3,6 @@ package controller
 import (
 	"fmt"
 	"reflect"
-	"slices"
 	"sync/atomic"
 
 	"github.com/paurosello/kfactory/internal/merge"
@@ -236,7 +235,7 @@ func observedStatus(s runs.Status, v View, step Step) runs.Status {
 		s.Stage = "author"
 	case actionStartRouter, actionSetRoute:
 		s.Stage = "route"
-	case actionStartReviewers, actionAddPreviewLabel, actionRemovePreviewLabel:
+	case actionStartReviewers:
 		s.Stage = "review"
 	case actionUpdateBranch:
 		s.Stage = "decide"
@@ -286,16 +285,12 @@ func observedStatus(s runs.Status, v View, step Step) runs.Status {
 
 // Use the controller's current-head statuses, never the Agent's Done phase.
 func summarizeEvidence(s *runs.Status, v View) {
-	checks := slices.Clone(v.Definition.Checks.Required)
 	s.Classification = ""
 	if route := parseRoute(v.Statuses[cRoute].Description); route != nil {
 		s.Classification = route.Class
-		if route.Preview {
-			checks = append(checks, v.Definition.Checks.Preview)
-		}
 	}
 	s.Checks = &runs.Checks{}
-	for _, name := range checks {
+	for _, name := range v.Definition.Checks.Required {
 		switch v.Statuses[name].State {
 		case "success":
 			s.Checks.Passed++

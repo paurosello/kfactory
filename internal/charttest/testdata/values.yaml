@@ -21,5 +21,3 @@ substrate:
   workerPool:
     image: registry.example/substrate/ateworker-gvisor:v0.0.0
   snapshotLocation: s3://example-bucket/kfactory
-checks:
-  previewUrl: https://pr-{number}.preview.example

@@ -26,8 +26,7 @@ access from each Agent's integrations and runtime.
 | Review · `acceptance-tester` | PR head through merge base | `default` | `/review/mcp` to read the PR and post a review. Tests use local dependencies. |
 | Review · `security` | PR head through merge base | `security` | `/review/mcp` to read the PR, request public records and post a review |
 
-The controller handles `checks` and `decide` without an agent sandbox. CI and preview
-workloads have their own network policies. For `read_security_source`, the **MCP server**
+The controller handles `checks` and `decide` without an agent sandbox. CI workloads have their own network policies. For `read_security_source`, the **MCP server**
 contacts `api.osv.dev`, `cveawg.mitre.org` or `api.github.com` for
 [allowed records](../../reference/mcp-tools). The provider sees the requested identifier.
 The reviewer gets no extra network grant.

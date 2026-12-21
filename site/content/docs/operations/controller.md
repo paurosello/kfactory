@@ -25,8 +25,7 @@ On startup and token refresh, the controller checks each repository with the aut
 reviewer and merger Apps. Check the controller log for the repository and App if access
 is missing. Restore access in the App installation. Other accessible repositories continue
 working. With partial coverage, retries happen within five minutes plus polling delay.
-The preview App needs a separate check. Shared tokens cover the accessible repositories.
-The MCP server,
+Shared tokens cover the accessible repositories. The MCP server,
 which takes the repository from the session's Agent, keeps each session to its own. Watch
 together only repositories that may share that reach. `controller.issueWorkers` applies to
 each repository.
@@ -143,7 +142,7 @@ cluster over HTTPS; if it cannot, stay with polling.
    | Pull requests | Opened, new head, label changed, merged or closed |
    | Pull request reviews | A reviewer posted its review |
    | Pushes | The default branch moved: reload the definition |
-   | Statuses | Factory contexts, the preview, commit-status checks |
+   | Statuses | Factory contexts, commit-status checks |
    | Check runs | GitHub Actions checks |
 
 5. **Check it.** GitHub sends a `ping` when the webhook is saved.

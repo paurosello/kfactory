@@ -21,9 +21,6 @@ The starter's router recognizes dependency changes without a manifest list.
 protected_paths: []
 sensitive_paths: []
 dependency_manifests: []
-# A change here always gets a preview deployment.
-preview_paths:
-  - "deploy/**"
 
 # What may take the low class.
 low:
@@ -39,7 +36,6 @@ low:
 | `protected_paths` | Any change here makes the class `sensitive`. `.kfactory/**` is always added. These are also the paths the author is told are protected. |
 | `sensitive_paths` | Any change here makes the class `sensitive`. |
 | `dependency_manifests` | One of these modified alone makes a `security-patch` candidate; with anything else, `sensitive`. A `go.mod` and the `go.sum` next to it, both listed and both modified, count as one. The [security patch check](../../concepts/routing#the-security-patch-check) works across ecosystems without this list. |
-| `preview_paths` | A change here always gets a preview, whatever the class. |
 | `low.max_files` | Most files a `low` diff may touch. |
 | `low.max_lines` | Most lines (additions plus deletions) a `low` diff may change. |
 | `low.paths` | Without a router, matching every path qualifies a small diff for `low`. |
@@ -49,11 +45,6 @@ low:
 Whatever the `low` keys say, a diff that adds a line silencing a linter or scanner finding
 (`nosec`, `nolint`, `eslint-disable` and the like) is never `low`. See
 [how a diff is classified](../../concepts/routing#how-a-diff-is-classified).
-
-For a web app, list the code that changes what a page looks like in `preview_paths`: the
-templates, the static files and the rendering code, for example `["deploy/**", "web/**"]`.
-Otherwise a small change to a page can take the `low` class and get no preview, and the reviewer
-has nothing to look at.
 
 > [!WARNING]
 > **A list you give replaces the default list.** Preserve any mandatory review rules.
@@ -74,4 +65,4 @@ kfactory plan --files app/auth/login.py
 kfactory plan --diff main...HEAD
 ```
 
-`plan` prints the floor class, whether a preview is needed and the reasons.
+`plan` prints the floor class and the reasons.
