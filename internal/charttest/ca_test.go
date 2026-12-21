@@ -1,6 +1,7 @@
 package charttest
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 const placeholderCA = "# placeholder, not a CA"
@@ -52,35 +55,76 @@ func TestPlaceholderCAIsOptIn(t *testing.T) {
 	contains(t, cm, "ca.crt: |\n    "+placeholderCA, "CA")
 }
 
+// discovery is what an API server that knows kinds (apiVersion to kinds) answers, by path.
+func discovery(kinds map[string]map[string]bool) map[string]any {
+	groups := map[string][]any{}
+	out := map[string]any{"/version": map[string]any{"major": "1", "minor": "34", "gitVersion": "v1.34.0"},
+		"/api": map[string]any{"kind": "APIVersions", "versions": []string{"v1"}}}
+	for apiVersion, names := range kinds {
+		path := "/api/v1"
+		if group, version, ok := strings.Cut(apiVersion, "/"); ok {
+			path = "/apis/" + apiVersion
+			groups[group] = append(groups[group], map[string]any{"groupVersion": apiVersion, "version": version})
+		}
+		var resources []any
+		for kind := range names {
+			resources = append(resources, map[string]any{"name": strings.ToLower(kind) + "s", "kind": kind,
+				"namespaced": kind != "Namespace" && kind != "ClusterTrustBundle", "verbs": []string{"get"}})
+		}
+		out[path] = map[string]any{"kind": "APIResourceList", "apiVersion": "v1", "groupVersion": apiVersion, "resources": resources}
+	}
+	var list []any
+	for group, versions := range groups {
+		list = append(list, map[string]any{"name": group, "versions": versions, "preferredVersion": versions[0]})
+	}
+	out["/apis"] = map[string]any{"kind": "APIGroupList", "apiVersion": "v1", "groups": list}
+	return out
+}
+
 // With a cluster to read, the CA is copied from it whatever allowPlaceholderCA says. The API server
-// is a fake that serves only what the chart looks up.
+// is a fake that has the kinds the chart renders, as Helm 4 requires, and the objects it looks up.
 func TestClusterRenderCopiesSubstrateCA(t *testing.T) {
-	helm(t)
+	rendered, stderr, ok := helmTemplate(t, "-f", noCAValues, "--set", "substrate.allowPlaceholderCA=true")
+	if !ok {
+		t.Fatal(stderr)
+	}
+	// Which version of ClusterTrustBundle the chart asks for depends on what the cluster serves.
+	kinds := map[string]map[string]bool{"v1": {"Namespace": true},
+		"certificates.k8s.io/v1": {"ClusterTrustBundle": true}, "certificates.k8s.io/v1beta1": {"ClusterTrustBundle": true}}
+	for _, doc := range strings.Split(rendered, "\n---") {
+		var object struct {
+			APIVersion string `yaml:"apiVersion"`
+			Kind       string
+		}
+		if err := yaml.Unmarshal([]byte(doc), &object); err != nil {
+			t.Fatal(err)
+		}
+		if object.Kind == "" {
+			continue
+		}
+		if kinds[object.APIVersion] == nil {
+			kinds[object.APIVersion] = map[string]bool{}
+		}
+		kinds[object.APIVersion][object.Kind] = true
+	}
 	found := true
+	objects := discovery(kinds)
+	objects["/api/v1/namespaces/kube-system"] = map[string]any{"kind": "Namespace", "apiVersion": "v1", "metadata": map[string]any{"name": "kube-system"}}
 	mux := http.NewServeMux()
-	serve := func(path, body string) {
-		mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, body)
-		})
-	}
-	serve("/version", `{"major":"1","minor":"34","gitVersion":"v1.34.0"}`)
-	serve("/api/v1", `{"kind":"APIResourceList","apiVersion":"v1","groupVersion":"v1","resources":[{"name":"namespaces","namespaced":false,"kind":"Namespace","verbs":["get"]}]}`)
-	serve("/api/v1/namespaces/kube-system", `{"kind":"Namespace","apiVersion":"v1","metadata":{"name":"kube-system"}}`)
-	// Which of the two versions the chart asks for depends on the Kubernetes version helm knows.
-	for _, version := range []string{"v1", "v1beta1"} {
-		base := "/apis/certificates.k8s.io/" + version
-		serve(base, `{"kind":"APIResourceList","apiVersion":"v1","groupVersion":"certificates.k8s.io/`+version+`","resources":[{"name":"clustertrustbundles","namespaced":false,"kind":"ClusterTrustBundle","verbs":["get"]}]}`)
-		mux.HandleFunc(base+"/clustertrustbundles/", func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			if !found || !strings.HasSuffix(r.URL.Path, "/servicedns.podcert.ate.dev:identity:primary-bundle") {
-				w.WriteHeader(http.StatusNotFound)
-				fmt.Fprint(w, `{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"NotFound","code":404}`)
-				return
-			}
-			fmt.Fprintf(w, `{"kind":"ClusterTrustBundle","apiVersion":"certificates.k8s.io/%s","metadata":{"name":"bundle"},"spec":{"trustBundle":"FROM-THE-CLUSTER\n"}}`, version)
-		})
-	}
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		answer, ok := objects[r.URL.Path]
+		if version, name, isBundle := strings.Cut(strings.TrimPrefix(r.URL.Path, "/apis/certificates.k8s.io/"), "/clustertrustbundles/"); isBundle {
+			ok = found && name == "servicedns.podcert.ate.dev:identity:primary-bundle"
+			answer = map[string]any{"kind": "ClusterTrustBundle", "apiVersion": "certificates.k8s.io/" + version,
+				"metadata": map[string]any{"name": name}, "spec": map[string]any{"trustBundle": "FROM-THE-CLUSTER\n"}}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			answer = map[string]any{"kind": "Status", "apiVersion": "v1", "status": "Failure", "reason": "NotFound", "code": 404}
+		}
+		_ = json.NewEncoder(w).Encode(answer)
+	})
 	api := httptest.NewServer(mux)
 	defer api.Close()
 	kubeconfig := filepath.Join(t.TempDir(), "kubeconfig")
@@ -95,7 +139,8 @@ current-context: fake
 	}
 	t.Setenv("KUBECONFIG", kubeconfig)
 	for _, allow := range []string{"false", "true"} {
-		args := []string{"-f", noCAValues, "--dry-run=server", "--set", "substrate.allowPlaceholderCA=" + allow}
+		// Helm 4 checks a server dry run against the cluster's schemas, which the fake has not.
+		args := []string{"-f", noCAValues, "--dry-run=server", "--disable-openapi-validation", "--set", "substrate.allowPlaceholderCA=" + allow}
 		found = true
 		contains(t, substrateCA(t, args...), "ca.crt: |\n    FROM-THE-CLUSTER\n", "CA with allowPlaceholderCA="+allow)
 		found = false
