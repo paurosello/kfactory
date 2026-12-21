@@ -84,7 +84,7 @@ type MergeInputs struct {
 // View is everything nextStep reads:
 //
 //	Now           seconds
-//	Reply         id of the newest person comment newer than every App comment, or ""
+//	Reply         id of the newest person comment newer than every comment of the author App, or ""
 //	ReplyAt       when that comment was made, seconds
 //	PR            nil or the pull request from kfactory/issue-<n>
 //	Round         round of the pull request (newest Kfactory-Round trailer), 0 without one

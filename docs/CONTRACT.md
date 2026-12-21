@@ -247,8 +247,10 @@ section 6 and 13). An issue with the `needsHuman` label waits except for unfinis
 no new issue starts. A final `kfactory/decision` ends work on that head.
 
 1. `gate` stage present, issue open, `trigger` label, no `ready`, no pull request: gate turn
-   (once per issue and once per newer comment by a person). With `needsInfo` and a newer comment
-   by someone other than the Apps: gate turn (the controller removes `needsInfo` first). A turn
+   (once per issue and once per newer comment by a person). With `needsInfo` and a comment by
+   a person newer than the author App's last comment: gate turn (the controller removes
+   `needsInfo` first). Comments by other bots are ignored: they are no reply and do not hide one
+   (if GitHub gives no `app_slug` for the author App, any bot's comment counts as that App's). A turn
    for a comment waits until that comment is `limits.replyWaitSeconds` old (by its
    `created_at`), so that the person can add further comments; a newer comment restarts the
    wait. No `gate` stage: go to 2 with the `trigger` label alone.
@@ -295,8 +297,22 @@ while a turn is active is refused by kagent: the controller never sends a turn t
 whose Agent is in `TurnSent`. If a send is refused anyway (reason `KAGENT_TURN_ACTIVE`, for
 example when the `TurnSent` patch of an accepted send was lost), the Agent stays in `SessionOpen`
 with an error annotation starting `waiting: `, and the controller sends again to the same session
-on later passes, up to the turn's time limit. Before each of those sends it checks GitHub for the
-turn's effect, so the running turn is not sent a second time.
+on later passes, up to the turn's time limit. Before every send it checks GitHub for the turn's
+effect, so a turn that was accepted and has done its work is not sent a second time.
+
+An attempt fails when the turn ended without its effect on GitHub, when it did not end within the
+turn's time limit, or on a definite error (a 4xx answer other than the ones below). A transient
+error of kagent, GitHub or Kubernetes fails no attempt: no connection or no answer in time, HTTP
+408, 429 or 5xx (for kagent also the gRPC statuses that stand for those and JSON-RPC's internal
+error), or a 403 of GitHub's that is a rate limit. The exception is a send that kagent answers with
+a JSON-RPC error (unless with HTTP 429 or 503): the turn may have started, so it fails the attempt
+rather than being sent on every pass. After a transient error the Agent keeps its phase, session, task
+and attempt, its error annotation starts with `waiting: ` followed by the error, and a later pass
+takes the same step again. This lasts until the Agent has been in its phase for the turn's time
+limit (in `Ready`, counted from `retry-after`); an outage longer than that fails the attempt. As
+for any failed attempt, GitHub is asked first, and a turn whose effect is there has succeeded. If
+GitHub gives a transient error to that check on the last attempt, the Agent becomes `Failed` only
+after a second time limit. `Pending` has only its own limit, the Agent's Ready time limit.
 
 The automatic route is off unless the class is listed in `KFACTORY_AUTO_CLASSES` (default
 empty). When a class would merge automatically but is not listed, the `kfactory/decision` description says

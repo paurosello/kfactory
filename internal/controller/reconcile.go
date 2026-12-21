@@ -56,7 +56,7 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 		if err != nil {
 			return v, err
 		}
-		v.Reply, v.ReplyAt = personReply(comments)
+		v.Reply, v.ReplyAt = personReply(comments, c.logins["author"])
 	}
 	var author map[string]any
 	for _, agent := range agents {
@@ -511,8 +511,9 @@ func (c *Controller) agentsByIssue() (map[int][]map[string]any, []int, bool, err
 
 // tendAgents moves every unfinished Agent of issue n on by at most one phase and deletes the
 // ones that are no longer wanted, given the pull request head a full pass saw. Kubernetes and
-// kagent only, except where a turn has ended or a session is opened again: then GitHub is asked
-// for the turn's effect. Returns true when something failed that a later pass retries.
+// kagent only, except where a turn has ended, is about to be sent or a session is opened again:
+// then GitHub is asked for the turn's effect. Returns true when something failed that a later pass
+// retries; a transient error of a step is not that, as its unfinished Agent brings the next pass.
 func (c *Controller) tendAgents(n int, agents []map[string]any, d *Def, head string) bool {
 	failed := false
 	drop := func(agent map[string]any, why string) {
@@ -550,7 +551,7 @@ func (c *Controller) tendAgents(n int, agents []map[string]any, d *Def, head str
 			continue
 		}
 		if err := guard(func() error { return c.step(agent) }); err != nil {
-			if err2 := guard(func() error { return c.fail(agent, err) }); err2 != nil {
+			if err2 := guard(func() error { return c.stepFailed(agent, err) }); err2 != nil {
 				failed = true
 				c.logf(fmt.Sprintf("%s#%d: Agent %s: step failed (%v), and recording it failed: %v", c.cfg.Repo, n, name, err, err2))
 			}

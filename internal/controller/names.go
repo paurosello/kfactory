@@ -49,7 +49,8 @@ const (
 	phaseFailed      = "Failed"
 )
 
-// waiting starts the error annotation while a send waits for the session's running turn.
+// waiting starts the error annotation while a phase step is tried again without a new attempt: a
+// transient error, or a send that waits for the session's running turn.
 const waiting = "waiting: "
 
 // Status contexts the factory itself sets.
