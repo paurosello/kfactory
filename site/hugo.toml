@@ -1,6 +1,6 @@
 # The kfactory documentation site. Build from this folder: hugo --minify (output in public/).
 # The theme is a Hugo module pinned in go.mod; `hugo mod get -u` moves it.
-baseURL = "https://example.org/kfactory/"
+baseURL = "https://paurosello.github.io/kfactory/"
 title = "kfactory"
 disableKinds = ["taxonomy", "term", "rss"]
 enableGitInfo = false
