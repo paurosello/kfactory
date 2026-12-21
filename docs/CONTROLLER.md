@@ -44,9 +44,28 @@ Agents between full passes remain sequential.
 
 An issue step error delays that issue for at least 1 second, doubling up to 5 minutes. Successful
 reconciliation or leaving the list resets the delay. The poll interval can extend the actual
-delay. This is separate from the retry policy for an individual Agent turn. Shutdown cancels
+delay. This is separate from the [retry policy](#agent-turns-and-outages) for an individual Agent
+turn. Shutdown cancels
 outstanding controller HTTP and Kubernetes calls. Conditional GitHub GETs share a cache with
 limits of 1,024 entries and 32 MiB of response buffers.
+
+## Agent turns and outages
+
+A turn gets `KFACTORY_MAX_ATTEMPTS` attempts, each on a new session, before the issue goes to a
+person. A turn that ends without its effect on GitHub, one that exceeds
+`KFACTORY_TURN_TIMEOUT_SECONDS` and a definite error such as a 404 each use up an attempt.
+So does kagent answering a send with an internal error, because the turn may have started.
+
+A short outage does not. When kagent, GitHub or Kubernetes cannot be reached or answers with a
+5xx, a 429 or a rate limit, the Agent keeps its phase, session and attempt, and every pass tries
+the same step again. `kfactory.dev/last-error` then starts with `waiting:` and names the error,
+and the log has one `stays in` line when it changes. Work continues on the first pass after
+recovery.
+
+An outage that outlasts the turn time limit uses up an attempt, unless the turn's work is already on
+GitHub. With the defaults, a kagent that never comes back sends the issue to a person after about
+an hour and a half. An Agent that is still starting has `KFACTORY_READY_TIMEOUT_SECONDS`, outage
+or not.
 
 ## Decisions and checks
 

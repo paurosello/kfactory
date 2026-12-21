@@ -46,6 +46,18 @@ An issue step that fails delays that issue for at least 1 second, doubling up to
 Success, or the issue leaving the list, resets the delay. This is separate from the retry of
 an Agent turn (`controller.maxAttempts`, `controller.retryBackoffSeconds`).
 
+### Outages
+
+When kagent, GitHub or Kubernetes cannot be reached or answers with a 5xx, a 429 or a rate limit,
+an Agent with a turn in progress keeps its phase, session and attempt. Every pass tries the same
+step again, `kfactory.dev/last-error` starts with `waiting:`, and work continues after recovery.
+
+An outage longer than `controller.turnTimeoutSeconds` uses up an attempt, unless the turn's work
+is already on GitHub. With the defaults, a kagent that never comes back sends the issue to a person
+after about an hour and a half. An Agent that is still starting has
+`controller.readyTimeoutSeconds`, outage or not. Other errors, such as a 404, and a turn that ends
+without its effect on GitHub use up an attempt at once.
+
 Conditional GitHub GETs share a cache of up to 1,024 entries and 32 MiB of response bodies.
 Unchanged conditional requests do not count against GitHub's rate limit.
 
