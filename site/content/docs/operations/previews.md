@@ -9,7 +9,8 @@ When the route asks for a preview, the controller adds the `preview` label to th
 once the required checks passed and every security reviewer passed the head. It then waits for
 the preview's status (`argocd/preview` by default) before the merge decision. A new head loses
 the label until its own security review passed, so agent code reaches the preview cluster only
-after a security review.
+after a security review. The label also comes off before the author gets a further round, which
+removes the preview until the new head passed its security review.
 kfactory does not deploy previews itself: an Argo CD on a preview cluster does, from the
 manifests in [`preview/`](https://github.com/paurosello/kfactory/tree/main/preview).
 
