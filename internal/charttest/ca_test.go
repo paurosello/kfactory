@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -107,14 +108,14 @@ func TestClusterRenderCopiesSubstrateCA(t *testing.T) {
 		}
 		kinds[object.APIVersion][object.Kind] = true
 	}
-	found := true
+	var found atomic.Bool // the server reads it in its own goroutines
 	objects := discovery(kinds)
 	objects["/api/v1/namespaces/kube-system"] = map[string]any{"kind": "Namespace", "apiVersion": "v1", "metadata": map[string]any{"name": "kube-system"}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		answer, ok := objects[r.URL.Path]
 		if version, name, isBundle := strings.Cut(strings.TrimPrefix(r.URL.Path, "/apis/certificates.k8s.io/"), "/clustertrustbundles/"); isBundle {
-			ok = found && name == "servicedns.podcert.ate.dev:identity:primary-bundle"
+			ok = found.Load() && name == "servicedns.podcert.ate.dev:identity:primary-bundle"
 			answer = map[string]any{"kind": "ClusterTrustBundle", "apiVersion": "certificates.k8s.io/" + version,
 				"metadata": map[string]any{"name": name}, "spec": map[string]any{"trustBundle": "FROM-THE-CLUSTER\n"}}
 		}
@@ -141,9 +142,9 @@ current-context: fake
 	for _, allow := range []string{"false", "true"} {
 		// Helm 4 checks a server dry run against the cluster's schemas, which the fake has not.
 		args := []string{"-f", noCAValues, "--dry-run=server", "--disable-openapi-validation", "--set", "substrate.allowPlaceholderCA=" + allow}
-		found = true
+		found.Store(true)
 		contains(t, substrateCA(t, args...), "ca.crt: |\n    FROM-THE-CLUSTER\n", "CA with allowPlaceholderCA="+allow)
-		found = false
+		found.Store(false)
 		if _, stderr, ok := helmTemplate(t, args...); ok || !strings.Contains(stderr, "was not found. Is Agent Substrate installed?") {
 			t.Errorf("allowPlaceholderCA=%s: a missing ClusterTrustBundle must fail, got ok=%v %s", allow, ok, stderr)
 		}
