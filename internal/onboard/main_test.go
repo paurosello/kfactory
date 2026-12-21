@@ -99,7 +99,7 @@ esac
 	}
 	invoke(t, 0, "onboard", append([]string{"--apply"}, args...)...)
 	data, err := os.ReadFile(filepath.Join(root, "calls"))
-	if err != nil || strings.Count(string(data), "label create") != 4 {
+	if err != nil || strings.Count(string(data), "label create") != 3 {
 		t.Fatal(string(data), err)
 	}
 	if s := invoke(t, 0, "onboard", append([]string{"--apply"}, args...)...); !strings.Contains(s, "GitHub labels present") {
@@ -228,19 +228,16 @@ func TestPlanIndependentScenarios(t *testing.T) {
 	}
 	for i, g := range groups {
 		single := invoke(t, 0, "plan", "--files", g, root)
-		var floor, preview, reasons string
+		var floor, reasons string
 		for _, line := range strings.Split(single, "\n") {
 			if v, ok := strings.CutPrefix(line, "Rule floor: "); ok {
 				floor = v
-			}
-			if v, ok := strings.CutPrefix(line, "Preview required by policy: "); ok {
-				preview = v
 			}
 			if v, ok := strings.CutPrefix(line, "Reasons: "); ok {
 				reasons = v
 			}
 		}
-		want := fmt.Sprintf("%d. %s | %s | preview=%s | %s", i+1, g, floor, preview, reasons)
+		want := fmt.Sprintf("%d. %s | %s | %s", i+1, g, floor, reasons)
 		if lines[i+1] != want {
 			t.Fatalf("%s, want %s", lines[i+1], want)
 		}

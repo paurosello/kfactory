@@ -580,11 +580,10 @@ func routerEvidence(p *policy.Policy, files []any) (policy.Classification, []str
 			complete = false
 		}
 	}
-	if !complete && !policy.RequiresPreview(floor.Floor) {
+	if !complete && policy.Rank[floor.Floor] < policy.Rank[policy.Normal] {
 		floor.Floor = policy.Normal
-		floor.Preview = true
 		floor.SecurityPatchCandidate = false
-		floor.Reasons = append(floor.Reasons, "incomplete patch evidence requires human review and preview")
+		floor.Reasons = append(floor.Reasons, "incomplete patch evidence requires human review")
 	}
 	return floor, patches, complete, nil
 }
@@ -595,7 +594,8 @@ func securityPatchRoute(statuses []any) bool {
 		return false
 	}
 	desc := wp.Str(wp.Get(st, "description"))
-	return desc == "class=security-patch preview=no" || desc == "class=security-patch preview=yes"
+	fields := strings.Fields(desc)
+	return len(fields) > 0 && fields[0] == "class="+policy.SecurityPatch
 }
 
 func (s *Server) getPR(h http.Header, _ toolArgs) (wp.Obj, error) {
@@ -670,7 +670,7 @@ func (s *Server) getPR(h http.Header, _ toolArgs) (wp.Obj, error) {
 		if reasons == nil {
 			reasons = []string{}
 		}
-		floor = wp.Obj{{"floor", cls.Floor}, {"preview", cls.Preview}, {"reasons", reasons},
+		floor = wp.Obj{{"floor", cls.Floor}, {"reasons", reasons},
 			{"security_patch_candidate", cls.SecurityPatchCandidate},
 			{"patches_complete", complete}, {"bugfix_needs_test", c.d.Policy.Low.BugfixNeedsTest}}
 	}
@@ -761,7 +761,7 @@ func (s *Server) getPR(h http.Header, _ toolArgs) (wp.Obj, error) {
 }
 
 func (s *Server) setRoute(h http.Header, a toolArgs) (wp.Obj, error) {
-	routeClass, preview, reasons := a.strs["route_class"], a.bools["preview"], a.strs["reasons"]
+	routeClass, reasons := a.strs["route_class"], a.strs["reasons"]
 	c, err := s.identify(h, "set_route")
 	if err != nil {
 		return nil, err
@@ -802,17 +802,13 @@ func (s *Server) setRoute(h http.Header, a toolArgs) (wp.Obj, error) {
 	// Never fall back to an automatically mergeable low route for a change
 	// the router identified as a dependency update.
 	if routeClass == policy.SecurityPatch && floor.Floor == policy.Low && !floor.SecurityPatchCandidate {
-		return nil, fmt.Errorf("nothing was set: this change is ineligible for security-patch. Route the dependency change as sensitive with preview")
+		return nil, fmt.Errorf("nothing was set: this change is ineligible for security-patch. Route the dependency change as sensitive")
 	}
-	result, err := policy.AcceptRoute(floor, routeClass, preview)
+	result, err := policy.AcceptRoute(floor, routeClass)
 	if err != nil {
 		return nil, err
 	}
-	yes := "no"
-	if result.Preview {
-		yes = "yes"
-	}
-	description := fmt.Sprintf("class=%s preview=%s", result.Class, yes)
+	description := "class=" + result.Class
 	if err := s.setStatus(c.token, c.e.Repo, head, ctxRoute, "success", description); err != nil {
 		return nil, err
 	}
@@ -822,8 +818,8 @@ func (s *Server) setRoute(h http.Header, a toolArgs) (wp.Obj, error) {
 	if floorReasons == nil {
 		floorReasons = []string{}
 	}
-	return wp.Obj{{"accepted", result.Accepted}, {"class", result.Class}, {"preview", result.Preview},
-		{"reason", result.Reason}, {"floor", floor.Floor}, {"floor_reasons", floorReasons}, {"status", description}}, nil
+	return wp.Obj{{"accepted", result.Accepted}, {"class", result.Class}, {"reason", result.Reason},
+		{"floor", floor.Floor}, {"floor_reasons", floorReasons}, {"status", description}}, nil
 }
 
 func (s *Server) postReview(h http.Header, a toolArgs) (wp.Obj, error) {

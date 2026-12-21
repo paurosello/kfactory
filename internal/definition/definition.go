@@ -69,8 +69,8 @@ var (
 	sourceKinds = []string{SourceRepository}
 
 	factoryKeys = []string{"version", "labels", "checks", "limits", "stages", "tooling"}
-	labelKeys   = []string{"trigger", "needsInfo", "ready", "needsHuman", "preview"}
-	checkKeys   = []string{"required", "preview"}
+	labelKeys   = []string{"trigger", "needsInfo", "ready", "needsHuman"}
+	checkKeys   = []string{"required"}
 	limitKeys   = []string{"rounds", "checksTimeoutSeconds", "replyWaitSeconds"}
 	roleKeys    = []string{"kind", "description", "model", "security", "prompt"}
 	topKeys     = []string{"version", "source", "labels", "checks", "limits", "stages", "roles", "policy", "tooling"}
@@ -98,11 +98,10 @@ const (
 	defaultChecksTimeout = 1800
 	maxReplyWait         = 3600
 	defaultReplyWait     = 60
-	defaultPreviewName   = "argocd/preview"
 )
 
 var defaultLabels = map[string]string{"trigger": "kfactory", "needsInfo": "kfactory:needs-info",
-	"ready": "kfactory:ready", "needsHuman": "kfactory:needs-human", "preview": "preview"}
+	"ready": "kfactory:ready", "needsHuman": "kfactory:needs-human"}
 
 var defaultRequired = []string{"ci", "security-scan"}
 
@@ -141,13 +140,11 @@ type Labels struct {
 	NeedsInfo  string `json:"needsInfo"`
 	Ready      string `json:"ready"`
 	NeedsHuman string `json:"needsHuman"`
-	Preview    string `json:"preview"`
 }
 
 // Checks are the status contexts the factory waits for.
 type Checks struct {
 	Required []string `json:"required"`
-	Preview  string   `json:"preview"`
 }
 
 // Tooling is what the project's agents need in their sandbox besides the runtime: for each kagent
@@ -365,7 +362,7 @@ func labels(raw any, file string) (Labels, error) {
 		seen[v] = k
 	}
 	return Labels{Trigger: vals["trigger"], NeedsInfo: vals["needsInfo"], Ready: vals["ready"],
-		NeedsHuman: vals["needsHuman"], Preview: vals["preview"]}, nil
+		NeedsHuman: vals["needsHuman"]}, nil
 }
 
 func checks(raw any, file string) (Checks, error) {
@@ -398,11 +395,7 @@ func checks(raw any, file string) (Checks, error) {
 		}
 		out = append(out, s)
 	}
-	preview, err := name(get(m, "preview", defaultPreviewName), file, "checks.preview")
-	if err != nil {
-		return Checks{}, err
-	}
-	return Checks{Required: out, Preview: preview}, nil
+	return Checks{Required: out}, nil
 }
 
 // tooling checks factory.yaml's tooling: images maps a runtime to an image pinned by digest.

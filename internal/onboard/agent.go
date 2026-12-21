@@ -26,7 +26,6 @@ type report struct {
 	Inventory  map[string]*examples       `json:"inventory,omitempty"`
 	Changed    []string                   `json:"changes,omitempty"`
 	Effective  map[string]json.RawMessage `json:"effective,omitempty"`
-	Mandatory  []string                   `json:"previewRequiredFor,omitempty"`
 	Warnings   []string                   `json:"warnings,omitempty"`
 	Errors     []string                   `json:"errors,omitempty"`
 	Coverage   map[string]int             `json:"realScenariosByFloor,omitempty"`
@@ -228,11 +227,6 @@ func (r *report) summarize(d *definition.Definition) error {
 	}
 	delete(r.Effective, "roles")
 	delete(r.Effective, "source")
-	for _, class := range policy.Classes {
-		if policy.RequiresPreview(class) {
-			r.Mandatory = append(r.Mandatory, class)
-		}
-	}
 	return nil
 }
 
@@ -258,11 +252,11 @@ func (r *report) verify(root string, d *definition.Definition, expects []string)
 	}
 	for i, raw := range expects {
 		spec, hypothetical := strings.CutPrefix(raw, "?")
-		parts := strings.SplitN(spec, ":", 3)
-		if len(parts) != 3 || !slices.Contains(policy.Classes, parts[0]) || (parts[1] != "true" && parts[1] != "false") {
-			return fmt.Errorf("expected CLASS:true|false:PATH[,PATH] for scenario %d", i+1)
+		parts := strings.SplitN(spec, ":", 2)
+		if len(parts) != 2 || !slices.Contains(policy.Classes, parts[0]) {
+			return fmt.Errorf("expected CLASS:PATH[,PATH] for scenario %d", i+1)
 		}
-		files := strings.Split(parts[2], ",")
+		files := strings.Split(parts[1], ",")
 		c, err := estimate(d, files)
 		if err != nil {
 			return err
@@ -288,7 +282,7 @@ func (r *report) verify(root string, d *definition.Definition, expects []string)
 		if !hypothetical && len(x.Missing) == 0 {
 			r.Coverage[c.Floor]++
 		}
-		if len(x.Missing) > 0 || c.Floor != parts[0] || c.Preview != (parts[1] == "true") {
+		if len(x.Missing) > 0 || c.Floor != parts[0] {
 			r.Exceptions = append(r.Exceptions, x)
 		} else {
 			r.Passed++

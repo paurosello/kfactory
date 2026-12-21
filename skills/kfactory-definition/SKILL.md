@@ -10,7 +10,7 @@ repository is read from that repository: three kinds of YAML file under `.kfacto
 default branch. This skill is how to write them for a given repository so that they load, match
 the repository as it really is, and reach the default branch the right way.
 
-Paths below that start with `internal/`, `chart/`, `preview/` or `skills/` are in the kfactory
+Paths below that start with `internal/`, `chart/` or `skills/` are in the kfactory
 checkout, called `$KF` here. The repository being set up is `$REPO`. `kfactory` is the factory's binary
 (`go build -o kfactory .` in `$KF`, or the factory's image, whose entrypoint it is).
 A worked example, the definition of the demo repository, is in
@@ -49,7 +49,7 @@ Find out, from the files and not from guesses:
   timeout.
 - **Mandatory review.** Preserve existing guards. Check for explicit instructions that
   every edit to a file requires a person, even a comment. Leave other paths to the router.
-- **Previews and tests.** Identify preview requirements and real test commands. In a
+- **Tests.** Identify the real test commands. In a
   rules-only workflow compare test discovery with the configured globs.
 - **How to build and test**, and whether an `AGENTS.md` or README says so. The author prompt tells
   the author to read those; a repository that explains its own test command there needs fewer
@@ -76,9 +76,6 @@ errors and several names have limits.
 - `stages`: drop `gate`, `route` or reviewers only when asked to; the reference says what each
   removal changes. The automatic merge route needs at least one reviewer with `security: true`.
   Delete the role file of a role no stage names any more.
-- `labels.preview` and `checks.preview` are also used by the preview cluster's Argo CD manifests
-  (`$KF/preview/applicationset.yaml` and `notifications.yaml`). Leave them alone unless those
-  manifests change with them.
 
 **`policy.yaml`**
 
@@ -87,7 +84,6 @@ errors and several names have limits.
   inventory of security code or dependency files. Keep entries a repository already has. For
   unconditional review, use `protected_paths` to warn the author as well, or `sensitive_paths`
   for routing alone. The factory always protects `.kfactory/**`.
-- `preview_paths`: the deployment files.
 - Without a router, `low.paths`: a small diff entirely within these paths can qualify without a test. Check
   that each pattern covers only files safe to change with little review.
 - Without a router, `low.test_paths`: with `bugfix_needs_test` enabled, a single matching file can qualify a
@@ -161,7 +157,7 @@ For onboarding and policy changes, test the resolved policy, even when it is unc
 Run `kfactory plan --files path1,path2 "$REPO"` with real repository-relative paths.
 Each file counts as one added line. Repeat `--files` to classify independent scenarios in one
 run. Predict the rule floor for each applicable case and
-compare it with the reported floor, reasons and preview requirement.
+compare it with the reported floor and reasons.
 
 - Check `.kfactory/factory.yaml` and explicit review rules. Expect `sensitive`.
 - Compare source alone and with a test. With a router both can get a low floor.
@@ -184,12 +180,11 @@ request, because an author that could change the definition could rewrite its ow
 In the pull request, list what else must exist for the definition to work, since none of it lives
 in these files:
 
-- the five labels of `labels` in the repository;
+- the four labels of `labels` in the repository;
 - branch protection on the default branch requiring every `checks.required` context and one
   approval;
 - the GitHub Apps installed on the repository (created by hand, as the prerequisites in
-  `$KF/chart/kfactory/README.md` describe);
-- for a changed preview label or context, the same change in the preview cluster's manifests.
+  `$KF/chart/kfactory/README.md` describe).
 
 After the merge, the controller sets the commit status `kfactory/definition` on the default
 branch head: `success`, or `failure` with the loader's message. With an invalid definition it

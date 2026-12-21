@@ -65,7 +65,7 @@ func (c *Controller) pullOf(number int) (*ghPull, error) {
 }
 
 // statusApp names the App allowed to write a factory context. External checks
-// and preview contexts have no configured producer here.
+// have no configured producer here.
 func (c *Controller) statusApp(context string) string {
 	switch context {
 	case cDecision, cDefinition:

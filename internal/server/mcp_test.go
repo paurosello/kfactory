@@ -115,8 +115,8 @@ func TestBadArgumentIsAnErrorResult(t *testing.T) {
 		want       string
 	}{
 		{"spec-gate", "ask", map[string]any{}, "Error executing tool ask: invalid arguments: questions: required"},
-		{"router", "set_route", map[string]any{"route_class": "low", "preview": "maybe", "reasons": "r"},
-			"Error executing tool set_route: invalid arguments: preview: must be a boolean"},
+		{"router", "set_route", map[string]any{"route_class": "low", "reasons": 1},
+			"Error executing tool set_route: invalid arguments: reasons: must be a string"},
 		{"acceptance-tester", "post_review", map[string]any{"body": "b", "verdict": "pass",
 			"comments": []any{map[string]any{"path": "a", "line": "x"}}},
 			"Error executing tool post_review: invalid arguments: comments[0].line: must be an integer; comments[0].body: required"},
@@ -131,12 +131,12 @@ func TestBadArgumentIsAnErrorResult(t *testing.T) {
 	}
 }
 
-// Models send booleans as strings and lists as JSON text; both reach the tool.
+// Models send lists as JSON text, which reaches the tool; an argument the tool does not have is ignored.
 func TestLenientArgumentsOverMCP(t *testing.T) {
 	h := newHarness(t)
 	url := mcpServerOf(t, h)
 	a := rpc(t, url, headers("router", ""), "tools/call", map[string]any{"name": "set_route",
-		"arguments": map[string]any{"route_class": "low", "preview": "false", "reasons": "docs"}})
+		"arguments": map[string]any{"route_class": "low", "reasons": "docs", "extra": true}})
 	if text, isErr := toolText(t, a); isErr || !strings.Contains(text, `"accepted": true`) {
 		t.Errorf("set_route: %v %s", isErr, text)
 	}
@@ -148,12 +148,7 @@ func TestLenientArgumentsOverMCP(t *testing.T) {
 }
 
 func TestLaxArgumentParsing(t *testing.T) {
-	setRoute, postReview := toolByName("set_route"), toolByName("post_review")
-	for _, v := range []any{true, "true", "Yes", "1", json.Number("1"), json.Number("1.0")} {
-		if a, msg := validate(setRoute.fields, wp.Obj{{K: "route_class", V: "low"}, {K: "preview", V: v}, {K: "reasons", V: "r"}}); msg != "" || !a.bools["preview"] {
-			t.Errorf("preview %v: %q", v, msg)
-		}
-	}
+	postReview := toolByName("post_review")
 	for _, c := range []struct {
 		line any
 		n    int64
@@ -313,7 +308,7 @@ func TestEndToEndOverMCP(t *testing.T) {
 	authorTok := sign(t, jwt.SigningMethodES256, "ec-1", ecKey, claimsFor(cfg, sid["author"]))
 	expectOK("author", authorTok, "get_task", map[string]any{}, `"branch": "kfactory/issue-7"`)
 	routerTok := sign(t, jwt.SigningMethodRS256, "rsa-1", rsaKey, claimsFor(cfg, sid["router"]))
-	expectOK("router", routerTok, "set_route", map[string]any{"route_class": "low", "preview": false, "reasons": "docs"},
+	expectOK("router", routerTok, "set_route", map[string]any{"route_class": "low", "reasons": "docs"},
 		`"accepted": true`)
 	reviewerTok := sign(t, jwt.SigningMethodRS256, "rsa-1", rsaKey, claimsFor(cfg, sid["acceptance-tester"]))
 	expectOK("acceptance-tester", reviewerTok, "post_review", map[string]any{"body": "Fine.", "verdict": "pass"}, `"status": "posted"`)

@@ -142,7 +142,7 @@ func (o *options) flags(cmd string, errOut io.Writer) *flag.FlagSet {
 	case "onboard":
 		f.BoolVar(&o.json, "json", false, "read-only agent report (offline by default)")
 		f.BoolVar(&o.github, "github", false, "with --json, sample reported checks via gh (read only)")
-		f.Func("expect", "with --json, assert floor:preview:paths (repeatable, prefix with ? for hypothetical paths)", func(s string) error { o.expect = append(o.expect, s); return nil })
+		f.Func("expect", "with --json, assert class:paths (repeatable, prefix with ? for hypothetical paths)", func(s string) error { o.expect = append(o.expect, s); return nil })
 		f.StringVar(&o.find, "find", "", "with --json, search tracked source lines by Go regular expression")
 		f.StringVar(&o.include, "include", "", "repository file glob for --find")
 		f.BoolVar(&o.local, "local", false, "inspect the checkout without GitHub or Kubernetes access")

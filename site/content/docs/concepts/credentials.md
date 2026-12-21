@@ -8,7 +8,7 @@ weight: 50
 No agent holds a GitHub credential. Agents reach GitHub only through the MCP server, behind
 agentgateway, and each call is held to the one issue or pull request of the calling agent.
 
-## Four GitHub Apps
+## Three GitHub Apps
 
 | App | Token | Held by | Used for |
 | --- | --- | --- | --- |
@@ -16,9 +16,8 @@ agentgateway, and each call is held to the one issue or pull request of the call
 | Author | `kfactory-author-token` | the gateway, on `/author/*` | Gate and author tools, the write path |
 | Reviewer | `kfactory-review-token` | the gateway, on `/review/*` | Router and reviewer tools: reviews and their statuses |
 | Merger | in memory only | the controller | `kfactory/decision`, `kfactory/definition`, the approval and the merge |
-| Preview | in the preview cluster only | Argo CD | The preview status |
 
-The controller holds the three factory App keys and mints installation tokens into Secrets
+The controller holds the three App keys and mints installation tokens into Secrets
 every `controller.tokenRefreshSeconds` (tokens live one hour). The Secrets are patched in place
 and never deleted. The merger token never leaves the controller's memory, so no agent can
 reach the merge.

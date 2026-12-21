@@ -19,10 +19,8 @@ labels:                          # each optional; a label left out takes the val
   needsInfo: kfactory:needs-info
   ready: kfactory:ready
   needsHuman: kfactory:needs-human
-  preview: preview               # also in the preview cluster's applicationset.yaml
 checks:
   required: [ci, security-scan]  # exact CI check names
-  preview: argocd/preview        # also in the preview cluster's notifications.yaml
 limits:
   rounds: 3
   checksTimeoutSeconds: 1800
@@ -41,9 +39,8 @@ tooling:                         # optional: images with the project's tools, on
 
 | Key | Rule |
 |---|---|
-| labels | non-empty, one line, at most 50 characters, no comma, all five different |
+| labels | non-empty, one line, at most 50 characters, no comma, all four different |
 | `checks.required` | a list of at most 10 names, each at most 50 characters, no duplicates |
-| `checks.preview` | one name, at most 50 characters |
 | `limits.rounds` | integer, 1 to 10 |
 | `limits.checksTimeoutSeconds` | integer, 60 to 86400 |
 | `limits.replyWaitSeconds` | integer, 0 to 3600 |
@@ -58,7 +55,7 @@ Each appears at most once. `checks` and `decide` are written bare; the others na
 | Left out | What changes |
 |---|---|
 | `gate` | A labelled issue goes straight to the author. The acceptance criteria are the issue body as it was when the first author turn was queued. The `needsInfo` and `ready` labels are not used. |
-| `route` | The class and the preview answer are exactly what the policy rules give; nothing can make them stricter for a particular change. |
+| `route` | The class is exactly what the policy rules give; nothing can make it stricter for a particular change. |
 | `review`, or `review: []` | The change goes from `checks` to `decide` with no review. With no reviewer that has `security: true`, the route is always human. |
 
 `review` lists 0 to 6 reviewers, started together for each pull request head.
@@ -103,8 +100,6 @@ what `kfactory init` writes (it leaves `low.test_paths` commented out).
 protected_paths: []
 sensitive_paths: []
 dependency_manifests: []
-preview_paths:              # a change here always gets a preview deployment
-  - "deploy/**"
 low:
   max_files: 5
   max_lines: 80             # additions plus deletions
@@ -125,8 +120,7 @@ large or empty diffs at normal, and so does a diff that adds a line silencing a 
 scanner finding (`nosec`, `nolint`, `eslint-disable` and the like). The router inspects
 changes across languages and can identify an isolated dependency fix without any path
 list. Automatic patch merges require each security reviewer to submit `verified_patch` for
-the same advisory with sources and an explanation of the vulnerability and fix. Normal,
-sensitive and preview path matches require preview.
+the same advisory with sources and an explanation of the vulnerability and fix.
 
 Without a router, a small diff qualifies for low when all paths match `low.paths`,
 a test path matches or `bugfix_needs_test` is false.
