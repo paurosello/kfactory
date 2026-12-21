@@ -259,8 +259,10 @@ section 6 and 13). An issue with the `needsHuman` label waits except for unfinis
 no new issue starts. A final `kfactory/decision` ends work on that head.
 
 1. `gate` stage present, issue open, `trigger` label, no `ready`, no pull request: gate turn
-   (once per issue and once per newer comment by a person). With `needsInfo` and a newer comment
-   by someone other than the Apps: gate turn (the controller removes `needsInfo` first). A turn
+   (once per issue and once per newer comment by a person). With `needsInfo` and a comment by
+   a person newer than the author App's last comment: gate turn (the controller removes
+   `needsInfo` first). Comments by other bots are ignored: they are no reply and do not hide one
+   (if GitHub gives no `app_slug` for the author App, any bot's comment counts as that App's). A turn
    for a comment waits until that comment is `limits.replyWaitSeconds` old (by its
    `created_at`), so that the person can add further comments; a newer comment restarts the
    wait. No `gate` stage: go to 2 with the `trigger` label alone.

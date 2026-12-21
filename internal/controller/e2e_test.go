@@ -149,6 +149,37 @@ func TestEndToEnd(t *testing.T) {
 		h.assertNoTurnTwice()
 	})
 
+	t.Run("other_bots_neither_reply_nor_hide_a_reply", func(t *testing.T) {
+		h := newHarness(t)
+		w := h.world
+		n := w.newIssue("", "", "")
+		w.specScript = []string{"ask", "ask", "accept"}
+		h.pollUntil(func() bool { return w.hasLabel(n, "kfactory:needs-info") }, 15)
+		// a bot's comment alone answers nothing
+		w.comment(n, "Please sign the CLA.", "cla-check[bot]", true)
+		h.poll(20, 15)
+		if got := len(w.turns("spec-gate")); got != 1 || !w.hasLabel(n, "kfactory:needs-info") {
+			t.Fatalf("a bot's comment was taken for a reply: %d gate turns", got)
+		}
+		// a bot's comment right after the reply does not hide it
+		reply := w.comment(n, "English, please.", "alice", false)
+		w.comment(n, "Synced to TRACKER-12", "tracker-sync[bot]", true)
+		h.pollUntil(func() bool { return len(w.turns("spec-gate")) == 2 }, 15)
+		if text := w.turns("spec-gate")[1].text; !strings.Contains(text, fmt.Sprintf("comment %d", reply.ID)) {
+			t.Error(text)
+		}
+		// the gate asked again: the old reply does not answer the new questions, bot or no bot
+		h.pollUntil(func() bool { return w.hasLabel(n, "kfactory:needs-info") }, 15)
+		w.comment(n, "Synced to TRACKER-12", "tracker-sync[bot]", true)
+		h.poll(20, 15)
+		if got := len(w.turns("spec-gate")); got != 2 || w.hasLabel(n, "kfactory:ready") {
+			t.Fatalf("an old reply was read again: %d gate turns", got)
+		}
+		w.comment(n, "British English.", "alice", false)
+		h.pollUntil(func() bool { return w.hasLabel(n, "kfactory:ready") }, 15)
+		h.assertNoTurnTwice()
+	})
+
 	previewLabelled := func(w *world, n int) func() bool {
 		return func() bool {
 			p := w.prForIssue(n)

@@ -56,7 +56,7 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 		if err != nil {
 			return v, err
 		}
-		v.Reply, v.ReplyAt = personReply(comments)
+		v.Reply, v.ReplyAt = personReply(comments, c.logins["author"])
 	}
 	var author map[string]any
 	for _, agent := range agents {

@@ -105,9 +105,10 @@ func isApp(user any) bool {
 
 // gateDecision is the gate's newest decision comment (questions or acceptance criteria) by the
 // author App's bot when no comment by a person is newer, or nil. The controller starts a gate
-// turn for the issue and then only for a person's comment newer than every App comment, so a
-// decision with no person's comment after it was made in this turn or an earlier one. Without
-// the author App's login, a decision comment by any App counts.
+// turn for the issue and then only for a person's comment newer than every comment of the author
+// App, so a decision with no person's comment after it was made in this turn or an earlier one.
+// Another bot's comment changes nothing. Without the author App's login, a decision comment by
+// any App counts.
 func (s *Server) gateDecision(comments []any) any {
 	var decision any
 	for _, cm := range comments {

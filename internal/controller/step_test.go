@@ -523,14 +523,6 @@ func TestNextStepTable(t *testing.T) {
 		if parseRoute("class=bogus preview=no") != nil || parseRoute("") != nil {
 			t.Error("unreadable routes")
 		}
-		comments := []ghComment{{ID: 1, User: &ghUser{Login: "a"}}, {ID: 2, User: &ghUser{Login: "x[bot]", Type: "Bot"}},
-			{ID: 3, User: &ghUser{Login: "a"}, CreatedAt: "2030-03-17T17:46:40Z"}}
-		if id, at := personReply(comments); id != "3" || at != now0 {
-			t.Error("personReply", id, at)
-		}
-		if id, at := personReply(comments[:2]); id != "" || at != 0 {
-			t.Error("personReply", id, at)
-		}
 		if got := agentName("router", "o/r", 12, headH); got != "router-r-12-hhhhhhh" {
 			t.Error(got)
 		}
@@ -559,4 +551,42 @@ func TestNextStepTable(t *testing.T) {
 			t.Error("reviewPattern")
 		}
 	})
+}
+
+// Only a comment of the factory's own App makes an earlier comment by a person no reply; another
+// bot's comment is neither a reply nor the end of one.
+func TestPersonReply(t *testing.T) {
+	const factory = "kfactory-author[bot]"
+	person := ghComment{ID: 1, User: &ghUser{Login: "alice", Type: "User"}, CreatedAt: "2030-03-17T17:46:40Z"}
+	own := ghComment{ID: 2, User: &ghUser{Login: factory, Type: "Bot"}, CreatedAt: "2030-03-17T17:46:41Z"}
+	other := ghComment{ID: 3, User: &ghUser{Login: "tracker-sync[bot]", Type: "Bot"}, CreatedAt: "2030-03-17T17:46:42Z"}
+	// A bot known only by its type, whose name is the factory's slug, is still another bot.
+	typed := ghComment{ID: 4, User: &ghUser{Login: "kfactory-author", Type: "Bot"}, CreatedAt: "2030-03-17T17:46:43Z"}
+	for _, tc := range []struct {
+		name     string
+		comments []ghComment
+		factory  string
+		want     string
+	}{
+		{"none", nil, factory, ""},
+		{"person after the factory", []ghComment{own, person}, factory, "1"},
+		{"bot after the reply", []ghComment{own, person, other, typed}, factory, "1"},
+		{"bot before the reply", []ghComment{own, other, person}, factory, "1"},
+		{"factory after the reply", []ghComment{person, own}, factory, ""},
+		{"factory, then a bot, after the reply", []ghComment{person, own, other}, factory, ""},
+		{"bot alone", []ghComment{own, other}, factory, ""},
+		{"factory login unknown: factory after the reply", []ghComment{person, own}, "", ""},
+		{"factory login unknown: bot after the reply", []ghComment{own, person, other}, "", ""},
+		{"factory login unknown: person last", []ghComment{own, other, person}, "", "1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wantAt := 0.0
+			if tc.want != "" {
+				wantAt = now0
+			}
+			if id, at := personReply(tc.comments, tc.factory); id != tc.want || at != wantAt {
+				t.Errorf("got %q at %v, want %q at %v", id, at, tc.want, wantAt)
+			}
+		})
+	}
 }
