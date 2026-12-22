@@ -12,4 +12,5 @@ the repository.
    - the sub-issues together miss part of the parent's result
    - one cannot be tested in isolation, or looks too big for a single coding session
    - one relies on something that no sub-issue it waits for provides
-4. Record the result with `kfactory blueprint checked FILE`.
+4. Record it with `kfactory blueprint checked --finding "TEXT" FILE`, one `--finding` per problem.
+   Leave the flag out only when there are none.

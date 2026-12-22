@@ -97,7 +97,17 @@ func TestSkills(t *testing.T) {
 	if err != nil || len(skills) != 2 {
 		t.Fatal(skills, err)
 	}
-	commands := []string{"kfactory blueprint open FILE", "kfactory blueprint checked FILE"}
+	commands := []string{"kfactory blueprint open FILE", `kfactory blueprint checked --finding "TEXT" FILE`,
+		"kfactory blueprint send FILE", "kfactory llm commands blueprint"}
+	// Without the flag the command records "ready", problems or not.
+	if !strings.Contains(skills["check/SKILL.md"], `checked --finding "TEXT" FILE`) {
+		t.Error("the check skill does not record its findings")
+	}
+	for _, outcome := range []string{"`outcome: changes`", "`outcome: sent`", "in the background"} {
+		if !strings.Contains(skills["blueprint/SKILL.md"], outcome) {
+			t.Errorf("the blueprint skill does not mention %s", outcome)
+		}
+	}
 	for _, skill := range []string{"blueprint", "check"} {
 		text := skills[skill+"/SKILL.md"]
 		m := frontMatter.FindStringSubmatch(text)
