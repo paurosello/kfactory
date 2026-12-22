@@ -144,6 +144,8 @@ footer { margin: 22px 0 }
 .run strong a { color: var(--ink) }
 .run .details { margin-top: 5px }
 .run .meta { font-size: 13px }
+.sub-issues { margin: 0 0 14px 21px; border-left: 2px solid var(--line) }
+.sub-issues .run { padding: 12px 21px }
 .access { border-top: 1px solid var(--line); padding: 10px 18px }
 .summary { margin-top: 9px; font-size: 13px }
 .summary-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }

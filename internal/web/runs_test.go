@@ -9,6 +9,18 @@ import (
 	"github.com/paurosello/kfactory/internal/tui"
 )
 
+func TestSubIssueProjection(t *testing.T) {
+	run := runs.Run{Spec: runs.Spec{Repository: "example/shop", Issue: 14}, Status: runs.Status{
+		Phase: "Waiting", Reason: "WaitingForDependencies", Parent: 12, WaitsFor: []int{13, 15}}}
+	run.Name = "shop-14"
+	d := dashboard{}
+	d.update(tui.Snapshot{Runs: []runs.Run{run}}, "")
+	data, err := json.Marshal(d)
+	if err != nil || !strings.Contains(string(data), `"parent":12,"waitsFor":[13,15]`) {
+		t.Fatalf("sub-issue fields: %s %v", data, err)
+	}
+}
+
 func TestRunProjection(t *testing.T) {
 	const repo = "example/shop"
 	active := runs.Run{Spec: runs.Spec{Repository: repo, Issue: 12}, Status: runs.Status{Phase: "NeedsHuman", Head: "abcdef1", PullRequest: 16, Round: 3, LastTransitionAt: "2026-03-03T11:00:00Z"}}

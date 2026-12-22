@@ -88,9 +88,48 @@ function runTone(phase) {
   return "idle";
 }
 
+// The reasons of an issue that waits its turn in a feature.
+function reasonText(run) {
+  const numbers = (run.waitsFor || []).map(n => "#" + n).join(", ");
+  switch (run.reason) {
+  case "WaitingForDependencies": return "waiting for " + (numbers || "other issues");
+  case "WaitingForParent": return "waiting for the parent issue" + (run.parent ? " #" + run.parent : "");
+  case "WaitingForSlot": return "waiting for another sub-issue to finish";
+  case "WaitingForSubIssues": return "waiting for its sub-issues" + (numbers ? " " + numbers : "");
+  }
+  return run.reason && phaseText(run.reason);
+}
+
+function parentLink(base, run) {
+  return el("div", "details", "Sub-issue of ", link(base + "/issues/" + run.parent, "#" + run.parent));
+}
+
+// One entry per run, with the runs of sub-issues under the latest run of their parent. The order
+// of the runs is kept: an entry stands where its latest change stands. A sub-issue whose parent is
+// not among the runs is an entry of its own.
+function groupRuns(runs) {
+  const latest = new Map();
+  for (const run of runs) {
+    if (!run.parent && !latest.has(run.issue)) latest.set(run.issue, {run, children: []});
+  }
+  const entries = new Set();
+  for (const run of runs) {
+    const parent = latest.get(run.parent);
+    const own = latest.get(run.issue);
+    if (run.parent && parent) {
+      parent.children.push(run);
+      entries.add(parent);
+    } else {
+      entries.add(own?.run === run ? own : {run, children: []});
+    }
+  }
+  for (const entry of entries) entry.children.sort((a, b) => a.issue - b.issue);
+  return [...entries];
+}
+
 function runSummary(run) {
   const box = el("div", "summary");
-  const parts = [run.stage, run.reason && phaseText(run.reason), run.classification,
+  const parts = [run.stage, reasonText(run), run.classification,
     run.decision && (run.decision.route + (run.decision.ready ? " · ready" : " · not ready"))];
   box.append(el("div", "summary-line", el("span", "pill " + runTone(run.phase),
     phaseText(run.phase)), parts.filter(Boolean).join(" · ")));
@@ -114,10 +153,12 @@ function renderRuns() {
     if (phase === "Active" ? r.completedAt || ["Merged", "Closed"].includes(r.phase) :
       phase && phase !== r.phase) return false;
     return [r.title, r.id, r.head, r.mergeSHA, r.stage, r.reason, r.classification,
-      r.pullRequest && "PR #" + r.pullRequest, issueName(r.issue)]
+      reasonText(r), r.pullRequest && "PR #" + r.pullRequest, issueName(r.issue),
+      r.parent && "Sub-issue of #" + r.parent]
       .filter(Boolean).join(" ").toLowerCase().includes(q);
   });
-  const pages = Math.max(1, Math.ceil(runs.length / pageSize));
+  const entries = groupRuns(runs);
+  const pages = Math.max(1, Math.ceil(entries.length / pageSize));
   page = Math.min(page, pages);
   $("page").textContent = "Page " + page + " of " + pages;
   $("newer").disabled = page <= 1;
@@ -131,13 +172,14 @@ function renderRuns() {
   if (!repo) return;
   const base = repo.url;
   $("source").replaceChildren(link(base, repo.name));
-  for (const run of runs.slice((page - 1) * pageSize, page * pageSize)) {
+  const row = (run, nested) => {
     const pr = base + "/pull/" + run.pullRequest;
     const commit = (sha, label) => /^[0-9a-f]{7,64}$/i.test(sha) ?
       link(base + "/commit/" + sha, label + " " + sha.slice(0, 7)) : null;
-    list.append(el("article", "run",
+    return el("article", "run",
       el("div", "", el("strong", "", link(base + "/issues/" + run.issue,
         issueName(run.issue) + (run.title ? " · " + run.title : ""))),
+        run.parent && !nested ? parentLink(base, run) : null,
         runSummary(run),
         el("div", "details mono", run.id, run.round ? " · Round " + run.round : "")),
       el("div", "meta",
@@ -145,7 +187,15 @@ function renderRuns() {
         run.pullRequest ? link(pr + "/checks", "Checks") : null,
         run.pullRequest ? link(pr + "/files", "Files") : null,
         commit(run.head, "Head"), commit(run.mergeSHA, "Merge"),
-        commit(run.definitionSHA, "Definition"))));
+        commit(run.definitionSHA, "Definition")));
+  };
+  for (const {run, children} of entries.slice((page - 1) * pageSize, page * pageSize)) {
+    list.append(row(run));
+    if (!children.length) continue;
+    const group = el("div", "sub-issues", ...children.map(child => row(child, true)));
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "Sub-issues of " + issueName(run.issue));
+    list.append(group);
   }
   if (!runs.length && !state.runsUnavailable) {
     list.append(empty(q || phase ? "No matching runs." : "No runs recorded for this repository."));
@@ -213,6 +263,7 @@ function dashboard() {
   if (run) {
     const title = workflow.querySelector(".title");
     if (run.title) title.append(el("strong", "", run.title));
+    if (run.parent) title.append(parentLink(repo.url, run));
     title.append(runSummary(run));
   }
   const flow = el("div", "flow");
