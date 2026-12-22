@@ -19,6 +19,7 @@ uncommitted changes included; the controller reads the default branch on GitHub.
 | [`plan`](#plan) | Simulate routing for files, a diff or an issue's pull request |
 | [`explain`](#explain) | Estimate the current stage of an issue |
 | [`onboard`](#onboard) | Preview repository setup and optionally create labels |
+| [`blueprint`](#blueprint) | Preview planned issues in the browser and create them on GitHub |
 | [`web`](#web) | Watch live Agent activity in a read-only browser dashboard |
 | [`tui`](#tui) | Read-only terminal UI for a cluster |
 | [`controller`](#controller-and-mcp-server) | Run the reconciler |
@@ -175,6 +176,108 @@ proposes the starter `factory.yaml`; create the files with `kfactory init`.
   masking missing protection. Prefix the specification with `?` for a hypothetical change.
   Missing real paths and mismatched classes return exit 1
   with the exceptions. The report counts passed cases and shows actual floors for real scenarios, including zero counts. Use `plan` for full individual reasons.
+
+## blueprint
+
+```sh
+kfactory blueprint checked [--finding TEXT]... FILE
+kfactory blueprint show [--root DIR] FILE
+kfactory blueprint open [--root DIR] [--port N] [--no-browser] FILE
+kfactory blueprint send [--root DIR] FILE
+```
+
+A blueprint is a file with one issue, or a feature and the issues it splits into. An assistant
+writes it, you read it in the browser, and the command creates the issues on GitHub with your own
+signed-in `gh`. It needs no cluster access.
+
+| Action | What it does |
+| --- | --- |
+| `checked` | Records the result of a check against the issue spec: ready, or one finding for each `--finding` |
+| `show` | Prints the blueprint, its check and its warnings. Changes nothing |
+| `open` | Serves the preview page and waits for your answer: ask for changes, or send |
+| `send` | Creates the issues without a preview |
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--root` | `.` | The checkout whose `.kfactory/` gives the trigger label and the warnings |
+| `--port` | `8090` | First port to try for the page. The next free one is used when it is busy |
+| `--no-browser` | off | Only print the address of the page |
+| `--finding` | none | One finding of the check. Repeat for more |
+
+### Blueprint file
+
+```yaml
+version: 1
+repository: example-org/shop
+feature:                    # only for a split plan
+  title: Let customers export their orders
+  body: |
+    Customers get a file of all their orders.
+issues:
+  - id: store
+    title: Store export jobs
+    body: |
+      Every export has a customer and a status.
+  - id: csv
+    title: Build the CSV file for an export
+    waitsFor: [store]
+    body: |
+      One row per order.
+```
+
+Without `feature` there is exactly one issue. With it there are 1 to 100, which become sub-issues of
+the feature. An `id` has up to 40 lowercase letters, digits and hyphens. A title has at most 256
+characters and a body at most 65,336: GitHub's limit less room for a marker. `waitsFor` names other
+ids and cannot form a cycle. Unknown keys are errors.
+
+Sending adds `sendId`, a `number` on the feature and on each issue, and `sent: true` at the end.
+Leave these alone. Comments and layout stay.
+
+The check is kept beside the blueprint in `FILE.check.json` with a hash of the content. When the
+content changes, the check no longer counts and the blueprint shows as not checked.
+
+### Preview
+
+`open` prints `blueprint: URL` and blocks until you answer on the page or press Ctrl+C. An assistant
+whose commands have a time limit should run it in the background. The page reads the file again on
+every load. The answer is printed on standard output:
+
+```text
+outcome: changes
+<your note, one or more lines>
+```
+
+```text
+outcome: sent
+parent #41 https://github.com/example-org/shop/issues/41
+store #42 https://github.com/example-org/shop/issues/42
+csv #43 https://github.com/example-org/shop/issues/43
+```
+
+A single issue prints one line that starts with its id. `send` prints the second form too. Progress,
+warnings and errors go to standard error. The exit code is 0 after an answer, 1 after an error or
+when `open` is stopped without one, and 2 for wrong usage. `checked` prints `check: ready` or
+`check: N findings`.
+
+The server listens on 127.0.0.1 only. Its address holds a random token, and it refuses requests with
+another host name or from another site. Send is refused when the file changed since the page was
+loaded. Do not share the address while the page is open: whoever can reach it can send the blueprint.
+
+### Sending
+
+The issues are created first, without labels. Then come the sub-issue links, then what each issue
+waits for, and last the trigger label on the parent or the single issue. The factory therefore never
+starts on half a plan. The label is `github.labels.trigger` of the checkout when its Git remote is
+the blueprint's repository, else `kfactory`.
+
+Your GitHub account needs permission to set labels in the repository (triage or higher). When
+sending stops halfway, send again: the command reads what exists and continues, without creating
+anything twice. It finds an issue whose creation was never confirmed by a hidden comment at the end
+of each issue's text. An issue created earlier keeps its text, even if you changed the file since.
+
+Warnings appear on the page and in `show`. They cover a missing issue spec and, for a split plan, a
+factory that does not list `features` or is not ready for feature branches. The checkout cannot show
+whether the operator turned on `features.enabled`, so check that before you send a split plan.
 
 ## web
 

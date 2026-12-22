@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/paurosello/kfactory/internal/blueprint"
 	"github.com/paurosello/kfactory/internal/configcmd"
 	"github.com/paurosello/kfactory/internal/controller"
 	"github.com/paurosello/kfactory/internal/onboard"
@@ -36,6 +37,7 @@ func commands() []command {
 		{"validate", "[--hints] [root]", "check the local repository definition", nil, func(a []string) int { return validate.Main(a, os.Stdout, os.Stderr) }},
 		{"tui", "[flags]", "inspect a cluster in the read-only terminal UI", tui.Flags, tui.Main},
 		{"web", "[flags]", "watch live Agent activity in a read-only browser dashboard", web.Flags, web.Main},
+		{"blueprint", blueprint.Usage, "open, show, send or record a check of a blueprint of issues", blueprint.Flags, func(a []string) int { return blueprint.Main(a, os.Stdout, os.Stderr) }},
 		{"config resolve", "[root]", "print the resolved local configuration", nil, func(a []string) int { return configcmd.Main(a, os.Stdout, os.Stderr) }},
 		{"version", "", "print the version", nil, func([]string) int { fmt.Println(version); return 0 }},
 		{"llm", "[topic] [--json]", "explore embedded documentation and commands offline", nil, func(a []string) int { return guide(a, os.Stdout, os.Stderr) }},

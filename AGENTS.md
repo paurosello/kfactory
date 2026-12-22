@@ -5,7 +5,7 @@ For installation, registration and upgrades use [OPERATE.md](OPERATE.md).
 
 kfactory is a proof-of-concept software factory on kagent OSS, built as one Go binary, `kfactory`,
 with the subcommands `controller`, `mcp-server`, `validate`, `tui`, `web`, `config resolve`,
-`version`, `llm`, `init`, `doctor`, `plan`, `explain` and `onboard`. Where each part lives:
+`version`, `llm`, `init`, `doctor`, `plan`, `explain`, `onboard` and `blueprint`. Where each part lives:
 
 - `main.go`: the binary's entry point; it parses the subcommand and calls the package that runs it.
 - `guide.go`: `kfactory llm`, the offline reader of the documents that `llms.txt` indexes and of
@@ -27,6 +27,8 @@ with the subcommands `controller`, `mcp-server`, `validate`, `tui`, `web`, `conf
 - `internal/configcmd/`: `kfactory config resolve`, the resolved local definition.
 - `internal/onboard/`: `kfactory init`, `doctor`, `plan`, `explain` and `onboard`, including the
   `onboard --json` report for coding agents and its schemas.
+- `internal/blueprint/`: `kfactory blueprint`, which shows a file of planned issues on a local page
+  and creates them with the user's own `gh`; the page is embedded from `static/`.
 - `internal/tui/`: `kfactory tui`, the read-only terminal UI (see its `README.md`).
 - `internal/web/`: `kfactory web`, the read-only browser dashboard (see its `README.md`); the page
   it serves is embedded from `static/`.

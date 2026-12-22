@@ -104,6 +104,8 @@ internal/server/                     the MCP server and the /author/change endpo
 internal/writepath/                  turns a submitted change into a commit through GitHub's API
 internal/validate/                   the check of a repository's .kfactory/ files (kfactory validate [--hints] [root])
 internal/configcmd/                  kfactory config resolve [root]
+internal/blueprint/                  kfactory blueprint: the file of issues to create, its local preview page
+                                     and its sending to GitHub with the user's own gh
 internal/onboard/                    kfactory init, doctor, plan, explain and onboard
 internal/catalog/                    the llms.txt index reader; generate/ writes sources_gen.go
 internal/runs/                       shared KFactoryRun API and paged reads

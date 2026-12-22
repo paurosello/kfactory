@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blueprint for {{.Repository}}</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body data-hash="{{.Hash}}">
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" fill="#123932" rx="8"/>
+          <path fill="#fff" d="M6 24V13l7 4v-5l7 4V8h5v16z"/>
+          <path stroke="#123932" stroke-width="2" d="M9 21h3m2 0h3m2 0h3"/>
+          <path stroke="#46e6bf" stroke-width="2" d="M20 6h5"/>
+        </svg>
+        kfactory Studio
+      </div>
+      <span class="context">Blueprint for {{.Repository}}</span>
+      <span class="pill {{.Check.State}}">{{.Check}}</span>
+    </div>
+  </header>
+  <main class="wrap">
+    {{- if .Parent}}
+    <h1>{{.Parent.Title}}</h1>
+    {{- end}}
+    {{- if .Warnings}}
+    <ul id="warnings">{{range .Warnings}}<li>{{.}}</li>{{end}}</ul>
+    {{- end}}
+    <div class="panel">
+      {{- with .Graph}}
+      <div class="graph" tabindex="-1">
+        <svg width="{{.Width}}" height="{{.Height}}" viewBox="0 0 {{.Width}} {{.Height}}" role="group" aria-label="What waits for what">
+          <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>
+          <g class="edges">{{range .Edges}}<path d="{{.}}" marker-end="url(#arrow)"/>{{end}}</g>
+          {{- range $.Issues}}
+          <g class="node" role="button" tabindex="0" data-show="{{.Key}}" aria-pressed="{{.Chosen}}" transform="translate({{.X}} {{.Y}})">
+            <title>{{.Name}} {{.Title}}</title>
+            <rect width="200" height="58" rx="9"/>
+            <text x="14" y="25">{{.Name}}&#160; {{.Short}}</text>
+            <text class="small" x="14" y="44">{{if .Waits}}waits for {{.Waits}}{{else}}no blockers{{end}}</text>
+          </g>
+          {{- end}}
+          <g class="final" transform="translate({{.Final.X}} {{.Final.Y}})">
+            <rect width="200" height="58" rx="9"/>
+            <text x="14" y="25">One pull request</text>
+            <text class="small" x="14" y="44">your merge rules</text>
+          </g>
+        </svg>
+      </div>
+      {{- end}}
+      <div class="columns">
+        <aside>
+          <h2>{{.Heading}}</h2>
+          <ul class="checks">
+            {{- range .Items}}
+            <li class="{{.Class}}">{{.Text}}</li>
+            {{- end}}
+          </ul>
+          {{- if .Parent}}
+          <h2>Issues</h2>
+          <div class="list">
+            <button data-show="{{.Parent.Key}}" aria-pressed="false"><b>Parent</b> {{.Parent.Title}}</button>
+            {{- range .Issues}}
+            <button data-show="{{.Key}}" aria-pressed="{{.Chosen}}"><b>{{.Name}}</b> {{.Title}}</button>
+            {{- end}}
+          </div>
+          {{- end}}
+        </aside>
+        <div class="text">
+          {{- with .Parent}}
+          <article id="{{.Key}}" class="folded">
+            <p class="overline">Parent issue{{if .Number}} · #{{.Number}}{{end}}</p>
+            <h2 class="title">{{.Title}}</h2>
+            <div class="markdown">{{.Body}}</div>
+          </article>
+          {{- end}}
+          {{- range .Issues}}
+          <article id="{{.Key}}"{{if not .Chosen}} class="folded"{{end}}>
+            {{- if $.Parent}}
+            <p class="overline">Selected: {{.Name}}{{if .Number}} · #{{.Number}}{{end}}{{if .Waits}} · waits for {{.Waits}}{{end}}</p>
+            {{- else if .Number}}
+            <p class="overline">#{{.Number}}</p>
+            {{- end}}
+            <h2 class="title">{{.Title}}</h2>
+            <div class="markdown">{{.Body}}</div>
+          </article>
+          {{- end}}
+        </div>
+      </div>
+      <form id="changes" hidden>
+        <label for="note">What should change?</label>
+        <textarea id="note" rows="4" maxlength="8000" required></textarea>
+        <div class="buttons"><button type="button" id="cancel">Cancel</button><button class="go">Send to your assistant</button></div>
+      </form>
+      <div class="foot" id="foot">
+        <span>{{.Footer}}</span>
+        <div class="buttons"><button id="ask">Ask for changes</button><button id="send" class="go">Send to the factory</button></div>
+      </div>
+      <div id="result" role="status" aria-live="polite" tabindex="-1" hidden></div>
+    </div>
+    <noscript><p id="noscript">Enable JavaScript to answer here, or use <code>kfactory blueprint send</code>.</p></noscript>
+  </main>
+</body>
+</html>
