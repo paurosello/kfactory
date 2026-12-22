@@ -5,6 +5,7 @@
 !LICENSE
 !*.go
 !internal
+!plugins
 !llms.txt
 !docs/install-cli.md
 !ONBOARD.md

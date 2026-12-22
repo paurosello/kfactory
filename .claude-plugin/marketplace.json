@@ -1,0 +1,14 @@
+{
+  "name": "kfactory",
+  "description": "Plugins for the kfactory software factory.",
+  "owner": {
+    "name": "kfactory"
+  },
+  "plugins": [
+    {
+      "name": "kfactory-studio",
+      "source": "./plugins/kfactory-studio",
+      "description": "Turn an idea into a checked blueprint and send it to a kfactory software factory as GitHub issues."
+    }
+  ]
+}

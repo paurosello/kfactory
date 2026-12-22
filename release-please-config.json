@@ -10,6 +10,16 @@
         {
           "type": "generic",
           "path": "chart/kfactory/Chart.yaml"
+        },
+        {
+          "type": "json",
+          "path": "plugins/kfactory-studio/.claude-plugin/plugin.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "plugins/kfactory-studio/.codex-plugin/plugin.json",
+          "jsonpath": "$.version"
         }
       ]
     }
