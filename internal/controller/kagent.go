@@ -180,7 +180,7 @@ func createSessionRequest(namespace, agent, requestID string) []byte {
 	return append(field(5, ref), fieldString(3, requestID)...)
 }
 
-// deleteSessionRequest is DeleteSessionRequest {string session_id = 1; bool force = 2}. Forced, as kreview.
+// deleteSessionRequest is DeleteSessionRequest {string session_id = 1; bool force = 2}. Deletion is forced.
 func deleteSessionRequest(sessionID string) []byte {
 	return append(fieldString(1, sessionID), boolField(2, true)...)
 }

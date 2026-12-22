@@ -126,7 +126,7 @@ func (cmp compare) mergeBaseSHA() string {
 	return cmp.MergeBaseCommit.SHA
 }
 
-// mergeBase is the merge base and workspace depth of a pull request, as kreview.
+// mergeBase is the merge base and workspace depth of a pull request.
 func (c *Controller) mergeBase(pr *PRView) (string, int, error) {
 	var cmp compare
 	if err := c.github("GET", fmt.Sprintf("/repos/%s/compare/%s...%s", c.cfg.Repo, pr.Base, pr.Head), nil, "", &cmp); err != nil {

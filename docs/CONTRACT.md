@@ -75,7 +75,7 @@ Everything two parts of kfactory must agree on.
 | Part | Choice | Why |
 |---|---|---|
 | Orchestration (issue to merge) | **Ours**: one controller, state on Agents and on GitHub | Nothing found runs on kagent with agents that hold no token |
-| Agent tools and scope | **Ours**: one MCP server behind agentgateway, as in kreview 0.3.0 | Stock GitHub MCP servers cannot be held to one issue or pull request |
+| Agent tools and scope | **Ours**: one MCP server behind agentgateway | Stock GitHub MCP servers cannot be held to one issue or pull request |
 | Writing the commit | **GitHub's API** (GraphQL `createCommitOnBranch` for submissions, REST Git data for conflict resolutions), called by our server | No Git protocol in the sandbox, no `git` binary in the server image |
 | Enforcing the merge gate | **GitHub branch protection**: required status checks and one approval | GitHub refuses a merge that does not meet them; we do not re-implement that |
 | Does the change fix the advisory? | Security reviewers inspect the checkout and authoritative sources | Every security reviewer must attest to the same advisory on this head |
@@ -151,11 +151,12 @@ A definition may omit routing for policy alone.
 | `gate` | `<role>-<repo>-<issue>` | one Agent per issue; each turn on the same session (a retry opens a new one) | default branch head when the Agent is made, depth 1 | `kfactory-author` |
 | `author` | `<role>-<repo>-<issue>` | one Agent per issue, recreated for the next revision after a base conflict resolution | round 1: default branch head when the Agent is made, depth 1. A new session in round 2 or later: the head of `kfactory/issue-<n>`, depth 1 | `kfactory-author` |
 | `router` | `<role>-<repo>-<pr>-<sha7>` | new Agent per pull request head | none | `kfactory-review` |
-| `reviewer` | `<role>-<repo>-<pr>-<sha7>` | new Agent per pull request head, one per role of the `review` stage | head, deep enough for the merge base, as kreview | `kfactory-review` |
+| `reviewer` | `<role>-<repo>-<pr>-<sha7>` | new Agent per pull request head, one per role of the `review` stage | head, deep enough for the merge base | `kfactory-review` |
 
 By default each Agent gets `spec.template.inline` from its role file (the
-prompt, the ModelConfig its `model` names, the RemoteMCPServer of its kind). Names follow
-kreview's `agent_name` rules (63 characters, a hash when the repository name had to be changed).
+prompt, the ModelConfig its `model` names, the RemoteMCPServer of its kind). Agent names are at most 63 characters.
+If the repository name needs normalization or truncation, its segment ends with the first six
+hex digits of the SHA-256 hash of `owner/name`.
 Section 13 describes platform AgentTemplate references.
 Default Harness name: `kfactory`. Inline ModelConfigs: `kfactory-model` (`model: default`) and
 `kfactory-security-model` (`model: security`; may point at a different model; defaults to the same).
@@ -183,7 +184,7 @@ and the project's offline build and test dependencies.
 
 Labels: `app.kubernetes.io/name=kfactory`, `kfactory.dev/role` (the role name),
 `kfactory.dev/kind` (`gate`, `author`, `router` or `reviewer`; an Agent without it is not
-handled by the controller and is denied every tool), `kfactory.dev/repo-key` (as kreview),
+handled by the controller and is denied every tool), `kfactory.dev/repo-key` (first 12 hex digits of the SHA-256 hash of `owner/name`),
 `kfactory.dev/issue` (number), `kfactory.dev/pr-number` (when there is one),
 `kfactory.dev/head` (40 hex; kinds `router` and `reviewer` only), `kfactory.dev/session-id`.
 
@@ -200,12 +201,12 @@ of a sub-issue: its feature branch, `kfactory/issue-<parent>`), `kfactory.dev/fe
 Agent of a parent built from its sub-issues), `kfactory.dev/definition` (the default branch sha of the
 definition the Agent was made from, or `unknown`).
 
-Per-Agent phases, as kreview: `Pending`, `Ready`, `SessionOpen`, `TurnSent`, then `Idle` for the
+Per-Agent phases: `Pending`, `Ready`, `SessionOpen`, `TurnSent`, then `Idle` for the
 kinds `gate` and `author` (waiting for the next turn) or `Done` for `router` and `reviewer`, or
 `Failed`.
 
-The MCP server serves a session only if its Agent carries the session-id label, exactly as
-kreview does; a retry replaces the label.
+The MCP server serves a session only if its Agent carries the session-id label.
+A retry replaces the label.
 
 ## 6. State on GitHub
 
@@ -319,7 +320,7 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
    and the pull request is still open, ask a person to finish it. Never replay approval
    or merge. A closed pull request goes straight to cleanup even if a prefix remains.
 8. Pull request merged or closed, or issue closed: delete every Agent of the issue, sessions
-   first (kreview's order).
+   first.
 
 An Agent that is `Failed` (its attempts used up, or not Ready in time) also hands the issue to a
 person: the hand-off comment, then `needsHuman`.
@@ -329,7 +330,7 @@ request id is `kfactory-<agent>-<agent uid>-<turn>-a<attempt>`, so an Agent dele
 again under the same name (a person retrying a failed step) opens new sessions on its new
 template and model, never the sessions of the Agent it replaces.
 
-Per-head Agents of a head the pull request moved away from are deleted, as in kreview. A send
+Per-head Agents of a head the pull request moved away from are deleted. A send
 while a turn is active is refused by kagent: the controller never sends a turn to a session
 whose Agent is in `TurnSent`. If a send is refused anyway (reason `KAGENT_TURN_ACTIVE`, for
 example when the `TurnSent` patch of an accepted send was lost), the Agent stays in `SessionOpen`
@@ -563,7 +564,7 @@ and allows the local gateway on TCP `gateway.port` plus `networkPolicy.workerEgr
 Both switches default to false. Each enabled selector requires a nonempty label map.
 See [network isolation](../chart/kfactory/README.md#network-isolation) for enforcement limits.
 
-Identity is kreview's: the server verifies the Actor JWT itself (audience `kfactory-mcp`), maps
+The server verifies the Actor JWT itself (audience `kfactory-mcp`), maps
 its subject to the Agent with that session-id label, and reads the kind (`kfactory.dev/kind`) and
 the role name (`kfactory.dev/role`) from the Agent. A tool called by a kind that does not own it
 is denied, whatever route it came in on; an Agent without a kind label is denied every tool. No
@@ -585,10 +586,10 @@ on HTTP); there are no built-in rules to fall back to.
 | `get_feedback` | author | none | for the current head: failed checks (name, summary, log tail capped; for a GitHub Actions job whose check run has no output, the summary names its failed steps and the log tail is its log up to the last `##[error]` line, read with the author App's Actions read; refused or failed, the check keeps empty fields) and each review of a role in the current `review` stage (profile, verdict, body, inline comments) |
 | `resolve_base` | author | `resolutions: object` | Conflict rounds only. Map each path in `get_feedback.base_conflicts.files` to its full merged text. Returns `commit` and `round`. |
 | `decline` | author | `reason: str` | rounds 2 and later only: pull request comment `**kfactory author: no change in round <N>**`, a blank line, the reason (at most 2000 characters); once per round |
-| `get_pr` | router, reviewer | none | kreview's `get_pr` plus the issue, the accepted criteria, the caller's profile (its role name), and for the router the policy floor, patches and previous paths. Security reviewers receive `security_patch` for their head. Adds `parent` or `sub_issues` (below). |
+| `get_pr` | router, reviewer | none | Returns PR metadata, changed files, commentable lines, review scope, previous comments, issue, accepted criteria and role. The router also receives the policy floor, patches and previous paths. Security reviewers receive `security_patch` for their head. Adds `parent` or `sub_issues` (below). |
 | `set_route` | router | `route_class: str`, `reasons: str` | `policy.accept_route` with the definition's policy; sets `kfactory/route`; one per head |
 | `read_security_source` | current security reviewer | `url: str` | Anonymous HTTPS GET of a public record. Returns `url` and `untrusted_record`. |
-| `post_review` | reviewer | `body: str`, `verdict: "pass" \| "changes"`, `comments`, optional `verified_patch` | kreview's `post_review` (event forced to COMMENT) plus the status `kfactory/<role>`; one per head and role; refused for a role not in the current `review` stage |
+| `post_review` | reviewer | `body: str`, `verdict: "pass" \| "changes"`, `comments`, optional `verified_patch` | Posts a COMMENT review and sets `kfactory/<role>`; one per head and role; refused for a role not in the current `review` stage |
 
 Each inline comment needs a path, body and line on the new side of the diff. Use an integer
 for `line`. Decimal strings and numbers such as `"12"` and `12.0` also work when the value is
@@ -725,7 +726,7 @@ two in step.
 ## 11. Credentials
 
 Three GitHub Apps. The controller holds all three keys and mints hourly tokens
-into Secrets, patched and never deleted, as in kreview. The author, reviewer and merger Apps each check
+into Secrets, patched and never deleted. The author, reviewer and merger Apps each check
 `GET /repos/{owner}/{repo}/installation` before minting. Only repositories accessible
 to all three share the five tokens and receive controller passes. No token is minted for
 an empty list. Partial coverage is retried after at most 300 seconds plus polling delay.
