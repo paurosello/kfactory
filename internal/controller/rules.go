@@ -104,6 +104,6 @@ func classify(d *Def, files []ghFile) (policy.Classification, error) {
 }
 
 // executeMerge is merge.execute: approve and merge at head with the merger token, squash.
-func executeMerge(call func(method, path string, body any) (int, map[string]any, error), repo string, number int, head string) (merge.Result, error) {
-	return merge.Execute(merge.GitHub(call), repo, number, head)
+func executeMerge(call func(method, path string, body any) (int, map[string]any, error), repo string, number int, head string, commit merge.Commit) (merge.Result, error) {
+	return merge.Execute(merge.GitHub(call), repo, number, head, commit)
 }

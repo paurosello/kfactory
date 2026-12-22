@@ -45,7 +45,8 @@ The chart refuses any other class. A repository cannot switch the automatic rout
 in the install only.
 
 On the automatic route the merger App approves the pull request and merges it, passing the
-head SHA so GitHub refuses if the head moved. A refusal is never retried. If the branch is
+head SHA so GitHub refuses if the head moved. The merge is a squash, titled with the pull
+request's title. A refusal is never retried. If the branch is
 behind, the controller updates it from the base. Clean updates cost no round. Conflicts use
 the next author round. The author can resolve overlapping text edits or decline for a person
 to take over. Each new head starts again at the route step. Branch protection still applies to the factory's merge.

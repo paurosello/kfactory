@@ -277,6 +277,8 @@ type answer struct {
 	body   map[string]any
 }
 
+var squash = Commit{Title: "Add a greeting (#7)", Body: "Issue: #1"}
+
 type fakeGitHub struct {
 	answers []answer
 	calls   []call
@@ -292,7 +294,7 @@ func (f *fakeGitHub) call(method, path string, body any) (int, map[string]any, e
 func TestApprovesThenMerges(t *testing.T) {
 	gh := &fakeGitHub{answers: []answer{{200, map[string]any{"id": 1}},
 		{200, map[string]any{"sha": strings.Repeat("m", 40), "merged": true, "message": "Pull Request successfully merged"}}}}
-	r, err := Execute(gh.call, "o/r", 7, head)
+	r, err := Execute(gh.call, "o/r", 7, head, squash)
 	if err != nil || r != (Result{Merged: true, Status: 200, Message: "Pull Request successfully merged"}) {
 		t.Fatalf("%+v %v", r, err)
 	}
@@ -301,7 +303,7 @@ func TestApprovesThenMerges(t *testing.T) {
 	if c0.method != "POST" || c0.path != "/repos/o/r/pulls/7/reviews" || body["event"] != "APPROVE" || body["commit_id"] != head {
 		t.Errorf("%+v", c0)
 	}
-	if want := (call{"PUT", "/repos/o/r/pulls/7/merge", map[string]any{"sha": head, "merge_method": "squash"}}); !reflect.DeepEqual(gh.calls[1], want) {
+	if want := (call{"PUT", "/repos/o/r/pulls/7/merge", map[string]any{"sha": head, "merge_method": "squash", "commit_title": "Add a greeting (#7)", "commit_message": "Issue: #1"}}); !reflect.DeepEqual(gh.calls[1], want) {
 		t.Errorf("%+v", gh.calls[1])
 	}
 }
@@ -313,7 +315,7 @@ func TestRefusalsReportedOnce(t *testing.T) {
 	}{{405, "Required status check is expected"}, {409, "Head branch was modified"},
 		{403, "Resource not accessible by integration"}, {422, "Validation failed"}} {
 		gh := &fakeGitHub{answers: []answer{{200, map[string]any{}}, {c.status, map[string]any{"message": c.message}}}}
-		r, err := Execute(gh.call, "o/r", 7, head)
+		r, err := Execute(gh.call, "o/r", 7, head, squash)
 		if err != nil || r.Merged || r.Status != c.status || !strings.Contains(r.Message, c.message) || len(gh.calls) != 2 {
 			t.Errorf("%d: %+v %v", c.status, r, err)
 		}
@@ -322,7 +324,7 @@ func TestRefusalsReportedOnce(t *testing.T) {
 
 func TestRefusedApprovalSkipsMerge(t *testing.T) {
 	gh := &fakeGitHub{answers: []answer{{422, map[string]any{"message": "Can not approve your own pull request"}}}}
-	r, err := Execute(gh.call, "o/r", 7, head)
+	r, err := Execute(gh.call, "o/r", 7, head, squash)
 	if err != nil || r.Status != 422 || r.Merged || !strings.Contains(r.Message, "approval refused") || len(gh.calls) != 1 {
 		t.Fatalf("%+v %v", r, err)
 	}
@@ -330,7 +332,7 @@ func TestRefusedApprovalSkipsMerge(t *testing.T) {
 
 func Test200WithoutMergedTrue(t *testing.T) {
 	gh := &fakeGitHub{answers: []answer{{200, map[string]any{}}, {200, map[string]any{"merged": false, "message": "odd"}}}}
-	if r, _ := Execute(gh.call, "o/r", 7, head); r.Merged {
+	if r, _ := Execute(gh.call, "o/r", 7, head, squash); r.Merged {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -340,7 +342,7 @@ func TestExecuteCallError(t *testing.T) {
 	boom := errors.New("connection reset")
 	n := 0
 	gh := func(method, path string, body any) (int, map[string]any, error) { n++; return 0, nil, boom }
-	if _, err := Execute(gh, "o/r", 7, head); !errors.Is(err, boom) || n != 1 {
+	if _, err := Execute(gh, "o/r", 7, head, squash); !errors.Is(err, boom) || n != 1 {
 		t.Fatalf("%v after %d calls", err, n)
 	}
 }

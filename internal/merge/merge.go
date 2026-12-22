@@ -10,7 +10,7 @@
 //   - Create a review: POST /repos/{owner}/{repo}/pulls/{n}/reviews with commit_id, body and
 //     event (APPROVE, REQUEST_CHANGES or COMMENT).
 //   - Merge a pull request: PUT /repos/{owner}/{repo}/pulls/{n}/merge with sha (the head the pull
-//     request must still be at) and merge_method. Answers 200 {sha, merged, message}, 403, 404,
+//     request must still be at), merge_method, commit_title and commit_message. Answers 200 {sha, merged, message}, 403, 404,
 //     405, 409 (the head moved), 422.
 //
 // Unverified (nothing here has run against GitHub): whether an approval by a GitHub App counts
@@ -173,11 +173,18 @@ func message(answer map[string]any) string {
 	return m
 }
 
+// Commit is the message of the squash commit.
+type Commit struct {
+	Title string
+	Body  string
+}
+
 // Execute approves the pull request at head and squash-merges it, passing sha=head so GitHub
-// refuses if the head moved. It never retries a refusal; when the approval is refused the merge
+// refuses if the head moved. The commit gets the given message, not GitHub's own, which quotes the
+// messages of the commits with their round trailers. It never retries a refusal; when the approval is refused the merge
 // is not attempted. An error of gh is returned as it is, with the result of the calls made
 // before it.
-func Execute(gh GitHub, repo string, number int, head string) (Result, error) {
+func Execute(gh GitHub, repo string, number int, head string, commit Commit) (Result, error) {
 	status, answer, err := gh("POST", fmt.Sprintf("/repos/%s/pulls/%d/reviews", repo, number), map[string]any{
 		"commit_id": head, "event": "APPROVE",
 		"body": "Approved by the kfactory merge step: kfactory/decision passed for this head."})
@@ -192,7 +199,7 @@ func Execute(gh GitHub, repo string, number int, head string) (Result, error) {
 		return Result{Merged: false, Status: status, Message: "approval refused: " + text}, nil
 	}
 	status, answer, err = gh("PUT", fmt.Sprintf("/repos/%s/pulls/%d/merge", repo, number),
-		map[string]any{"sha": head, "merge_method": "squash"})
+		map[string]any{"sha": head, "merge_method": "squash", "commit_title": commit.Title, "commit_message": commit.Body})
 	if err != nil {
 		return Result{}, err
 	}

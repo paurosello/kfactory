@@ -7,6 +7,8 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
+
+	"github.com/paurosello/kfactory/internal/merge"
 )
 
 // The reconciler: full passes (reconcile), ticks between them in webhook mode (tick), and the
@@ -38,7 +40,7 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 			prLabels = append(prLabels, l.Name)
 		}
 		v.PR = &PRView{Number: pr.Number, State: pr.State, MergeSHA: pr.MergeSHA, Merged: pr.MergedAt != nil && *pr.MergedAt != "", Draft: pr.Draft,
-			Head: head, Base: pr.Base.Ref, Labels: prLabels, NodeID: pr.NodeID, HTMLURL: pr.HTMLURL}
+			Head: head, Base: pr.Base.Ref, Labels: prLabels, NodeID: pr.NodeID, HTMLURL: pr.HTMLURL, Title: pr.Title}
 		for _, user := range pr.RequestedReviewers {
 			v.PR.RequestedReviewers = append(v.PR.RequestedReviewers, user.Login)
 		}
@@ -247,7 +249,7 @@ func (c *Controller) finish(v View, s Step) error {
 	c.logf(fmt.Sprintf("%s#%d: decision on %s: %s; reasons: %s", c.cfg.Repo, n, truncate(head, 8),
 		desc, strings.Join(decision.Reasons, "; ")))
 	if kind == mergeDelivery {
-		result, err := executeMerge(c.mergerCall, c.cfg.Repo, pr.Number, head)
+		result, err := executeMerge(c.mergerCall, c.cfg.Repo, pr.Number, head, squashCommit(v))
 		if err != nil {
 			return err
 		}
@@ -263,6 +265,12 @@ func (c *Controller) finish(v View, s Step) error {
 		}
 	}
 	return c.deliverReview(v, kind, decisionState, desc)
+}
+
+// squashCommit is the message of a merge the controller makes: the pull request's title and number,
+// and the issue. Without a message GitHub would quote the branch's commits, trailers included.
+func squashCommit(v View) merge.Commit {
+	return merge.Commit{Title: fmt.Sprintf("%s (#%d)", v.PR.Title, v.PR.Number), Body: fmt.Sprintf("Issue: #%d", v.Issue.Number)}
 }
 
 // logDecision records the planned action, before its side effects. Keep

@@ -44,6 +44,8 @@ type ghPull struct {
 	Mergeable          *bool     `json:"mergeable"`
 	RequestedReviewers []ghUser  `json:"requested_reviewers"`
 	Number             int       `json:"number"`
+	Title              string    `json:"title"`
+	Body               string    `json:"body"`
 	State              string    `json:"state"`
 	MergeSHA           string    `json:"merge_commit_sha"`
 	MergedAt           *string   `json:"merged_at"`

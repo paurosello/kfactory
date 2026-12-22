@@ -430,9 +430,10 @@ decide(view, auto_classes) -> {route: "human" | "automatic" | "automatic (shadow
     behind, no security finding, rounds <= max_rounds, and for security-patch the check ok. A
     class that qualifies but is not in auto_classes gives "automatic (shadow)".
 
-execute(github, repo, number, head) -> {merged: bool, status, message}
+execute(github, repo, number, head, commit) -> {merged: bool, status, message}
     Approves the pull request and squash-merges it with the merger token, passing `sha=head` so
-    GitHub refuses if the head moved. github is a function (method, path, body) -> (status, JSON).
+    GitHub refuses if the head moved. The squash commit is `<pull request title> (#<n>)` and
+    `Issue: #<n>`, without the round trailers GitHub's own message would quote. github is a function (method, path, body) -> (status, JSON).
     Never retries a refusal.
 ```
 

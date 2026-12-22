@@ -44,6 +44,7 @@ type PRView struct {
 	Labels             []string
 	NodeID             string
 	HTMLURL            string
+	Title              string
 }
 
 // StatusView is the latest commit status (or check run) of one context on the head.
