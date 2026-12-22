@@ -69,7 +69,7 @@ func TestEndToEnd(t *testing.T) {
 		if len(w.turns("spec-gate")) != 1 {
 			t.Error(len(w.turns("spec-gate")))
 		}
-		if len(w.commentsWhere(n, strings.HasPrefix, criteriaHeading)) != 0 {
+		if len(w.commentsWhere(n, strings.HasPrefix, criteriaHeading)) != 1 {
 			t.Error("with a gate stage the gate posts the criteria, not the controller")
 		}
 		authorTurns := w.turns("author")

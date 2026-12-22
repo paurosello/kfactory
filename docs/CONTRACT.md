@@ -259,7 +259,8 @@ author token); and on each hand-off to a person, on the pull request when one is
 the issue, `**kfactory: with a person**`, a blank line and the reason, once per hand-off
 (controller, author token). On the parent of a feature,
 `**kfactory: a sub-issue is with a person**` names a sub-issue that went to a person and what waits for
-it, once per hand-off (controller, author token).
+it, once per hand-off (controller, author token). `**kfactory: built from its sub-issues**` marks a parent
+before its feature branch is made (controller, author token).
 
 ## 7. The issue-level flow the controller derives
 
@@ -273,9 +274,10 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
 
 1. `gate` stage present, issue open, `trigger` label, no `ready`, no pull request: gate turn
    (once per issue and once per newer comment by a person). With `needsInfo` and a comment by
-   a person newer than the author App's last comment: gate turn (the controller removes
-   `needsInfo` first). Comments by other bots are ignored: they are no reply and do not hide one
-   (if GitHub gives no `app_slug` for the author App, any bot's comment counts as that App's). A turn
+   a person newer than the gate's last questions or acceptance criteria: gate turn (the
+   controller removes `needsInfo` first). Every other comment of an App is ignored, the author
+   App's own hand-offs included: it is no reply and does not hide one (if GitHub gives no
+   `app_slug` for the author App, questions or criteria by any bot count). A turn
    for a comment waits until that comment is `limits.replyWaitSeconds` old (by its
    `created_at`), so that the person can add further comments; a newer comment restarts the
    wait. An edit answers too: with `needsInfo`, no newer reply, and a title or body whose hash
@@ -357,8 +359,8 @@ Active only with `KFACTORY_FEATURES_ENABLED` and `features` in the definition. W
 sub-issue is read and nothing below applies. Tested against an in-memory GitHub only.
 
 A person labels the parent. A labelled issue with sub-issues is a feature when a sub-issue is open
-or the pull request of one was merged into `kfactory/issue-<parent>`. It is an ordinary issue when
-its own author turn or pull request came first, or when every sub-issue was closed without that. The
+or `kfactory/issue-<parent>` was started or merged into. It is an ordinary issue when its own author
+turn or pull request came first, or when every sub-issue was closed or unlinked before that. The
 open sub-issues are handled as if they were labelled, so removing the parent's label pauses all of
 them. A sub-issue labelled itself is ordinary while its parent is not, unless its open pull request
 goes into a feature branch: then it waits. A feature that cannot be read is left out of the pass
@@ -396,8 +398,18 @@ differences:
    the head is behind it, or a conflict round starts. After the reviews a conflict starts a round
    also when a person will merge; a branch that is only behind is then left alone.
 6. The class of the feature's pull request is the stricter of its route and the highest class among
-   the merged sub-issues' `kfactory/route` (by the factory's Apps; without a readable one, normal).
+   the pull requests merged into the feature branch, by their `kfactory/route` (by the factory's
+   Apps; without a readable one, normal). Unlinking or reopening a sub-issue does not change it.
    `low` and `security-patch` rank the same, and there the route's own class stays.
+
+A pull request that was built on a feature branch with something merged into it and now goes into another branch
+goes to a person: its route and reviews were about the difference to the feature branch. The base is also
+read right before a sub-issue's merge.
+
+The comment `**kfactory: built from its sub-issues**` is posted before the branch is made and makes a
+parent a feature for good. If all its sub-issues are unlinked before its pull request is open, it goes
+to a person. If the setting is switched off, it waits. Neither makes it an ordinary issue. With no `gate` stage the
+parent's acceptance criteria are posted at the same time.
 
 When a parent is closed, the Agents of its sub-issues are deleted.
 

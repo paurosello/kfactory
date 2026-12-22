@@ -423,6 +423,22 @@ func TestSecondAskInATurnIsRefusedAndPostsNothing(t *testing.T) {
 	}
 }
 
+// The controller comments with the same App. Its hand-off neither reopens a decided turn nor closes
+// the one a reply opened: the controller reads the comments the same way.
+func TestAHandOffCommentLeavesTheGatesDecisionAlone(t *testing.T) {
+	h := newHarness(t)
+	handOff := func() {
+		h.gh.IssueComments[testIssue] = append(h.gh.IssueComments[testIssue], map[string]any{"id": 300,
+			"user": map[string]any{"login": "kfactory-author[bot]", "type": "Bot"}, "body": "**kfactory: with a person**\n\nwhy"})
+	}
+	h.ok("ask", "spec-gate", map[string]any{"questions": "Which page?"})
+	handOff()
+	h.refusedWith("already posted .its questions", "ask", "spec-gate", "", map[string]any{"questions": "Which page?"})
+	personReplies(h, "The setup page.")
+	handOff()
+	h.ok("accept", "spec-gate", map[string]any{"summary": "A guide.", "acceptance_criteria": "- setup page exists"})
+}
+
 func TestAskAfterAPersonsNewerCommentIsAllowed(t *testing.T) {
 	h := newHarness(t)
 	h.ok("ask", "spec-gate", map[string]any{"questions": "Which page?"})

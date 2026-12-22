@@ -306,7 +306,7 @@ func (c *Controller) gather(v View) (*MergeInputs, error) {
 		}
 	}
 	route := v.route()
-	if route == nil && v.final() { // a conflict with the default branch comes before the route
+	if route == nil && (v.final() || v.BuiltOn != "") { // both can go to a person before the route
 		route = v.provisionalRoute()
 	}
 	if route == nil {

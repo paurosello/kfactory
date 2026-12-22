@@ -60,6 +60,7 @@ needs exactly one matching review on the head by the reviewer bot.
 | **Acceptance criteria** | issue | author App (the gate, or the controller without a gate) |
 | **kfactory author: no change in round N** and the reason | pull request | author App, on `decline` |
 | **kfactory: with a person** and the reason | pull request, or the issue when there is none | author App, once per hand-off |
+| **kfactory: built from its sub-issues** | parent issue | author App, once, before the feature branch is made |
 | **kfactory: a sub-issue is with a person** and what waits for it | parent issue | author App, once per hand-off |
 | **kfactory proof bundle** | pull request | author App |
 

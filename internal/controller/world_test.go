@@ -464,10 +464,10 @@ func (w *world) defaultAct(agentName, text string) {
 		}
 		switch what {
 		case "ask":
-			w.comment(n, "Which language should the greeting be in?", "kfactory-author[bot]", true)
+			w.comment(n, questionsHeading+"\n\nWhich language should the greeting be in?", "kfactory-author[bot]", true)
 			w.addLabel(n, "kfactory:needs-info")
 		case "accept":
-			w.comment(n, "Acceptance criteria\n\n- it greets", "kfactory-author[bot]", true)
+			w.comment(n, criteriaHeading+"\n\n- it greets", "kfactory-author[bot]", true)
 			w.addLabel(n, "kfactory:ready")
 		}
 		// "nothing": the turn ends with no effect
@@ -598,12 +598,20 @@ func (w *world) newSub(parent int, title string, blockedBy ...int) int {
 	return n
 }
 
+// pullAt is the pull request at a head, nil without one.
+func (w *world) pullAt(head string) *fItem {
+	for _, p := range w.items {
+		if p.isPR && p.Head.SHA == head {
+			return p
+		}
+	}
+	return nil
+}
+
 // behindFeature is how many commits of a feature branch the pull request at head lacks.
 func (w *world) behindFeature(branch, head string) int {
-	for _, p := range w.items {
-		if p.isPR && p.Head.SHA == head && p.Base.Ref == branch {
-			return len(w.branchLog[branch]) - 1 - slices.Index(w.branchLog[branch], p.basedOn)
-		}
+	if p := w.pullAt(head); p != nil {
+		return len(w.branchLog[branch]) - 1 - slices.Index(w.branchLog[branch], p.basedOn)
 	}
 	w.t.Errorf("compare %s...%s: no such pull request", branch, head)
 	return 0
@@ -1027,7 +1035,16 @@ func (w *world) github(method, p string, query url.Values, body map[string]any, 
 		if b, ok := w.branches[base]; ok {
 			base = b
 		}
-		return 200, map[string]any{"merge_base_commit": map[string]any{"sha": base}, "ahead_by": 2, "behind_by": behind}
+		mergeBase, ahead := base, 2
+		if p := w.pullAt(head); p == nil { // a commit of a feature branch, or of the default branch
+			ahead = 0
+			for _, log := range w.branchLog {
+				ahead = max(ahead, slices.Index(log, head)+1)
+			}
+		} else if strings.HasPrefix(str(strings.Join(rest[1:], "/")), "kfactory/") {
+			mergeBase = p.basedOn
+		}
+		return 200, map[string]any{"merge_base_commit": map[string]any{"sha": mergeBase}, "ahead_by": ahead, "behind_by": behind}
 	case "git":
 		if method == "POST" && len(rest) == 2 && rest[1] == "refs" {
 			branch := strings.TrimPrefix(str(body["ref"]), "refs/heads/")
@@ -1108,6 +1125,15 @@ func (w *world) github(method, p string, query url.Values, body map[string]any, 
 			return 201, w.openPull(body).json()
 		}
 		if len(rest) == 1 {
+			if base := query.Get("base"); base != "" {
+				var out []any
+				for _, n := range slices.Sorted(maps.Keys(w.items)) {
+					if p := w.items[n]; p.isPR && p.Base.Ref == base && p.State == query.Get("state") {
+						out = append(out, p.json())
+					}
+				}
+				return listing(out)
+			}
 			head := query.Get("head")
 			if !strings.HasPrefix(head, "o:") || query.Get("state") != "all" {
 				w.t.Errorf("pull list query %v", query)

@@ -67,6 +67,8 @@ sub-issues is built one pull request per sub-issue on the branch `kfactory/issue
 - Switching the setting off stops new steps on a parent without a pull request. It is not built as an
   ordinary issue. Its sub-issues wait unlabelled. A feature's open pull request goes on, at class
   normal or higher.
+- A parent keeps the comment `**kfactory: built from its sub-issues**` once its feature was started.
+  Unlinking all its sub-issues then hands it to a person. To build it in one piece, open a new issue.
 
 ## Agent turns and outages
 

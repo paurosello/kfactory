@@ -173,6 +173,11 @@ func findCycle(numbers []int, waits map[int][]int) []int {
 // ParentView is a feature's parent as nextStep sees it.
 type ParentView struct {
 	Plan FeaturePlan
+	// Merged is how many pull requests were merged into the feature branch, whatever became of
+	// their issues since.
+	Merged int
+	// Marked: the parent carries the comment that says it is built from its sub-issues.
+	Marked bool
 	// BranchHead is the head of the feature branch, "" while it does not exist.
 	BranchHead string
 	// Ahead: the feature branch has commits the default branch lacks. Read once nothing remains.
@@ -356,15 +361,75 @@ func (c *Controller) readFeatures(issues map[int]ghIssue, byIssue map[int][]map[
 	return f, failed
 }
 
-// hasAgent says whether one of the Agents is of the kind, and whether one was made for a feature.
-func (c *Controller) hasAgent(agents []map[string]any, kind string) (ofKind, ofFeature bool) {
-	for _, a := range agents {
-		w, _ := c.where(a)
-		_, _, notes := meta(a)
-		ofKind = ofKind || w.Kind == kind
-		ofFeature = ofFeature || notes[aFeature] == "true"
+// hasAuthor says whether one of the Agents is an author.
+func (c *Controller) hasAuthor(agents []map[string]any) bool {
+	return slices.ContainsFunc(agents, func(a map[string]any) bool { w, _ := c.where(a); return w.Kind == "author" })
+}
+
+// featureHeading is the first line of the comment the controller leaves on a parent before it makes
+// the feature branch. It is what tells such an issue from an ordinary one when nothing else does:
+// with the setting off, the sub-issues unlinked or the Agents gone.
+const featureHeading = "**kfactory: built from its sub-issues**"
+
+// featureMarked says whether an issue carries that comment.
+func (c *Controller) featureMarked(n int) (bool, error) {
+	comments, err := listInto[ghComment](c, fmt.Sprintf("/repos/%s/issues/%d/comments", c.cfg.Repo, n))
+	if err != nil {
+		return false, err
 	}
-	return ofKind, ofFeature
+	login := c.logins["author"]
+	return slices.ContainsFunc(comments, func(cm ghComment) bool {
+		return isApp(cm.User) && (login == "" || cm.User.Login == login) && strings.HasPrefix(cm.Body, featureHeading)
+	}), nil
+}
+
+// mergedInto are the pull requests merged into a feature branch. The pull requests are asked, not the
+// sub-issues: one that was unlinked or opened again since does not take its change out of the branch.
+func (c *Controller) mergedInto(branch string) ([]ghPull, error) {
+	pulls, err := listInto[ghPull](c, fmt.Sprintf("/repos/%s/pulls?state=closed&base=%s", c.cfg.Repo, branch))
+	return slices.DeleteFunc(pulls, func(p ghPull) bool { return deref(p.MergedAt) == "" || p.Base.Ref != branch }), err
+}
+
+// builtOn is the feature branch whose commits an issue's pull request holds although it goes into another
+// one, "" for any other pull request. What was checked and reviewed there was the difference to the
+// feature branch: into another base the same head also takes everything merged into that branch.
+func (c *Controller) builtOn(issue ghIssue, sub *SubView, pr *ghPull, agents []map[string]any, d *Def) (string, error) {
+	made := c.featureParent(agents)
+	parent := made
+	switch {
+	case sub != nil:
+		parent = sub.Parent
+	case made == 0 && c.featuresOn(d):
+		parent = c.parentOf(issue)
+	}
+	branch := issueBranch(parent)
+	if parent == 0 || pr.Base.Ref == branch {
+		return "", nil
+	}
+	cmp, err := c.compare(branch, pr.Head.SHA)
+	if isNotFound(err) { // the branch is gone: go by what the Agents were made for
+		if made != 0 {
+			return branch, nil
+		}
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	from := cmp.mergeBaseSHA()
+	if from == "" {
+		return "", fmt.Errorf("GitHub compare gave no merge base for %s and #%d", branch, pr.Number)
+	}
+	if cmp, err = c.compare(pr.Base.Ref, from); err != nil {
+		return "", err
+	}
+	if cmp.AheadBy == nil {
+		return "", fmt.Errorf("GitHub compare did not say how far %s is ahead", branch)
+	}
+	if *cmp.AheadBy == 0 { // it started before anything was merged there: nothing foreign in it
+		return "", nil
+	}
+	return branch, nil
 }
 
 // featureParent is the parent the Agents of a sub-issue were made under, 0 for any other issue.
@@ -379,8 +444,8 @@ func (c *Controller) featureParent(agents []map[string]any) int {
 }
 
 // readFeature reads one labelled issue with sub-issues into f. It is a feature when a sub-issue is open or
-// the pull request of one was merged into its branch. It is an ordinary issue, whatever its
-// sub-issues, when all were closed otherwise, or when its own author or pull request was there first.
+// the feature branch was started or merged into. It is an ordinary issue, whatever its sub-issues, when
+// all were closed before that, or when its own author or pull request was there first.
 func (c *Controller) readFeature(f *features, issue ghIssue, byIssue map[int][]map[string]any, d *Def) error {
 	n := issue.Number
 	branch := issueBranch(n)
@@ -394,7 +459,15 @@ func (c *Controller) readFeature(f *features, issue ghIssue, byIssue map[int][]m
 	}
 	final := pr != nil && writepath.FeatureHead(pr.Body) != ""
 	pulls := map[int]*ghPull{}
-	merged, open := 0, 0
+	landed, err := c.mergedInto(branch)
+	if err != nil {
+		return err
+	}
+	marked, err := c.featureMarked(n)
+	if err != nil {
+		return err
+	}
+	merged, open := len(landed), 0
 	for _, s := range items {
 		if c.otherRepo(s.RepositoryURL) != "" {
 			open++ // makes the plan invalid, so it has to be looked at
@@ -405,26 +478,22 @@ func (c *Controller) readFeature(f *features, issue ghIssue, byIssue map[int][]m
 			return err
 		}
 		pulls[s.Number] = p
-		if p != nil && p.Base.Ref == branch && deref(p.MergedAt) != "" {
-			merged++
-		}
 		if s.State != "closed" {
 			open++
 		}
 	}
-	author, ofFeature := c.hasAgent(byIssue[n], "author")
-	if merged == 0 && !final && (pr != nil || author && !ofFeature) {
+	if merged == 0 && !final && (pr != nil || c.hasAuthor(byIssue[n])) {
 		return nil // built as an ordinary issue before the sub-issues came
+	}
+	if merged == 0 && !final && open == 0 && !marked {
+		return nil
 	}
 	head, err := c.branchHead(branch)
 	if err != nil {
 		return err
 	}
-	if merged == 0 && !final && open == 0 && !ofFeature && (head == "" || author) {
-		return nil
-	}
 
-	view := &ParentView{BranchHead: head, Final: pr != nil}
+	view := &ParentView{BranchHead: head, Final: pr != nil, Merged: merged, Marked: marked}
 	labels := labelNames(issue)
 	gate := d.Stages.Gate != nil
 	subs := make([]PlanSub, 0, len(items))
@@ -442,7 +511,7 @@ func (c *Controller) readFeature(f *features, issue ghIssue, byIssue map[int][]m
 			view.Subs = append(view.Subs, s.Number)
 		}
 		if plan.Open && !plan.Merged && !view.Final {
-			own, _ := c.hasAgent(byIssue[s.Number], "author")
+			own := c.hasAuthor(byIssue[s.Number])
 			plan.Working = own || p != nil && p.State == "open"
 			plan.Ready = !gate || own || p != nil || slices.Contains(labelNames(s), d.Labels.Ready)
 			if plan.Person, noteURL[s.Number], noteKey[s.Number], err = c.withPerson(s, p, d); err != nil {
@@ -481,13 +550,8 @@ func (c *Controller) readFeature(f *features, issue ghIssue, byIssue map[int][]m
 		joined[s.Number] = &SubView{Parent: n, Base: branch, BranchHead: head, Invalid: view.Plan.Invalid != "", Hold: hold,
 			WaitsFor: view.Plan.Waits[s.Number], MayStart: view.Plan.Start[s.Number], Merged: plan.Merged}
 	}
-	switch {
-	case view.Final && pr.State == "open":
-		if view.Floor, err = c.featureFloor(view.Plan.Merged, pulls); err != nil {
-			return err
-		}
-	case !view.Final:
-		if len(view.Plan.Remaining) == 0 && len(view.Plan.Merged) > 0 && head != "" {
+	if !view.Final {
+		if len(view.Plan.Remaining) == 0 && merged > 0 && head != "" {
 			info, err := c.repoInfo()
 			if err != nil {
 				return err
@@ -532,8 +596,8 @@ func (c *Controller) holdOf(parent ghIssue, view *ParentView, d *Def) string {
 		return fmt.Sprintf("the parent #%d is with a person", parent.Number)
 	case d.Stages.Gate != nil && !slices.Contains(labels, d.Labels.Ready):
 		return fmt.Sprintf("the parent #%d is not ready yet", parent.Number)
-	case view.BranchHead == "":
-		return fmt.Sprintf("%s does not exist yet", issueBranch(parent.Number))
+	case view.BranchHead == "" || !view.Marked:
+		return fmt.Sprintf("%s is not set up yet", issueBranch(parent.Number))
 	}
 	return ""
 }
@@ -546,24 +610,27 @@ func (c *Controller) withPerson(s ghIssue, pr *ghPull, d *Def) (yes bool, url, k
 	if pr != nil {
 		where, url = pr.Number, pr.HTMLURL
 	}
-	if slices.Contains(labelNames(s), d.Labels.NeedsHuman) {
+	// The newest hand-off comment, about any head or about this one, names the hand-off: it stays the
+	// same when a person removes the label or closes the pull request.
+	newest := func(about, otherwise string) (string, error) {
 		own, err := c.ownComments(where)
-		if err != nil {
-			return true, url, "", err
-		}
-		key = "label"
 		for _, cm := range own {
-			if strings.HasPrefix(cm.Body, handoff) {
-				key = strconv.FormatInt(cm.ID, 10) // the newest
+			if strings.HasPrefix(cm.Body, handoff) && strings.Contains(cm.Body, "<!-- kfactory:with-a-person "+about) {
+				otherwise = strconv.FormatInt(cm.ID, 10)
 			}
 		}
-		return true, url, key, nil
+		return otherwise, err
+	}
+	if slices.Contains(labelNames(s), d.Labels.NeedsHuman) {
+		key, err = newest("", "label")
+		return true, url, key, err
 	}
 	if pr == nil {
 		return false, url, "", nil
 	}
 	if pr.State != "open" {
-		return true, url, fmt.Sprintf("closed-%d", pr.Number), nil
+		key, err = newest("", fmt.Sprintf("closed-%d", pr.Number))
+		return true, url, key, err
 	}
 	statuses, err := c.latestStatuses(pr.Head.SHA)
 	if err != nil {
@@ -573,8 +640,11 @@ func (c *Controller) withPerson(s ghIssue, pr *ghPull, d *Def) (yes bool, url, k
 	if !ok {
 		return false, url, "", nil
 	}
-	_, _, pending := pendingDelivery(pr.Number, s2.Description)
-	return !pending, url, "head-" + pr.Head.SHA, nil
+	if _, _, pending := pendingDelivery(pr.Number, s2.Description); pending {
+		return false, url, "", nil
+	}
+	key, err = newest("head-"+pr.Head.SHA, "head-"+pr.Head.SHA)
+	return true, url, key, err
 }
 
 // missingNotes are the sub-issues with a person that the parent does not name yet.
@@ -621,13 +691,21 @@ func (c *Controller) reopenedSince(issue ghIssue, at float64) (bool, error) {
 	return slices.ContainsFunc(events, func(e ghEvent) bool { return e.Event == "reopened" && parseISO(e.CreatedAt) > at }), nil
 }
 
-// featureFloor is the highest class among the merged sub-issues' routes. One without a readable route
-// of the factory's own, such as a pull request a person merged before it was routed, counts as normal.
-func (c *Controller) featureFloor(merged []int, pulls map[int]*ghPull) (string, error) {
+// featureFloor is the highest class among the routes of the pull requests merged into a feature branch. One
+// without a readable route of the factory's own, such as a pull request a person merged before it
+// was routed, counts as normal. So does a branch without any: its commits came some other way.
+func (c *Controller) featureFloor(branch string) (string, error) {
+	pulls, err := c.mergedInto(branch)
+	if err != nil {
+		return "", err
+	}
 	floor := policy.Low
-	for _, n := range merged {
+	if len(pulls) == 0 {
+		floor = policy.Normal
+	}
+	for _, p := range pulls {
 		class := policy.Normal
-		statuses, err := c.latestStatuses(pulls[n].Head.SHA)
+		statuses, err := c.latestStatuses(p.Head.SHA)
 		if err != nil {
 			return "", err
 		}
@@ -674,15 +752,15 @@ func featureStep(v View) Step {
 	switch {
 	case len(p.Notes) > 0:
 		return Step{Action: actionNoteSubs, Reason: "a sub-issue is with a person"}
-	case p.BranchHead == "" && len(plan.Merged) > 0:
-		return person(fmt.Sprintf("the branch %s is gone, with sub-issues merged into it: %s", branch, hashes(plan.Merged)))
-	case p.BranchHead == "" && len(plan.Remaining) > 0:
+	case p.BranchHead == "" && p.Merged > 0:
+		return person(fmt.Sprintf("the branch %s is gone, with %d pull request(s) merged into it", branch, p.Merged))
+	case (p.BranchHead == "" || !p.Marked) && len(plan.Remaining) > 0:
 		return Step{Action: actionCreateBranch, Reason: "for its sub-issues"}
 	case len(plan.Remaining) > 0:
 		s := waitAt("author", "WaitingForSubIssues", "waiting for the sub-issues "+hashes(plan.Remaining))
 		s.WaitsFor = plan.Remaining
 		return s
-	case len(plan.Merged) == 0:
+	case p.Merged == 0:
 		return person("every sub-issue is closed and none was merged into " + branch)
 	case !p.Ahead:
 		return person(branch + " has no commit the default branch lacks")
@@ -707,6 +785,28 @@ func subStep(v View) (Step, bool) {
 		return wait("WaitingForSlot", fmt.Sprintf("as many sub-issues of #%d are in work as the definition allows", s.Parent))
 	}
 	return Step{}, true
+}
+
+// startFeature prepares a feature: the comment that marks the parent, with no gate stage its criteria,
+// and then the branch, so that a branch never exists without them.
+func (c *Controller) startFeature(v View) error {
+	n := v.Issue.Number
+	if v.Definition.Stages.Gate == nil {
+		if err := c.postCriteria(v); err != nil {
+			return err
+		}
+	}
+	if !v.Parent.Marked {
+		if err := c.github("POST", fmt.Sprintf("/repos/%s/issues/%d/comments", c.cfg.Repo, n), map[string]any{
+			"body": fmt.Sprintf("%s\n\nEach sub-issue gets a pull request into `%s`. When all are done, that branch gets one "+
+				"into the default branch.\n", featureHeading, issueBranch(n))}, "", nil); err != nil {
+			return err
+		}
+	}
+	if v.Parent.BranchHead != "" {
+		return nil
+	}
+	return c.createFeatureBranch(v)
 }
 
 // createFeatureBranch makes kfactory/issue-<n> at the default branch's head.
@@ -792,6 +892,21 @@ func (c *Controller) closeSub(v View) error {
 	}
 	c.logf(fmt.Sprintf("%s#%d: closed, #%d is merged into %s", c.cfg.Repo, v.Issue.Number, v.PR.Number, v.PR.Base))
 	return nil
+}
+
+// guardedMerge is mergerCall for a sub-issue's pull request. The base is read once more right before the
+// merge itself: GitHub's sha guard covers the head only.
+func (c *Controller) guardedMerge(pr *PRView) func(method, path string, body any) (int, map[string]any, error) {
+	return func(method, path string, body any) (int, map[string]any, error) {
+		if method == "PUT" {
+			if ok, err := c.stillCurrent(pr); err != nil {
+				return 0, nil, err
+			} else if !ok {
+				return 409, map[string]any{"message": "the pull request or its base branch changed"}, nil
+			}
+		}
+		return c.mergerCall(method, path, body)
+	}
 }
 
 // stillCurrent asks GitHub again, right before a sub-issue's merge, whether its pull request is as decided and

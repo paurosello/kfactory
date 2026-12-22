@@ -140,9 +140,9 @@ func isApp(user any) bool {
 
 // gateDecision is the gate's newest decision comment (questions or acceptance criteria) by the
 // author App's bot when no comment by a person is newer, or nil. The controller starts a gate
-// turn for the issue, then for a person's comment newer than every comment of the author App or an
+// turn for the issue, then for a person's comment newer than the gate's last decision or an
 // edit of the issue, so a decision with no person's comment after it was made in this turn or an earlier one.
-// Another bot's comment changes nothing. Without the author App's login, a decision comment by
+// Any other comment of an App, the author App's own hand-offs included, changes nothing. Without the author App's login, a decision comment by
 // any App counts. In a turn for an edited issue (editedAt set) a decision made before that turn was
 // queued does not count either: it was about the earlier text.
 func (s *Server) gateDecision(comments []any, editedAt time.Time) any {
@@ -163,8 +163,6 @@ func (s *Server) gateDecision(comments []any, editedAt time.Time) any {
 		switch login := wp.Str(wp.Get(user, "login")); {
 		case gate && (s.cfg.AuthorBotLogin == "" || login == s.cfg.AuthorBotLogin):
 			decision = cm
-		case login == s.cfg.AuthorBotLogin:
-			decision = nil
 		}
 	}
 	return decision

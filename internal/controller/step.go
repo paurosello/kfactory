@@ -103,7 +103,7 @@ type MergeInputs struct {
 // View is everything nextStep reads:
 //
 //	Now           seconds
-//	Reply         id of the newest person comment newer than every comment of the author App, or ""
+//	Reply         id of the newest person comment newer than the gate's last questions or criteria, or ""
 //	ReplyAt       when that comment was made, seconds
 //	PR            nil or the pull request from kfactory/issue-<n>
 //	Round         round of the pull request (newest Kfactory-Round trailer), 0 without one
@@ -119,29 +119,33 @@ type MergeInputs struct {
 //	              turn was queued
 //	MergeInputs   nil until gathered
 //	AgentCount    how many Agents the issue has, at any head
-//	FeatureAgent  one of them was made for the parent of a feature
+//	FeaturesOn    feature branches are on in the install and in the definition
+//	FeatureStarted  it was started as the parent of a feature. Read only where an author would start
+//	BuiltOn       the feature branch the pull request was built on while it goes into another one, or ""
 //	Parent        the plan and the branch of a labelled issue with sub-issues, nil for any other
 //	Sub           a sub-issue's place in its feature, nil for any other issue
 type View struct {
-	Now          float64
-	Issue        IssueView
-	Reply        string
-	ReplyAt      float64
-	PR           *PRView
-	Round        int
-	Statuses     map[string]StatusView
-	Agents       map[string]AgentSummary
-	GateLeft     *AgentSummary
-	Commits      []Commit
-	Definition   *Def
-	DefinitionOK bool
-	Declined     *Declined
-	AutoClasses  []string
-	MergeInputs  *MergeInputs
-	AgentCount   int
-	FeatureAgent bool
-	Parent       *ParentView
-	Sub          *SubView
+	Now            float64
+	Issue          IssueView
+	Reply          string
+	ReplyAt        float64
+	PR             *PRView
+	Round          int
+	Statuses       map[string]StatusView
+	Agents         map[string]AgentSummary
+	GateLeft       *AgentSummary
+	Commits        []Commit
+	Definition     *Def
+	DefinitionOK   bool
+	Declined       *Declined
+	AutoClasses    []string
+	MergeInputs    *MergeInputs
+	AgentCount     int
+	FeaturesOn     bool
+	FeatureStarted bool
+	BuiltOn        string
+	Parent         *ParentView
+	Sub            *SubView
 }
 
 type Action string
@@ -346,7 +350,10 @@ func nextStep(v View) Step {
 		if v.Parent != nil {
 			return featureStep(v)
 		}
-		if v.FeatureAgent {
+		if v.FeatureStarted && v.FeaturesOn {
+			return Step{Action: actionHandOff, Reason: "its sub-issues are gone, after " + issueBranch(issue.Number) + " was started for them"}
+		}
+		if v.FeatureStarted {
 			return waitAt("author", "WaitingForSubIssues", "built from its sub-issues, and feature branches are switched off")
 		}
 		if _, started := agents[author]; v.Sub != nil && !started {
@@ -366,6 +373,11 @@ func nextStep(v View) Step {
 
 	if s, ok := statuses[cDecision]; ok {
 		return waitAt("decide", "DecisionPublished", "decision set on this head: "+s.Description)
+	}
+
+	if v.BuiltOn != "" {
+		return finish(v, rnd, route, nil, fmt.Sprintf("it was built on %s and now goes into %s, so what was checked does not hold there",
+			v.BuiltOn, pr.Base), nil)
 	}
 
 	// 3. route (left out: the controller sets the rule floor itself)

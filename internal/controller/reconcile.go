@@ -39,7 +39,7 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 	if sub != nil && !slices.Contains(labels, d.Labels.Trigger) {
 		labels = append(labels, d.Labels.Trigger) // the parent's stands for all
 	}
-	v := View{Parent: parent, Sub: sub, Now: c.now(), Issue: IssueView{Number: n, State: state, Labels: labels, Title: issue.Title, Body: issue.Body,
+	v := View{Parent: parent, Sub: sub, FeaturesOn: c.featuresOn(d), Now: c.now(), Issue: IssueView{Number: n, State: state, Labels: labels, Title: issue.Title, Body: issue.Body,
 		HTMLURL: issue.HTMLURL, UpdatedAt: parseISO(issue.UpdatedAt)}, Statuses: map[string]StatusView{}, Agents: map[string]AgentSummary{}, Commits: []Commit{},
 		Definition: d, DefinitionOK: c.definitionOK, AutoClasses: append([]string{}, c.cfg.AutoClasses...), AgentCount: len(agents)}
 	pr, err := c.pullOf(n)
@@ -60,7 +60,8 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 			return v, fmt.Errorf("pull request #%d appeared while the sub-issues were read", pr.Number)
 		}
 		if v.PR.FeatureHead != "" && v.Parent == nil {
-			// The setting was switched off after the feature branch got its pull request.
+			// The setting was switched off, or the sub-issues unlinked, after the feature branch got
+			// its pull request.
 			v.Parent = &ParentView{Final: true, Floor: policy.Normal}
 		}
 		for _, user := range pr.RequestedReviewers {
@@ -85,7 +86,6 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 		}
 		v.Reply, v.ReplyAt = personReply(comments, c.logins["author"])
 	}
-	_, v.FeatureAgent = c.hasAgent(agents, "")
 	var author map[string]any
 	for _, agent := range agents {
 		w, _ := c.where(agent)
@@ -121,6 +121,25 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 			if v.Declined, err = c.findDecline(v.PR.Number, author); err != nil {
 				return v, err
 			}
+		}
+	}
+	if pr == nil && v.Parent == nil && author == nil && (d.Stages.Gate == nil || slices.Contains(labels, d.Labels.Ready)) {
+		if v.FeatureStarted, err = c.featureMarked(n); err != nil {
+			return v, err
+		}
+	}
+	if pr != nil && pr.State == "open" && v.Parent == nil {
+		if v.BuiltOn, err = c.builtOn(issue, sub, pr, agents, d); err != nil {
+			return v, err
+		}
+	}
+	if v.final() && v.PR.State == "open" {
+		floor, err := c.featureFloor(issueBranch(n))
+		if err != nil {
+			return v, err
+		}
+		if policy.Rank[floor] > policy.Rank[v.Parent.Floor] {
+			v.Parent.Floor = floor
 		}
 	}
 	if v.final() && v.PR.State == "open" && v.route() == nil {
@@ -258,7 +277,10 @@ func (c *Controller) finish(v View, s Step) error {
 		// comment still answers the round asked for, so a new head goes back to a person too.
 		label := d.Labels.NeedsHuman
 		var then string
-		if s.Declined != nil {
+		if v.BuiltOn != "" {
+			then = fmt.Sprintf("`%s` is set on this head, so the factory does no more with it. A person reviews and merges it, "+
+				"or points it at `%s` again, pushes a commit and removes the `%s` label.", cDecision, v.BuiltOn, label)
+		} else if s.Declined != nil {
 			then = fmt.Sprintf("`%s` is set on this head, so the factory does no more with it, and it starts "+
 				"no further author round here: after a new commit and the removal of the `%s` "+
 				"label, the new head comes back to a person once it is routed. A person finishes or "+
@@ -289,7 +311,11 @@ func (c *Controller) finish(v View, s Step) error {
 	c.logf(fmt.Sprintf("%s#%d: decision on %s: %s; reasons: %s", c.cfg.Repo, n, truncate(head, 8),
 		desc, strings.Join(decision.Reasons, "; ")))
 	if kind == mergeDelivery {
-		result, err := executeMerge(c.mergerCall, c.cfg.Repo, pr.Number, head, squashCommit(v))
+		call := c.mergerCall
+		if v.Sub.into(pr) {
+			call = c.guardedMerge(pr)
+		}
+		result, err := executeMerge(call, c.cfg.Repo, pr.Number, head, squashCommit(v))
 		if err != nil {
 			return err
 		}
@@ -370,15 +396,20 @@ func (c *Controller) execute(v View, s Step, agents []map[string]any) error {
 			}
 		}
 	case actionCreateBranch:
-		return c.createFeatureBranch(v)
+		return c.startFeature(v)
 	case actionOpenFinal:
 		return c.openFinal(v)
 	case actionNoteSubs:
 		return c.noteSubs(v)
 	case actionHandOff:
 		label := d.Labels.NeedsHuman
-		if err := c.handOff(v, s.Reason, fmt.Sprintf("No sub-issue starts until then. To go on, a person changes the sub-issues or "+
-			"their dependencies and removes the `%s` label: the factory then reads them again.", label)); err != nil {
+		then := fmt.Sprintf("No sub-issue starts until then. To go on, a person changes the sub-issues or "+
+			"their dependencies and removes the `%s` label: the factory then reads them again.", label)
+		if v.Parent == nil {
+			then = fmt.Sprintf("To go on, a person links the sub-issues again and removes the `%s` label. To have it built "+
+				"as one change instead, close this issue and open a new one.", label)
+		}
+		if err := c.handOff(v, s.Reason, then); err != nil {
 			return err
 		}
 		return c.addLabels(n, []string{label})

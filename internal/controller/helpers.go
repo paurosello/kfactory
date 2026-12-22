@@ -78,21 +78,23 @@ func isApp(user *ghUser) bool {
 	return user.Type == "Bot" || strings.HasSuffix(user.Login, "[bot]")
 }
 
-// personReply is the id of the newest comment by a person that is newer than every comment of
-// the factory's, or "", and when that comment was made (seconds since the epoch). With the
-// needsInfo label this is the reply to the gate's questions. factory is the login of the author
-// App, the only one of the factory's Apps that comments on issues. A comment by any other bot is
-// skipped: it is no reply, and it does not hide one. When factory is "" (GitHub gave no
-// app_slug) the factory's comments cannot be told from another bot's, so every bot's comment
-// counts as the factory's: that can hide a reply, but never takes an old comment for the answer
-// to a newer question.
+// questionsHeading is the first line of the gate's ask comment, which the server posts.
+const questionsHeading = "**kfactory spec gate: questions**"
+
+// personReply is the id of the newest comment by a person that is newer than the gate's last decision
+// (its questions or the acceptance criteria), or "", and when that comment was made (seconds since
+// the epoch). With the needsInfo label this is the reply to the gate's questions. factory is the
+// login of the author App, which posts both. Its other comments, such as a hand-off, and those of
+// any other bot are no reply and do not hide one. When factory is "" (GitHub gave no app_slug) a
+// decision by any bot counts. The server's gateDecision reads the comments the same way.
 func personReply(comments []ghComment, factory string) (string, float64) {
 	reply, at := "", 0.0
 	for _, c := range comments {
 		switch {
 		case !isApp(c.User):
 			reply, at = strconv.FormatInt(c.ID, 10), parseISO(c.CreatedAt)
-		case factory == "" || c.User.Login == factory:
+		case (factory == "" || c.User.Login == factory) &&
+			(strings.HasPrefix(c.Body, questionsHeading) || strings.HasPrefix(c.Body, criteriaHeading)):
 			reply, at = "", 0
 		}
 	}

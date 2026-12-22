@@ -527,13 +527,15 @@ func TestNextStepTable(t *testing.T) {
 	})
 }
 
-// Only a comment of the factory's own App makes an earlier comment by a person no reply; another
-// bot's comment is neither a reply nor the end of one.
+// Only the gate's own questions and criteria make an earlier comment by a person no reply; any other
+// comment of an App, the factory's hand-offs included, is neither a reply nor the end of one.
 func TestPersonReply(t *testing.T) {
 	const factory = "kfactory-author[bot]"
 	person := ghComment{ID: 1, User: &ghUser{Login: "alice", Type: "User"}, CreatedAt: "2030-03-17T17:46:40Z"}
-	own := ghComment{ID: 2, User: &ghUser{Login: factory, Type: "Bot"}, CreatedAt: "2030-03-17T17:46:41Z"}
+	own := ghComment{ID: 2, Body: questionsHeading + "\n\nWhich?", User: &ghUser{Login: factory, Type: "Bot"}, CreatedAt: "2030-03-17T17:46:41Z"}
 	other := ghComment{ID: 3, User: &ghUser{Login: "tracker-sync[bot]", Type: "Bot"}, CreatedAt: "2030-03-17T17:46:42Z"}
+	criteria, note, forged := own, own, own
+	criteria.Body, note.Body, forged.User = criteriaHeading+"\n\n- x", handoff+"\n\nwhy", other.User
 	// A bot known only by its type, whose name is the factory's slug, is still another bot.
 	typed := ghComment{ID: 4, User: &ghUser{Login: "kfactory-author", Type: "Bot"}, CreatedAt: "2030-03-17T17:46:43Z"}
 	for _, tc := range []struct {
@@ -548,9 +550,13 @@ func TestPersonReply(t *testing.T) {
 		{"bot before the reply", []ghComment{own, other, person}, factory, "1"},
 		{"factory after the reply", []ghComment{person, own}, factory, ""},
 		{"factory, then a bot, after the reply", []ghComment{person, own, other}, factory, ""},
+		{"criteria after the reply", []ghComment{person, criteria}, factory, ""},
+		{"hand-off after the reply", []ghComment{own, person, note}, factory, "1"},
+		{"questions of another bot", []ghComment{own, person, forged}, factory, "1"},
 		{"bot alone", []ghComment{own, other}, factory, ""},
 		{"factory login unknown: factory after the reply", []ghComment{person, own}, "", ""},
-		{"factory login unknown: bot after the reply", []ghComment{own, person, other}, "", ""},
+		{"factory login unknown: bot after the reply", []ghComment{own, person, other}, "", "1"},
+		{"factory login unknown: any bot's questions", []ghComment{person, forged}, "", ""},
 		{"factory login unknown: person last", []ghComment{own, other, person}, "", "1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -68,12 +68,16 @@ says. The other conditions stay: every required check and reviewer passed, there
 security reviewer and no security finding, the round limit holds and the branch is up to date. If one
 does not hold, a person decides. The security patch check is left to the feature's own pull request.
 
+If you point such a pull request at another branch after something was merged into the feature branch, it
+goes to a person: it was checked and reviewed against the feature branch only.
+
 ### The feature's own pull request
 
 It takes the decision above, with two differences:
 
-- Its class is never lower than the highest class merged into it. A sub-issue without a
-  readable `kfactory/route` counts as `normal`. The proof bundle says when the class was raised.
+- Its class is never lower than the highest class merged into it, also when a sub-issue was
+  unlinked or reopened since. A merged pull request without a readable `kfactory/route` counts as
+  `normal`. The proof bundle says when the class was raised.
 - When it conflicts with the default branch, the author gets a conflict round even if a person will merge.
 
 ## `kfactory/decision`

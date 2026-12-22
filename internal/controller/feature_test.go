@@ -874,6 +874,206 @@ func TestFeatureMergeRace(t *testing.T) {
 	}
 }
 
+// noGate leaves the gate stage out of the definition.
+func (h *harness) noGate() {
+	w := h.world
+	key := [2]string{".kfactory/factory.yaml", w.branches["main"]}
+	w.contents[key] = strings.Replace(w.contents[key], "  - gate: spec-gate\n", "", 1)
+	delete(w.contents, [2]string{".kfactory/roles/spec-gate.yaml", w.branches["main"]})
+	h.ctrl = h.newController()
+}
+
+// A person points a sub-issue's pull request at the default branch. Its head holds a sensitive change that
+// only the other sub-issue was reviewed for, so it goes to a person, whatever its own route says.
+func TestFeaturePullPointedElsewhere(t *testing.T) {
+	for _, mode := range []string{"in its feature", "labelled itself, parent paused", "features off", "at the last moment"} {
+		t.Run(mode, func(t *testing.T) {
+			h := featureOn(t, 1, "low")
+			w := h.world
+			parent := w.newIssue("P", "", "")
+			a := w.newSub(parent, "A")
+			b := w.newSub(parent, "B", a)
+			w.routes[a] = "class=sensitive"
+			h.pollUntil(func() bool { return w.closed(a) }, 15)
+			merges := len(w.merges)
+			if mode == "at the last moment" {
+				w.githubHook = func(method, p string, _ url.Values, _ map[string]any, _ string) (int, any, bool) {
+					if pr := w.prForIssue(b); pr != nil && method == "POST" && strings.HasSuffix(p, fmt.Sprintf("/pulls/%d/reviews", pr.Number)) {
+						pr.Base.Ref = "main" // between the approval and the merge
+					}
+					return 0, nil, false
+				}
+			} else {
+				w.hold = func(agent, _ string) bool { return strings.HasPrefix(agent, "acceptance-tester-") }
+				h.pollUntil(func() bool { return len(w.turns("acceptance-tester")) == 2 }, 15)
+				w.prForIssue(b).Base.Ref = "main"
+				switch mode {
+				case "labelled itself, parent paused":
+					w.addLabel(b, "kfactory")
+					w.removeLabel(parent, "kfactory")
+				case "features off":
+					w.addLabel(b, "kfactory")
+					h.cfg.FeaturesEnabled = false
+				}
+				w.release(true)
+			}
+			h.poll(30, 15)
+			pr := w.prForIssue(b)
+			if pr.MergedAt != nil || len(w.merges) != merges || !w.gateOn(b) {
+				t.Fatalf("merged into %s: %s", pr.Base.Ref, h.tail(5))
+			}
+			if mode != "at the last moment" && (!w.hasLabel(b, "kfactory:needs-human") ||
+				len(w.commentsWhere(pr.Number, strings.Contains, "it was built on "+issueBranch(parent)+" and now goes into main")) == 0) {
+				t.Error("nobody was told why")
+			}
+		})
+	}
+}
+
+// What was merged into the branch counts for the class, whatever became of the sub-issue since.
+func TestFeatureClassOutlivesTheLinks(t *testing.T) {
+	for _, mode := range []string{"unlinked", "all unlinked", "second pull request"} {
+		t.Run(mode, func(t *testing.T) {
+			h := featureOn(t, 2, "low")
+			w := h.world
+			parent := w.newIssue("P", "", "")
+			a := w.newSub(parent, "A")
+			b := w.newSub(parent, "B", a)
+			w.routes[a] = "class=sensitive"
+			h.pollUntil(func() bool { return w.closed(a) && w.closed(b) }, 15)
+			switch mode {
+			case "unlinked":
+				w.subs[parent] = []int{b}
+			case "all unlinked":
+				h.pollUntil(func() bool { return w.prForIssue(parent) != nil }, 15)
+				w.subs[parent] = nil
+			case "second pull request":
+				again := *w.prForIssue(a)
+				again.Number, again.MergedAt = w.nextNumber, nil
+				w.items[w.nextNumber] = &again
+				w.nextNumber++
+			}
+			h.pollUntil(func() bool { return w.gateOn(parent) }, 15)
+			if got := w.latest(w.prForIssue(parent).Head.SHA)[cDecision].Description; got != "ready: sensitive, human" {
+				t.Error(got)
+			}
+		})
+	}
+}
+
+// Once started, the parent is never built as an ordinary issue: not with the setting off, not without
+// its sub-issues, and not after a restart that finds no Agents.
+func TestFeatureStartedStaysOne(t *testing.T) {
+	for _, gate := range []bool{true, false} {
+		for _, off := range []bool{true, false} {
+			t.Run(fmt.Sprintf("gate=%v off=%v", gate, off), func(t *testing.T) {
+				h := featureOn(t, 2, "low")
+				if !gate {
+					h.noGate()
+				}
+				w := h.world
+				parent := w.newIssue("P", "", "")
+				a := w.newSub(parent, "A")
+				w.newSub(parent, "B", a)
+				h.pollUntil(func() bool { return w.closed(a) }, 15)
+				links := w.subs[parent]
+				if off {
+					h.cfg.FeaturesEnabled = false
+				} else {
+					w.subs[parent] = nil
+				}
+				for _, name := range slices.Clone(w.agentOrder) {
+					_ = w.DeleteAgent(name)
+				}
+				h.ctrl = h.newController()
+				h.poll(20, 15)
+				if w.agentOf("author", parent) != nil || w.prForIssue(parent) != nil {
+					t.Fatal("built as an ordinary issue")
+				}
+				told := len(w.commentsWhere(parent, strings.Contains, "its sub-issues are gone")) == 1 && w.hasLabel(parent, "kfactory:needs-human")
+				if told == off { // switched off it only waits
+					t.Errorf("told %v: %v", told, w.labelsOf(parent))
+				}
+				h.cfg.FeaturesEnabled, w.subs[parent] = true, links
+				w.removeLabel(parent, "kfactory:needs-human")
+				h.pollUntil(func() bool { return w.gateOn(parent) }, 15)
+				if len(w.commentsWhere(parent, strings.HasPrefix, featureHeading)) != 1 {
+					t.Error("not marked once")
+				}
+			})
+		}
+	}
+}
+
+// Without its sub-issues before anything was started for them, it is an ordinary issue.
+func TestFeatureUnlinkedBeforeTheStart(t *testing.T) {
+	h := featureOn(t, 2)
+	w := h.world
+	parent := w.newIssue("P", "", "")
+	w.newSub(parent, "A")
+	h.pollUntil(func() bool { return w.agentOf("gate", parent) != nil }, 15)
+	w.subs[parent] = nil
+	h.pollUntil(func() bool { return w.gateOn(parent) }, 15)
+	if len(w.commentsWhere(parent, strings.HasPrefix, featureHeading)) != 0 {
+		t.Error("marked as a feature")
+	}
+}
+
+// A hand-off of the plan after a person's reply does not swallow the reply.
+func TestFeatureHandOffKeepsTheReply(t *testing.T) {
+	h := featureOn(t, 2)
+	w := h.world
+	w.specScript = []string{"ask"}
+	parent := w.newIssue("P", "", "")
+	h.pollUntil(func() bool { return w.hasLabel(parent, "kfactory:needs-info") }, 15)
+	a := w.newSub(parent, "A")
+	b := w.newSub(parent, "B", a)
+	w.blockedBy[a] = []int{b}
+	w.comment(parent, "English please", "alice", false)
+	h.pollUntil(func() bool { return w.hasLabel(parent, "kfactory:needs-human") }, 15)
+	w.blockedBy[a] = nil
+	w.removeLabel(parent, "kfactory:needs-human")
+	h.pollUntil(func() bool { return w.hasLabel(parent, "kfactory:ready") }, 15)
+}
+
+func TestFeatureCriteriaWithoutAGate(t *testing.T) {
+	h := featureOn(t, 2)
+	h.noGate()
+	w := h.world
+	parent := w.newIssue("P", "Greet everyone.", "")
+	w.branches[issueBranch(parent)] = w.branches["main"] // a person made the branch
+	w.branchLog[issueBranch(parent)] = nil
+	a := w.newSub(parent, "A")
+	h.pollUntil(func() bool { return w.agentOf("author", a) != nil }, 15)
+	criteria := w.commentsWhere(parent, strings.HasPrefix, criteriaHeading)
+	if len(criteria) != 1 || !strings.Contains(criteria[0].Body, "Greet everyone.") {
+		t.Errorf("%v", w.comments[parent])
+	}
+	h.pollUntil(func() bool { return w.gateOn(parent) }, 15)
+	if len(w.commentsWhere(parent, strings.HasPrefix, criteriaHeading)) != 1 {
+		t.Error("posted twice")
+	}
+}
+
+// One hand-off is told once, also after the person removes the label or closes the pull request.
+func TestFeatureNoteOnce(t *testing.T) {
+	h := featureOn(t, 1)
+	w := h.world
+	parent := w.newIssue("P", "", "")
+	a := w.newSub(parent, "A")
+	w.verdicts[[2]string{"acceptance-tester", "1"}] = "changes"
+	w.authorScript[2] = []string{"decline"}
+	h.pollUntil(func() bool { return w.hasLabel(a, "kfactory:needs-human") }, 15)
+	h.poll(5, 15)
+	w.removeLabel(a, "kfactory:needs-human")
+	h.poll(5, 15)
+	w.prForIssue(a).State = "closed"
+	h.poll(5, 15)
+	if notes := w.commentsWhere(parent, strings.HasPrefix, subNoteHeading); len(notes) != 1 {
+		t.Errorf("told %d times", len(notes))
+	}
+}
+
 func TestCreateFeatureBranchAnswers(t *testing.T) {
 	h := featureOn(t, 2)
 	w := h.world

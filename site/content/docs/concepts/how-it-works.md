@@ -135,6 +135,7 @@ The plan is what GitHub shows, and you can change it while it runs:
 | Two sub-issues change the same lines | The later one gets a conflict round against the feature branch. |
 | The default branch moves on | It is merged into the feature branch once that has its pull request, before the review. |
 | You remove the parent's label | Everything pauses. |
+| You unlink every sub-issue | Once the feature branch was started, the parent goes to a person. Before that it is built as an ordinary issue. |
 
 An issue whose own author turn started before it got sub-issues is finished as an ordinary issue.
 
