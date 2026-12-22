@@ -40,7 +40,8 @@ catching up repeats their checks and reviews.
 
 Then make sure that **CI runs on the feature branch**. A workflow with
 `pull_request: branches: [main]` does not run on a pull request that targets another branch, so its
-required checks never report and every sub-issue ends up with a person. `kfactory validate --hints`
+required checks never report, unless a push to `kfactory/issue-<n>` runs them too, and every
+sub-issue ends up with a person. `kfactory validate --hints`
 warns about it. Branch rules that match every branch may also refuse the merges.
 
 ## Draw it

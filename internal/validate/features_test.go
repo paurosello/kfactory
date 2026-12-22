@@ -92,6 +92,64 @@ func TestFeatureBranchWarnings(t *testing.T) {
 	}
 }
 
+// The factory reads the checks of the head commit, so a push to the sub-issue's branch counts.
+func TestFeatureBranchWarningsPush(t *testing.T) {
+	const never, may = "never reports", "may not report"
+	for _, c := range []struct{ push, job, want string }{
+		{"", "{}", ""},
+		{"{branches: ['**']}", "{}", ""},
+		{"{branches: ['kfactory/**'], tags: ['v*']}", "{}", ""},
+		{"{branches-ignore: [main]}", "{}", ""},
+		{"{branches: [main]}", "{}", never},
+		{"{branches: ['*']}", "{}", never},
+		{"{branches-ignore: ['kfactory/**']}", "{}", never},
+		{"{tags: ['v*']}", "{}", never},
+		{"{tags-ignore: ['v*']}", "{}", never},
+		{"{branches: [main], paths: ['src/**']}", "{}", never},
+		{"{paths: ['src/**']}", "{}", may},
+		{"{paths-ignore: ['docs/**']}", "{}", may},
+		{"{branches: ['kfactory/issue-[0-9]']}", "{}", may},
+		{"", "{if: github.ref == 'refs/heads/main'}", may},
+		{"", "{strategy: {matrix: {go: [1]}}}", may},
+		{"", "{name: other}", never},
+	} {
+		same, separate := t.TempDir(), t.TempDir()
+		const filtered = "pull_request: {branches: [main]}"
+		if c.job != "{name: other}" { // in one workflow the job has one name
+			writeWorkflow(t, same, "ci.yml", "on: {"+filtered+", push: "+c.push+"}\njobs:\n  ci: "+c.job+"\n")
+		}
+		writeWorkflow(t, separate, "ci.yml", "on: {"+filtered+"}\njobs:\n  ci: {}\n")
+		writeWorkflow(t, separate, "push.yml", "on: {push: "+c.push+"}\njobs:\n  ci: "+c.job+"\n")
+		for _, root := range []string{same, separate} {
+			got, err := FeatureBranchWarnings(root, []string{"ci"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if root == same && c.job == "{name: other}" {
+				continue
+			}
+			if c.want == "" && len(got) != 0 || c.want != "" && (len(got) != 1 || !strings.Contains(got[0], c.want)) {
+				t.Errorf("push: %s, job %s: %q, want %q", c.push, c.job, got, c.want)
+			}
+		}
+		// a push-only job stays out of the inventory of pull request jobs
+		if r, err := InspectCI(separate); err != nil || len(r.Jobs) != 1 {
+			t.Error(r, err)
+		}
+	}
+
+	root := t.TempDir()
+	writeWorkflow(t, root, "ci.yml", "on: {pull_request: {branches: [main]}}\njobs:\n  ci: {}\n")
+	writeWorkflow(t, root, "list.yml", "on: [push]\njobs:\n  ci: {}\n")
+	if got, err := FeatureBranchWarnings(root, []string{"ci"}); err != nil || len(got) != 0 {
+		t.Error(got, err)
+	}
+	writeWorkflow(t, root, "list.yml", "on: [push\n") // cannot be read, so it is not known
+	if got, err := FeatureBranchWarnings(root, []string{"ci"}); err != nil || len(got) != 1 || !strings.Contains(got[0], may) {
+		t.Error(got, err)
+	}
+}
+
 func TestHintsIssueSpecAndFeatures(t *testing.T) {
 	root := scratch(t)
 	writeWorkflow(t, root, "ci.yml", "on: {pull_request: {branches: [main]}}\njobs:\n  ci: {}\n  security-scan: {}\n")

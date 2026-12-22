@@ -92,6 +92,8 @@ type CIJob struct {
 type CIReport struct {
 	Jobs     []CIJob  `json:"jobs,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
+	// pushes are the jobs that a push to a sub-issue's branch runs, or may run.
+	pushes []pushJob
 }
 
 func (r *CIReport) Names() map[string]bool {
@@ -174,11 +176,14 @@ func InspectCI(repo string) (*CIReport, error) {
 		default:
 			return nil, fmt.Errorf("%s: the on key holds %v", f, on)
 		}
-		if !slices.ContainsFunc(events, func(e string) bool { return strings.HasPrefix(e, "pull_request") }) {
-			continue
-		}
 		jobs, ok := m["jobs"].(map[string]any)
 		if !ok {
+			continue
+		}
+		if slices.Contains(events, "push") {
+			report.pushes = append(report.pushes, pushJobs(f, on, jobs)...)
+		}
+		if !slices.ContainsFunc(events, func(e string) bool { return strings.HasPrefix(e, "pull_request") }) {
 			continue
 		}
 		var review []string

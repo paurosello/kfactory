@@ -2,6 +2,7 @@ package validate
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -13,7 +14,9 @@ const sampleFeatureBranch = "kfactory/issue-1"
 // FeatureBranchWarnings says why a pull request into a feature branch (kfactory/issue-<n>) might
 // get no result for a required check: a pull_request workflow whose branch filter leaves such
 // branches out. One line for each problem, none when nothing was found. A check that another
-// workflow without such a filter also reports is not a problem.
+// workflow without such a filter also reports is not a problem, nor is one that a push to the
+// sub-issue's own branch reports: the factory reads the checks of the pull request's head commit,
+// whatever event started them.
 func FeatureBranchWarnings(root string, required []string) ([]string, error) {
 	r, err := InspectCI(root)
 	if err != nil || r == nil {
@@ -33,15 +36,74 @@ func FeatureBranchWarnings(root string, required []string) ([]string, error) {
 				filtered = append(filtered, j)
 			}
 		}
+		never, why := "never reports", ""
+		for _, p := range r.pushes {
+			switch {
+			case p.name != check:
+			case p.unsure == "":
+				runs = true
+			case why == "":
+				never, why = "may not report", fmt.Sprintf(" (%s runs it on a push, but %s)", p.workflow, p.unsure)
+			}
+		}
 		if runs {
 			continue
 		}
+		if why == "" && len(r.Warnings) > 0 {
+			never, why = "may not report", " (not every workflow could be read)"
+		}
 		for _, j := range filtered {
 			out = append(out, fmt.Sprintf("%s: %s leaves out feature branches (kfactory/issue-<n>), so the required check %q "+
-				"never reports on a sub-issue's pull request; add \"kfactory/**\" to the branches it runs for", j.Workflow, j.featureFilter, check))
+				"%s on a sub-issue's pull request%s; add \"kfactory/**\" to the branches it runs for", j.Workflow, j.featureFilter, check, never, why))
 		}
 	}
 	return out, nil
+}
+
+// pushJob is a job that a push to a sub-issue's branch runs. unsure says why it may not, "" when
+// it does.
+type pushJob struct{ workflow, name, unsure string }
+
+// pushJobs lists the jobs of a workflow with a push trigger that a push to a sub-issue's branch
+// starts. That branch, the head of the pull request, is kfactory/issue-<n> like the feature
+// branch it goes into. on is the workflow's on key.
+func pushJobs(workflow string, on any, jobs map[string]any) []pushJob {
+	unsure := ""
+	if triggers, ok := on.(map[string]any); ok {
+		cfg, _ := triggers["push"].(map[string]any)
+		has := func(keys ...string) bool {
+			return slices.ContainsFunc(keys, func(k string) bool { _, ok := cfg[k]; return ok })
+		}
+		if has("tags", "tags-ignore") && !has("branches", "branches-ignore") {
+			return nil // tags only
+		}
+		// issue numbers of different lengths, for a pattern such as kfactory/issue-[0-9]
+		one, many := excludingFilter(cfg, sampleFeatureBranch), excludingFilter(cfg, "kfactory/issue-234")
+		switch {
+		case one != "" && many != "":
+			return nil
+		case one != "" || many != "":
+			unsure = "only for some issue numbers"
+		case has("paths", "paths-ignore"):
+			unsure = "only for some changed paths"
+		}
+	}
+	var out []pushJob
+	for _, k := range slices.Sorted(maps.Keys(jobs)) {
+		p := pushJob{workflow, k, unsure}
+		if job, ok := jobs[k].(map[string]any); ok {
+			if name, ok := job["name"]; ok {
+				p.name = fmt.Sprint(name)
+			}
+			for _, key := range []string{"if", "uses", "strategy"} {
+				if _, ok := job[key]; ok && p.unsure == "" {
+					p.unsure = "the job has " + key
+				}
+			}
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // featureFilter names the branch filters that stop a workflow on a pull request into a feature

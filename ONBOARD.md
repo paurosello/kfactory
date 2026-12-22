@@ -113,9 +113,10 @@ prompt: |
 - In a rules-only workflow (no `route` stage) check `low.paths` and `low.test_paths` against
   actual tests. A matching fixture can qualify a small source change for the low class.
 - With `features` in `factory.yaml`, sub-issues open pull requests into `kfactory/issue-<n>`.
-  Every workflow that holds a required check must run for that base branch: add `kfactory/**` to
-  its `branches` filter. That file is outside `.kfactory/`, so report the change to the owner
-  unless they asked for it. `kfactory validate --hints` names the workflows.
+  Every workflow that holds a required check must run for that base branch, or on a push to the
+  sub-issue's own `kfactory/issue-<n>` branch: add `kfactory/**` to its `branches` filter.
+  That file is outside `.kfactory/`, so report the change to the owner unless they asked for it.
+  `kfactory validate --hints` names the workflows.
 - Policy lists in `policy.yaml` replace the default lists. Preserve existing protections and
   include all relevant paths. Never weaken a guard to make a check pass. A rules-only project
   with only Go tests can set this in `policy.yaml`.

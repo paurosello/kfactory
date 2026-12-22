@@ -46,7 +46,9 @@ definition and advice: CI workflows and files the definition refers to. It warns
 - `.kfactory/issue-spec.md` exists but the gate's prompt does not mention `issue_spec`, or there is no gate
 - `features` is set and a workflow that holds a required check has a `branches` or
   `branches-ignore` filter that leaves out feature branches (`kfactory/issue-<n>`). The check would
-  never report on a sub-issue's pull request
+  never report on a sub-issue's pull request. There is no warning when a push to the sub-issue's
+  own branch, also `kfactory/issue-<n>`, runs the check. When that depends on changed paths or a
+  job's `if`, the warning says that the check may not report
 
 Exit codes: 0 valid, 1 invalid or missing `factory.yaml`, 2 bad arguments.
 
