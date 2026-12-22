@@ -15,8 +15,7 @@ the factory merges by itself for the change classes an operator switches on.
 
 > [!WARNING]
 > **kfactory is experimental.** Start with a disposable repository on a dedicated cluster.
-> A person merges every pull request by default. See [Project status](status) for what has and
-> has not run on a real cluster.
+> A person merges every pull request by default. See [Project status](status) for limits and release checks.
 
 [Copy an AI prompt](getting-started/prompts) to onboard a repo, install kfactory, register a repo or upgrade.
 
@@ -48,7 +47,7 @@ issue goes to a person with the `kfactory:needs-human` label and a comment sayin
 | `kfactory controller` | The reconciler. Reads the definition, creates Agents, sets commit statuses, writes the proof bundle and runs the merge step. |
 | `kfactory mcp-server` | The agents' tools and the author's write path. Verifies each session's identity and holds it to one issue. |
 | kfactory Studio | A Claude Code and Codex plugin on your computer that writes the issues with you. Optional. |
-| `kfactory` CLI | `validate`, `init`, `doctor`, `plan`, `explain`, `onboard`, `blueprint`, `config resolve`, `llm` and a read-only web dashboard (`web`). |
+| `kfactory` CLI | `validate`, `init`, `doctor`, `plan`, `onboard`, `blueprint`, `config resolve`, `llm` and a read-only web dashboard (`web`). |
 | Helm chart `kfactory` | Installs one factory for one or more repositories into one namespace. |
 | Helm chart `kfactory-platform` | Registers many repositories as Argo CD Applications. |
 

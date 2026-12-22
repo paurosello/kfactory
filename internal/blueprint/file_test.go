@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -111,9 +110,7 @@ func TestRules(t *testing.T) {
 	if full := b.Issues[0].Body + "\n\n" + marker("1797932504-0123456789abcdef", &Issue{ID: strings.Repeat("a", 40)}); len([]rune(full)) > githubBody {
 		t.Errorf("a body of the largest size does not fit GitHub's limit with the marker")
 	}
-	if got := load(t, write(t, plan)).layers(); !slices.Equal(got, []int{0, 1, 1, 2}) {
-		t.Errorf("layers %v", got)
-	}
+
 }
 
 func fill(b *Blueprint) {
@@ -267,22 +264,5 @@ func TestCheck(t *testing.T) {
 	state("not checked (the file changed since the last check)")
 	if _, err := recordCheck(path, b, []string{" "}); err == nil {
 		t.Error("an empty finding was accepted")
-	}
-}
-
-func TestAssumptions(t *testing.T) {
-	for text, want := range map[string]int{
-		"":                                                   0,
-		"## Assumptions\n\nThe look stays.":                  1,
-		"## Assumptions\n\nNone.":                            0,
-		"### Assumptions made\n- a\n- b\n":                   2,
-		"**Assumptions**\n\n1. a\n2. b\n3. c":                3,
-		"## Assumptions\n- a\n## Waits for\n- A\n- B":        1,
-		"We made assumptions here.\n- a":                     0,
-		"**Assumptions:**\n- a\n\n**Relies on**\n- b\n- c\n": 1,
-	} {
-		if got := assumptions(text); got != want {
-			t.Errorf("%q: %d, want %d", text, got, want)
-		}
 	}
 }

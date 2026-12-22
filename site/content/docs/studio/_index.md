@@ -26,5 +26,4 @@ the factory, or use the Studio to write good issues for people.
 - [Plan a feature](plan-a-feature) that is too big for one issue
 
 > [!WARNING]
-> The Studio is new. Unit tests cover it with a stand-in for `gh`; it has not sent issues to GitHub
-> yet. Try it on a disposable repository. See [Project status](../status).
+> Try Studio on a disposable repository. See [Project status](../status).

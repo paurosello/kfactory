@@ -66,7 +66,7 @@ not know about the issue spec or the feature a sub-issue belongs to.
    of the release you upgrade to, and copy the lines about the issue spec into the gate and the
    lines about the parent issue into the gate, the author and the reviewers. Keep your own rules.
 2. If you want an issue spec, add `.kfactory/issue-spec.md`. The gate checks an issue against it,
-   and [the Studio](../../studio) shows it while a person plans.
+   and [Studio](../../studio) uses it to check the plan.
 3. For [feature branches](../../studio/plan-a-feature), add `features: {parallel: 1}` to
    `.kfactory/factory.yaml` and check that CI also runs on pull requests that do not target the
    default branch.
@@ -74,8 +74,7 @@ not know about the issue spec or the feature a sub-issue belongs to.
 
 The operator then sets `features.enabled: true` and, in webhook mode, adds the events
 [Sub issues and Issue dependencies](../controller#webhook-mode) to each repository's webhook. The
-GitHub Apps need no new permission; this was read from GitHub's API description and not tested on
-GitHub.
+Check the [GitHub App permissions](../../reference/github) before enabling feature branches.
 
 ## Uninstall
 

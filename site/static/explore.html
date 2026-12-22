@@ -362,7 +362,7 @@ function journey(){
  const stages=[
   ['Draw the blueprint',9,'What do you want, exactly?',
    'Say what you want to your coding assistant on your own computer. kfactory Studio reads the code, asks a few questions and shows you the exact issues it would create. Skip this step if you prefer to write the issue yourself.',
-   ['Local','Nothing reaches GitHub until you choose Send to the factory. The Studio needs no access to the cluster.'],
+   ['Local','Nothing reaches GitHub until you send the blueprint. The Studio needs no access to the cluster.'],
    ['Large ideas','A feature becomes one parent issue with sub-issues, each small enough to build and test alone. Where feature branches are switched on, you still get one pull request at the end.']],
   ['Clarify',6,'What should change?',
    'Add the kfactory label to a GitHub issue. An agent reads the request, the discussion and the relevant code to work out what to build and how someone could check it.',
@@ -476,7 +476,7 @@ function ops(){
     ['Read the latest comment','Look for a question on the issue or a request for changes on the pull request. Check that the results apply to the newest commit.'],
     ['Find the current step','Replace 123 with your issue number in the first command. It estimates the step from GitHub. With cluster access, the second command starts a dashboard; open the address it prints to see the phase of each agent.'],
     ['Check the outcome','The summary on the pull request brings together the changes, tests, reviews and merge decision. A passing review alone does not mean the change has merged.']
-   ],'kfactory explain 123\nkfactory web']
+   ],'kfactory plan --issue 123\nkfactory web']
  ]
  const cases=[
   ['I labelled an issue, but nothing started.','Check that the issue is open, the label matches the repository settings and the controller watches this repository. Check access for all three GitHub Apps. If the controller hits a temporary error, it waits before trying again, starting at one second and doubling up to five minutes.'],

@@ -467,3 +467,6 @@ func TestRunLoop(t *testing.T) {
 		}
 	})
 }
+
+// busy says whether the last pass left anything that moves without a delivery.
+func (c *Controller) busy() bool { return c.again || c.active }

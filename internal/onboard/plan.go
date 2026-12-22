@@ -140,7 +140,7 @@ func (o options) planFiles(d *definition.Definition) error {
 	}
 	fmt.Fprintln(o.out, header)
 	if len(results) == 1 {
-		return o.reportPlan(d, results[0], pull{}, false)
+		return o.reportPlan(d, results[0], pull{})
 	}
 	for i, c := range results {
 		fmt.Fprintf(o.out, "%d. %s | %s | %s\n", i+1, o.files[i], c.Floor, strings.Join(c.Reasons, ", "))
@@ -148,16 +148,13 @@ func (o options) planFiles(d *definition.Definition) error {
 	return nil
 }
 
-func (o options) plan(d *definition.Definition, explain bool) error {
+func (o options) plan(d *definition.Definition) error {
 	var files []policy.File
 	var p pull
 	var err error
 	switch {
 	case o.issue > 0 && len(o.files) == 0 && o.diff == "":
 		files, p, err = o.issueFiles()
-		if err == nil && p.Number == 0 && !explain {
-			return fmt.Errorf("issue #%d has no open factory PR; use explain or plan --files", o.issue)
-		}
 	case o.issue == 0 && len(o.files) > 0 && o.diff == "":
 		return o.planFiles(d)
 	case o.issue == 0 && len(o.files) == 0 && o.diff != "":
@@ -172,7 +169,7 @@ func (o options) plan(d *definition.Definition, explain bool) error {
 	if err != nil {
 		return err
 	}
-	if explain {
+	if o.issue > 0 {
 		data, err := o.command("gh", "issue", "view", strconv.Itoa(o.issue), "--json", "state,labels")
 		if err != nil {
 			return err
@@ -193,10 +190,10 @@ func (o options) plan(d *definition.Definition, explain bool) error {
 	if err != nil {
 		return err
 	}
-	return o.reportPlan(d, c, p, explain)
+	return o.reportPlan(d, c, p)
 }
 
-func (o options) reportPlan(d *definition.Definition, c policy.Classification, p pull, explain bool) error {
+func (o options) reportPlan(d *definition.Definition, c policy.Classification, p pull) error {
 	checks := d.Checks.Required
 	if p.Number != 0 {
 		fmt.Fprintf(o.out, "Issue #%d, PR #%d at %s\n", o.issue, p.Number, p.HeadRefOid)
@@ -205,7 +202,7 @@ func (o options) reportPlan(d *definition.Definition, c policy.Classification, p
 	if d.Stages.Route != "" {
 		fmt.Fprintln(o.out, "The router evaluates the patches on the pull request. This plan shows only the policy floor.")
 	}
-	if explain {
+	if o.issue > 0 {
 		states := p.checks()
 		if d.Stages.Route != "" {
 			checks = append(checks, "kfactory/route")
@@ -257,7 +254,7 @@ func (i issueView) estimate(d *definition.Definition, p pull) string {
 	case "FAILURE", "ERROR":
 		return "decision not ready, inspect the proof bundle and handoff"
 	}
-	if states["kfactory/route"] != "SUCCESS" {
+	if d.Stages.Route != "" && states["kfactory/route"] != "SUCCESS" {
 		return "routing, inspect kfactory/route"
 	}
 	for _, name := range d.Checks.Required {

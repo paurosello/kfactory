@@ -79,9 +79,6 @@ func (o options) sampleChecks(names map[string]bool) ([]sample, error) {
 }
 
 func (o options) agentReport() error {
-	if o.find != "" {
-		return o.searchSource()
-	}
 	r := report{Skipped: []string{"cluster", "branch protection", "project tools and CI execution"}}
 	if !o.github {
 		r.Skipped = append(r.Skipped, "GitHub")

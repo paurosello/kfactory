@@ -93,23 +93,17 @@ var frontMatter = regexp.MustCompile(`(?s)\A---\n(.*?)\n---\n`)
 // TestSkills: each skill has the front matter both tools need, and names only commands that the
 // binary has.
 func TestSkills(t *testing.T) {
-	skills, err := StudioSkills()
-	if err != nil || len(skills) != 2 {
-		t.Fatal(skills, err)
-	}
-	commands := []string{"kfactory blueprint open FILE", `kfactory blueprint checked --finding "TEXT" FILE`,
+	commands := []string{"kfactory blueprint show FILE", `kfactory blueprint checked --finding "TEXT" FILE`,
 		"kfactory blueprint send FILE", "kfactory llm commands blueprint"}
-	// Without the flag the command records "ready", problems or not.
-	if !strings.Contains(skills["check/SKILL.md"], `checked --finding "TEXT" FILE`) {
-		t.Error("the check skill does not record its findings")
-	}
-	for _, outcome := range []string{"`outcome: changes`", "`outcome: sent`", "in the background"} {
-		if !strings.Contains(skills["blueprint/SKILL.md"], outcome) {
-			t.Errorf("the blueprint skill does not mention %s", outcome)
-		}
-	}
 	for _, skill := range []string{"blueprint", "check"} {
-		text := skills[skill+"/SKILL.md"]
+		data, err := os.ReadFile(filepath.Join(name, "skills", skill, "SKILL.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(data)
+		if skill == "check" && !strings.Contains(text, `checked --finding "TEXT" FILE`) {
+			t.Error("the check skill does not record its findings")
+		}
 		m := frontMatter.FindStringSubmatch(text)
 		if m == nil {
 			t.Fatalf("%s has no front matter", skill)

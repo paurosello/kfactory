@@ -36,7 +36,7 @@ whose body ends with `Closes #<number>`. Watch the agents live:
 
 ```sh
 kfactory web            # open http://127.0.0.1:8080/
-kfactory explain <number>
+kfactory plan --issue <number>
 ```
 
 For direct session links, supply your kagent UI base URL to

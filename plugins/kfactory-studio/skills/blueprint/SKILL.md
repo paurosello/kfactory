@@ -12,15 +12,10 @@ Help the user describe what they want. Do not design or write the solution.
    what you chose and why in one sentence, and change it if they disagree.
 5. Write the blueprint file and run the `check` skill on it. Fix what it finds, and ask
    the user when only they can answer. `kfactory llm commands blueprint` shows the file format.
-6. Show it with `kfactory blueprint open FILE`, with a short "Here's what I assumed" list. Change it
-   until the user is happy, and check it again after each change.
-
-`open` waits for the user's answer, so run it in the background and read its output:
-
-- `outcome: changes`: the user's note follows. Edit the file, check it and open it again.
-- `outcome: sent`: the issues exist, one per line. You are done.
-
-The user sends from the page. Run `kfactory blueprint send FILE` only if they ask for it in the chat.
+6. Run `kfactory blueprint show FILE`. Show the user the exact issues, dependencies, trigger label,
+   warnings and assumptions. Revise and repeat the check and preview after any change.
+7. Only run `kfactory blueprint send FILE` when the user explicitly asks to send the reviewed plan.
+   Report the issue links. If interrupted, use the same file to resume.
 
 # One issue or several
 

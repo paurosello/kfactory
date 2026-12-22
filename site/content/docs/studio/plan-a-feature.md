@@ -10,8 +10,7 @@ An idea that is too big for one coding session becomes a parent issue with sub-i
 into one branch, and opens a single pull request to your default branch at the end.
 
 > [!WARNING]
-> Feature branches are off by default and covered by unit tests with stand-ins only. They have not
-> run on a cluster or against GitHub. Start with a disposable repository.
+> Feature branches are experimental and off by default. Start with a disposable repository.
 
 ## Switch it on
 
@@ -48,7 +47,7 @@ warns about it. Branch rules that match every branch may also refuse the merges.
 
 Ask for a blueprint as you do [for a small change](../first-blueprint). The assistant splits the work so
 that each part can be tested before the later ones exist, says what it provides and what it relies
-on, and fits in one coding session. The page shows the parts and what each waits for.
+on, and fits in one coding session. `kfactory blueprint show FILE` lists the parts and what each waits for.
 
 In the blueprint file, a feature has a parent and each part names what it waits for:
 

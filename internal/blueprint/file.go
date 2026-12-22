@@ -18,6 +18,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/paurosello/kfactory/internal/definition"
+	"github.com/paurosello/kfactory/internal/dependency"
 )
 
 const (
@@ -78,15 +79,6 @@ func (b *Blueprint) all() []*Issue {
 		out = append(out, &b.Issues[i])
 	}
 	return out
-}
-
-func (b *Blueprint) issue(id string) *Issue {
-	for i := range b.Issues {
-		if b.Issues[i].ID == id {
-			return &b.Issues[i]
-		}
-	}
-	return nil
 }
 
 // Load reads and checks a blueprint file.
@@ -163,6 +155,8 @@ func parse(raw []byte) (*Blueprint, error) {
 	case len(list) > maxSubIssues:
 		return nil, fmt.Errorf("issues holds %d issues, GitHub allows %d for one parent", len(list), maxSubIssues)
 	}
+	ids := make([]string, 0, len(list))
+	edges := make(map[string][]string, len(list))
 	for n, v := range list {
 		where := fmt.Sprintf("issues[%d]", n)
 		im, err := mapping(v, where, []string{"id", "title", "body", "waitsFor", "number"})
@@ -173,7 +167,7 @@ func parse(raw []byte) (*Blueprint, error) {
 		if i.ID, _ = im["id"].(string); !idRE.MatchString(i.ID) {
 			return nil, fmt.Errorf("%s: id must be text of at most 40 lower-case letters, digits and dashes", where)
 		}
-		if b.issue(i.ID) != nil {
+		if _, exists := edges[i.ID]; exists {
 			return nil, fmt.Errorf("%s: id %s is used twice", where, i.ID)
 		}
 		where = "issue " + i.ID
@@ -193,6 +187,8 @@ func parse(raw []byte) (*Blueprint, error) {
 				i.WaitsFor = append(i.WaitsFor, id)
 			}
 		}
+		ids = append(ids, i.ID)
+		edges[i.ID] = i.WaitsFor
 		b.Issues = append(b.Issues, i)
 	}
 	numbers := map[int]bool{}
@@ -205,7 +201,17 @@ func parse(raw []byte) (*Blueprint, error) {
 			return nil, errors.New("an issue has a number but the file has no sendId: remove the number lines to send it as new issues")
 		}
 	}
-	return b, b.graph()
+	for _, id := range ids {
+		for _, w := range edges[id] {
+			if _, ok := edges[w]; !ok {
+				return nil, fmt.Errorf("issue %s: waitsFor names %s, which is not an issue of this blueprint", id, w)
+			}
+		}
+	}
+	if loop := dependency.Cycle(ids, edges); loop != nil {
+		return nil, fmt.Errorf("circular dependency: %s", strings.Join(append(loop, loop[0]), " waits for "))
+	}
+	return b, nil
 }
 
 func mapping(v any, where string, keys []string) (map[string]any, error) {
@@ -246,67 +252,6 @@ func (i *Issue) fill(m map[string]any, where string) error {
 		i.Number = n
 	}
 	return nil
-}
-
-// graph checks that waitsFor names known issues and has no cycle.
-func (b *Blueprint) graph() error {
-	for _, i := range b.Issues {
-		for _, w := range i.WaitsFor {
-			if b.issue(w) == nil {
-				return fmt.Errorf("issue %s: waitsFor names %s, which is not an issue of this blueprint", i.ID, w)
-			}
-		}
-	}
-	state := map[string]int{} // 1: on the path, 2: done
-	var path []string
-	var visit func(id string) error
-	visit = func(id string) error {
-		switch state[id] {
-		case 1:
-			loop := append(slices.Clone(path[slices.Index(path, id):]), id)
-			return fmt.Errorf("circular dependency: %s", strings.Join(loop, " waits for "))
-		case 2:
-			return nil
-		}
-		state[id] = 1
-		path = append(path, id)
-		for _, w := range b.issue(id).WaitsFor {
-			if err := visit(w); err != nil {
-				return err
-			}
-		}
-		path = path[:len(path)-1]
-		state[id] = 2
-		return nil
-	}
-	for _, i := range b.Issues {
-		if err := visit(i.ID); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// layers is the depth of each issue in the dependency graph, by position in Issues.
-func (b *Blueprint) layers() []int {
-	depth := map[string]int{}
-	var of func(id string) int
-	of = func(id string) int {
-		if d, ok := depth[id]; ok {
-			return d
-		}
-		d := 0
-		for _, w := range b.issue(id).WaitsFor {
-			d = max(d, of(w)+1)
-		}
-		depth[id] = d
-		return d
-	}
-	out := make([]int, len(b.Issues))
-	for n, i := range b.Issues {
-		out[n] = of(i.ID)
-	}
-	return out
 }
 
 var errChanged = errors.New("the blueprint file changed since it was shown: look at it again before you send it")

@@ -153,16 +153,15 @@ func TestCompactDefaults(t *testing.T) {
 }
 
 func TestAgentSchemas(t *testing.T) {
-	for _, name := range []string{"onboard", "find"} {
-		for _, args := range [][]string{{"schema", name}, {"schema", name, "--json"}} {
-			var out, errs bytes.Buffer
-			if guide(args, &out, &errs) != 0 {
-				t.Fatal(errs.String())
-			}
-			var schema struct{ Properties map[string]json.RawMessage }
-			if err := json.Unmarshal(out.Bytes(), &schema); err != nil || len(schema.Properties) == 0 {
-				t.Fatal(err, out.String())
-			}
+	const name = "onboard"
+	for _, args := range [][]string{{"schema", name}, {"schema", name, "--json"}} {
+		var out, errs bytes.Buffer
+		if guide(args, &out, &errs) != 0 {
+			t.Fatal(errs.String())
+		}
+		var schema struct{ Properties map[string]json.RawMessage }
+		if err := json.Unmarshal(out.Bytes(), &schema); err != nil || len(schema.Properties) == 0 {
+			t.Fatal(err, out.String())
 		}
 	}
 }

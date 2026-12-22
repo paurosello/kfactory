@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/paurosello/kfactory/internal/dependency"
 	"github.com/paurosello/kfactory/internal/policy"
 	"github.com/paurosello/kfactory/internal/writepath"
 )
@@ -119,7 +120,9 @@ func planFeature(parent int, subs []PlanSub, parallel int) FeaturePlan {
 		}
 		slices.Sort(p.Waits[n])
 	}
-	if cycle := findCycle(p.Remaining, p.Waits); cycle != nil {
+	if cycle := dependency.Cycle(p.Remaining, p.Waits); cycle != nil {
+		low := slices.Index(cycle, slices.Min(cycle))
+		cycle = append(slices.Clone(cycle[low:]), cycle[:low]...)
 		invalid("sub-issues block each other: %s", hashes(cycle))
 	}
 	if p.Invalid != "" {
@@ -133,41 +136,6 @@ func planFeature(parent int, subs []PlanSub, parallel int) FeaturePlan {
 		}
 	}
 	return p
-}
-
-// findCycle is one cycle among numbers along waits, starting at its lowest number, or nil.
-func findCycle(numbers []int, waits map[int][]int) []int {
-	const visiting, visited = 1, 2
-	state := map[int]int{}
-	var path, found []int
-	var visit func(n int)
-	visit = func(n int) {
-		state[n] = visiting
-		path = append(path, n)
-		for _, b := range waits[n] {
-			if found != nil || !slices.Contains(numbers, b) {
-				continue
-			}
-			switch state[b] {
-			case 0:
-				visit(b)
-			case visiting:
-				found = slices.Clone(path[slices.Index(path, b):])
-			}
-		}
-		path = path[:len(path)-1]
-		state[n] = visited
-	}
-	for _, n := range numbers {
-		if state[n] == 0 && found == nil {
-			visit(n)
-		}
-	}
-	if found == nil {
-		return nil
-	}
-	low := slices.Index(found, slices.Min(found))
-	return append(slices.Clone(found[low:]), found[:low]...)
 }
 
 // ParentView is a feature's parent as nextStep sees it.

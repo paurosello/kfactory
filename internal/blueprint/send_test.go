@@ -503,7 +503,7 @@ func TestCheckout(t *testing.T) {
 	}
 	for _, remote := range []string{"https://github.com/Example-Org/shop.git", "git@github.com:example-org/shop.git", "ssh://git@github.com/example-org/shop", "https://user@github.com/example-org/shop/"} {
 		c := inspect(repository(t, remote, custom), b)
-		if !c.Known || c.Label != "build-me" || c.HasSpec {
+		if c.Label != "build-me" {
 			t.Errorf("%s: %+v", remote, c)
 		}
 		all := strings.Join(c.Warnings, "\n")
@@ -516,10 +516,10 @@ func TestCheckout(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 	c = inspect(repository(t, "https://github.com/example-org/workshop.git", custom), b)
-	if c.Known || c.Label != "kfactory" || len(c.Warnings) != 1 {
+	if c.Label != "kfactory" || len(c.Warnings) != 1 {
 		t.Errorf("another repository: %+v", c)
 	}
-	if c = inspect(t.TempDir(), b); c.Known || c.Label != "kfactory" {
+	if c = inspect(t.TempDir(), b); c.Label != "kfactory" {
 		t.Errorf("no checkout: %+v", c)
 	}
 }

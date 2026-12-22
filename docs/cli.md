@@ -16,10 +16,9 @@ uncommitted changes included; the controller reads the default branch on GitHub.
 | [`init`](#init) | Write the starter definition into a repository |
 | [`config resolve`](#config-resolve) | Print the resolved definition |
 | [`doctor`](#doctor) | Inspect repository and installation readiness |
-| [`plan`](#plan) | Simulate routing for files, a diff or an issue's pull request |
-| [`explain`](#explain) | Estimate the current stage of an issue |
+| [`plan`](#plan) | Simulate routing or inspect an issue and its checks |
 | [`onboard`](#onboard) | Preview repository setup and optionally create labels |
-| [`blueprint`](#blueprint) | Preview planned issues in the browser and create them on GitHub |
+| [`blueprint`](#blueprint) | Review planned issues and create them on GitHub |
 | [`web`](#web) | Watch live Agent activity in a read-only browser dashboard |
 | [`controller`](#controller-and-mcp-server) | Run the reconciler |
 | [`mcp-server`](#controller-and-mcp-server) | Run the agents' MCP server and write path |
@@ -54,13 +53,12 @@ Exit codes: 0 valid, 1 invalid or missing `factory.yaml`, 2 bad arguments.
 ## init
 
 ```
-kfactory init [--agents-md yes|no] [--studio project|user|no] [root]
+kfactory init [--agents-md yes|no] [root]
 ```
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `--agents-md` | ask on a terminal | `yes` adds a line to `AGENTS.md` that points agents at the issue spec |
-| `--studio` | ask on a terminal | Install the kfactory Studio skills for the `project`, for your `user`, or `no` |
+| `--agents-md` | `no` | `yes` adds a line to `AGENTS.md` that points agents at the issue spec |
 
 Writes the starter definition: `.kfactory/factory.yaml`, `.kfactory/policy.yaml`,
 `.kfactory/issue-spec.md` and one
@@ -74,22 +72,6 @@ sensitive files or dependencies.
 
 The repository owns the files from then on: edit them like any other source, and expect no
 newer kfactory release to change them. See [the definition](../../configuration/definition).
-
-After the files are written, `init` asks the two questions its flags answer. Without a terminal
-and without a flag it does neither, and prints how to do it. For the Studio skills it runs the
-tools' own commands when `claude` and `codex` are on the path, and prints them when they are not:
-
-| Tool | `project` | `user` |
-| --- | --- | --- |
-| Claude Code | `claude plugin marketplace add paurosello/kfactory --scope project`, then `claude plugin install kfactory-studio@kfactory --scope project` | The same two commands with `--scope user` |
-| Codex | Copies the skills to `.agents/skills/` | `codex plugin marketplace add paurosello/kfactory`, then `codex plugin add kfactory-studio@kfactory` |
-
-With `project`, commit what `init` lists. Everyone else who uses Claude Code runs the same two
-commands once in their own clone. Codex reads the copied skills without an install. `init` never
-replaces a skill file that has other content.
-
-Exit codes: 0 success, 1 when the definition was not written or a requested step after it failed
-(the definition stays, and the message says so), 2 bad arguments.
 
 ## config resolve
 
@@ -138,7 +120,7 @@ and reasons. No agent runs.
 | --- | --- |
 | `--files` | Comma-separated relative paths, estimated as one added line each. Repeat for independent changes |
 | `--diff` | A Git revision range such as `main...HEAD`, with real line counts. Renames count as delete plus add; binary diffs without counts are refused. |
-| `--issue` | Use the files of the open pull request on `kfactory/issue-<N>` |
+| `--issue` | Estimate the issue stage and inspect any open PR on `kfactory/issue-<N>` |
 | `--repo` | GitHub repository for `--issue` |
 
 For example, `kfactory plan --files main.go --files main.go,main_test.go` prints one
@@ -150,13 +132,7 @@ source edit can have a low floor even when the router will require a person. The
 router can recognize an isolated security patch in any ecosystem or raise the class.
 A definition without a router uses file rules alone.
 
-## explain
-
-```
-kfactory explain [--repo OWNER/REPO] ISSUE [root]
-```
-
-Estimates the issue's current stage from its labels and GitHub checks, with or without an open
+`plan --issue N` estimates the issue's current stage from its labels and GitHub checks, with or without an open
 pull request. The estimate can lag a new commit and does not verify who produced a check. Use
 [`kfactory web`](#web) for actual Agent phases.
 
@@ -178,14 +154,13 @@ readiness errors. Use `doctor` for a failing exit code on those findings.
 
 ### Read-only agent report
 
-`kfactory llm schema onboard` and `kfactory llm schema find` print JSON Schema directly,
+`kfactory llm schema onboard` prints JSON Schema directly,
 with or without `--json`. See [the onboarding procedure](https://github.com/paurosello/kfactory/blob/main/ONBOARD.md) for jq queries.
 `completed` lists checks actually run, including failed scenario evaluations. The effective
 policy includes the policy's default test paths even when the controller omits them.
 
 ```sh
 kfactory onboard --json [--github] [root]
-kfactory onboard --json --include 'src/**/*.py' --find 'session|permission' [root]
 kfactory onboard --json --expect 'sensitive:.kfactory/factory.yaml' --expect 'low:README.md' [root]
 ```
 
@@ -199,10 +174,6 @@ proposes the starter `factory.yaml`; create the files with `kfactory init`.
 - `--github` reads recent merged pull requests through gh. It reports names matching workflow
   jobs or configured checks, counts other names and includes a Markdown-only sample when
   available among the ten most recent merges. This does not verify branch protection.
-- `--find` takes a Go regular expression. Pair it with a repository-relative policy glob in
-  `--include` for a separate search of tracked source. Choose non-secret files. It returns up
-  to 20 lines, each clipped to 160 characters. Binary files, symlinks and files over 1 MiB
-  are skipped. Inspect the reported skip count and narrow truncated searches.
 - Repeat `--expect CLASS:PATH[,PATH]` for independent changes of one added line
   per file. Put the primary file first to detect a companion
   masking missing protection. Prefix the specification with `?` for a hypothetical change.
@@ -214,26 +185,22 @@ proposes the starter `factory.yaml`; create the files with `kfactory init`.
 ```sh
 kfactory blueprint checked [--finding TEXT]... FILE
 kfactory blueprint show [--root DIR] FILE
-kfactory blueprint open [--root DIR] [--port N] [--no-browser] FILE
 kfactory blueprint send [--root DIR] FILE
 ```
 
 A blueprint is a file with one issue, or a feature and the issues it splits into. An assistant
-writes it, you read it in the browser, and the command creates the issues on GitHub with your own
+writes it, you review it with `show`, and the command creates the issues on GitHub with your own
 signed-in `gh`. It needs no cluster access.
 
 | Action | What it does |
 | --- | --- |
 | `checked` | Records the result of a check against the issue spec: ready, or one finding for each `--finding` |
 | `show` | Prints the blueprint, its check and its warnings. Changes nothing |
-| `open` | Serves the preview page and waits for your answer: ask for changes, or send |
 | `send` | Creates the issues without a preview |
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--root` | `.` | The checkout whose `.kfactory/` gives the trigger label and the warnings |
-| `--port` | `8090` | First port to try for the page. The next free one is used when it is busy |
-| `--no-browser` | off | Only print the address of the page |
 | `--finding` | none | One finding of the check. Repeat for more |
 
 ### Blueprint file
@@ -270,35 +237,10 @@ file out. One left behind by a stopped process blocks nothing.
 The check is kept beside the blueprint in `FILE.check.json` with a hash of the content. When the
 content changes, the check no longer counts and the blueprint shows as not checked.
 
-### Preview
-
-`open` prints `blueprint: URL` and blocks until you answer on the page or press Ctrl+C. An assistant
-whose commands have a time limit should run it in the background. The page reads the file again on
-every load. It shows raw HTML, comments included, as plain text, and **Exact text** below each issue shows
-what is sent. A warning names each issue with HTML comments or link definitions, which GitHub does
-not display. The answer is printed on standard output:
-
-```text
-outcome: changes
-<your note, one or more lines>
-```
-
-```text
-outcome: sent
-parent #41 https://github.com/example-org/shop/issues/41
-store #42 https://github.com/example-org/shop/issues/42
-csv #43 https://github.com/example-org/shop/issues/43
-```
-
-A single issue prints one line that starts with its id. `send` prints the second form too. Progress,
-warnings and errors go to standard error. The exit code is 0 after an answer, 1 after an error or
-when `open` is stopped without one, and 2 for wrong usage. `checked` prints `check: ready` or
-`check: N findings`. When an earlier send of the file stopped part way, `open` says on standard error
-that some issues may exist already.
-
-The server listens on 127.0.0.1 only. Its address holds a random token, and it refuses requests with
-another host name or from another site. Send is refused when the file or the
-trigger label in the checkout changed since the page was loaded. Do not share the address while the page is open: whoever can reach it can send the blueprint.
+Review the full text and trigger label with `show` before running `send`. Check any HTML comments
+and link definitions, which GitHub may hide. If the file or checkout changes, review it again.
+The check is advisory. Only `send` writes to GitHub. It uses the current file without prompting,
+prints `outcome: sent` and lists issue numbers and URLs on success.
 
 ### Sending
 
@@ -318,7 +260,7 @@ names each difference and stops without setting the label. Change GitHub or the 
 say the same, then send again. When the label is on the parent already, the factory may have started:
 the command says so, lists the differences and completes the rest.
 
-Warnings appear on the page and in `show`. They cover a missing issue spec and, for a split plan, a
+Warnings appear in `show` and `send`. They cover a missing issue spec and, for a split plan, a
 factory that does not list `features` or is not ready for feature branches. The checkout cannot show
 whether the operator turned on `features.enabled`, so check that before you send a split plan.
 

@@ -132,8 +132,46 @@ func (o options) init() error {
 	fmt.Fprintf(o.out, "The repository now owns these files and kfactory never changes them. Edit them to fit it: "+
 		"what an issue must contain in %s, the author's instructions in %s/roles/author.yaml, the required checks in %s and the route policy in %s/policy.yaml.\n",
 		definition.IssueSpecPath, definition.Path, factoryPath, definition.Path)
-	changed, err := o.studioSetup()
-	fmt.Fprintf(o.out, "Next: run %s and commit %s.\n", o.atRoot("kfactory validate --hints"),
-		strings.Join(append([]string{definition.Path + "/"}, changed...), ", "))
+	paths := definition.Path + "/"
+	if o.agentsMD == "yes" {
+		if err := o.linkAgents(); err != nil {
+			return fmt.Errorf("definition written, but could not update AGENTS.md: %w", err)
+		}
+		paths += " AGENTS.md"
+	}
+	fmt.Fprintf(o.out, "Next: run %s and commit %s.\n", o.atRoot("kfactory validate --hints"), paths)
+	return nil
+}
+
+const agentsFile = "AGENTS.md"
+const issueSpecLine = "Before you open an issue, read [" + definition.IssueSpecPath + "](" + definition.IssueSpecPath +
+	"): it says what an issue must and must not contain."
+
+// linkAgents appends the line to AGENTS.md, or creates the file with it.
+func (o options) linkAgents() error {
+	path := filepath.Join(o.root, agentsFile)
+	old, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if strings.Contains(string(old), definition.IssueSpecPath) {
+		return nil
+	}
+	text := issueSpecLine + "\n"
+	switch {
+	case len(old) == 0:
+	case strings.HasSuffix(string(old), "\n"):
+		text = "\n" + text
+	default:
+		text = "\n\n" + text
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(f, text)
+	if err = errors.Join(err, f.Close()); err == nil {
+		fmt.Fprintf(o.out, "Added the issue spec line to %s\n", path)
+	}
 	return err
 }

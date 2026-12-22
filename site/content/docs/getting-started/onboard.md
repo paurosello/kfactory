@@ -36,11 +36,8 @@ repository owns these files: edit them to fit, and no kfactory release changes t
 kfactory init
 ```
 
-`init` then asks two questions. The first adds a line to `AGENTS.md` that points agents at the issue
-spec. The second installs the kfactory Studio skills, which turn an idea into issues, for everyone
-in the project or for your user only. In a script, answer with `--agents-md=yes|no` and
-`--studio=project|user|no`. The [CLI reference](../../reference/cli#init) lists the commands it
-runs for Claude Code and Codex, and what your teammates still have to do.
+Use `kfactory init --agents-md=yes` to add a link to the issue spec in `AGENTS.md`.
+You can [install Studio](../../studio/install) separately to draft issues.
 
 The starter's router reads patches in any language. Leave security and dependency
 paths unset unless every edit must follow a specific rule. Check detected job names

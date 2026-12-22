@@ -2,8 +2,7 @@
 // blueprint file (one issue, or a feature split into sub-issues), shows it to the person it is
 // for, and creates the issues on GitHub with that person's own gh login once they approve.
 //
-// Nothing here talks to the factory or a cluster, and nothing reaches GitHub before a send. The
-// tests use a fake gh; no send has been run against GitHub.
+// Nothing here talks to the factory or a cluster, and nothing reaches GitHub before a send.
 package blueprint
 
 import (
@@ -13,9 +12,7 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
-	"runtime"
 	"strings"
 	"syscall"
 )
@@ -24,21 +21,16 @@ import (
 const Usage = "ACTION [flags] FILE"
 
 type options struct {
-	root      string
-	port      int
-	noBrowser bool
-	findings  []string
+	root     string
+	findings []string
 
 	out, errOut io.Writer
 	run         Runner
-	browse      func(url string) error
 }
 
 // Flags describes the flags of every action, for the command reference.
 func Flags() *flag.FlagSet {
-	o := new(options)
-	fs := o.flags("", io.Discard)
-	return fs
+	return new(options).flags("", io.Discard)
 }
 
 func (o *options) flags(action string, errOut io.Writer) *flag.FlagSet {
@@ -47,17 +39,13 @@ func (o *options) flags(action string, errOut io.Writer) *flag.FlagSet {
 	fs.Usage = func() {
 		what := action
 		if what == "" {
-			what = "open|show|send|checked"
+			what = "show|send|checked"
 		}
 		fmt.Fprintf(errOut, "usage: kfactory blueprint %s [flags] FILE\n", what)
 		fs.PrintDefaults()
 	}
 	if action != "checked" {
 		fs.StringVar(&o.root, "root", ".", "checkout of the blueprint's repository, for its label and settings")
-	}
-	if action == "open" || action == "" {
-		fs.IntVar(&o.port, "port", 8090, "HTTP port on 127.0.0.1; the next free one is used when it is busy")
-		fs.BoolVar(&o.noBrowser, "no-browser", false, "print the address without opening a browser")
 	}
 	if action == "checked" || action == "" {
 		fs.Func("finding", "with checked, one thing that does not meet the issue spec (repeatable); none records it as ready", func(s string) error {
@@ -70,7 +58,7 @@ func (o *options) flags(action string, errOut io.Writer) *flag.FlagSet {
 
 // Main runs the command with its arguments and returns the exit code.
 func Main(args []string, out, errOut io.Writer) int {
-	o := &options{out: out, errOut: errOut, run: gh, browse: openBrowser}
+	o := &options{out: out, errOut: errOut, run: gh}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return o.main(ctx, args)
@@ -78,9 +66,9 @@ func Main(args []string, out, errOut io.Writer) int {
 
 func (o *options) main(ctx context.Context, args []string) int {
 	actions := map[string]func(context.Context, string, *Blueprint) error{
-		"open": o.open, "show": o.show, "send": o.send, "checked": o.checked}
+		"show": o.show, "send": o.send, "checked": o.checked}
 	if len(args) == 0 || actions[args[0]] == nil {
-		fmt.Fprintf(o.errOut, "usage: kfactory blueprint open|show|send|checked [flags] FILE\n")
+		o.flags("", o.errOut).Usage()
 		if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
 			return 0
 		}
@@ -93,7 +81,7 @@ func (o *options) main(ctx context.Context, args []string) int {
 		}
 		return 2
 	}
-	if fs.NArg() != 1 || (args[0] == "open" && (o.port < 1 || o.port > 65535)) {
+	if fs.NArg() != 1 {
 		fs.Usage()
 		return 2
 	}
@@ -110,53 +98,6 @@ func (o *options) main(ctx context.Context, args []string) int {
 }
 
 func (o *options) log(s string) { fmt.Fprintln(o.errOut, s) }
-
-func (o *options) open(ctx context.Context, file string, b *Blueprint) error {
-	if b.Sent {
-		return fmt.Errorf("this blueprint was already sent as #%d", b.all()[0].Number)
-	}
-	l, err := listen(o.port)
-	if err != nil {
-		return err
-	}
-	defer l.Close()
-	p := &preview{path: file,
-		info: func(b *Blueprint) checkout { return inspect(o.root, b) },
-		send: func(ctx context.Context, b *Blueprint, hash, label string) ([]Sent, error) {
-			sent, err := newSender(o.run, b, o.log).send(ctx, file, hash, label)
-			if err != nil {
-				o.log("send: " + err.Error())
-			}
-			return sent, err
-		}}
-	got, err := p.serve(ctx, l, func(url string) {
-		fmt.Fprintf(o.out, "blueprint: %s\n", url)
-		if !o.noBrowser {
-			if err := o.browse(url); err != nil {
-				o.log("open the address in a browser: " + err.Error())
-			}
-		}
-	})
-	if errors.Is(err, context.Canceled) {
-		if now, err := Load(file); err != nil || now.partial() {
-			return errors.New("closed without an answer. " + partialNote)
-		}
-		return errors.New("closed without an answer; nothing was sent")
-	}
-	if err != nil {
-		return err
-	}
-	if got.Note != "" {
-		if now, err := Load(file); err == nil && now.partial() {
-			o.log("note: " + partialNote)
-		}
-		fmt.Fprintf(o.out, "outcome: changes\n%s\n", got.Note)
-		return nil
-	}
-	fmt.Fprintln(o.out, "outcome: sent")
-	printSent(o.out, got.Sent)
-	return nil
-}
 
 func (o *options) show(_ context.Context, file string, b *Blueprint) error {
 	check, err := readCheck(file, b)
@@ -215,18 +156,19 @@ func (o *options) checked(_ context.Context, file string, b *Blueprint) error {
 	return nil
 }
 
-func openBrowser(url string) error {
-	name, args := "xdg-open", []string{url}
-	switch runtime.GOOS {
-	case "darwin":
-		name = "open"
-	case "windows":
-		name, args = "rundll32", []string{"url.dll,FileProtocolHandler", url}
+func footer(b *Blueprint, label string) string {
+	if b.Feature == nil {
+		return "Creates 1 issue with the label " + label + "."
 	}
-	c := exec.Command(name, args...)
-	if err := c.Start(); err != nil {
-		return err
+	return fmt.Sprintf("Creates 1 parent issue and %s. The label %s goes on the parent, last.", plural(len(b.Issues), "sub-issue"), label)
+}
+
+func printSent(out io.Writer, sent []Sent) {
+	for _, s := range sent {
+		name := s.ID
+		if name == "" {
+			name = "parent"
+		}
+		fmt.Fprintf(out, "%s #%d %s\n", name, s.Number, s.URL)
 	}
-	go func() { _ = c.Wait() }()
-	return nil
 }

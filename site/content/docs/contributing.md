@@ -21,7 +21,7 @@ Start with [How it works](../concepts/how-it-works). Report vulnerabilities
 | `internal/policy/` | Route rules and the security patch check |
 | `internal/definition/` | The `.kfactory/` loader; `starter/` is the starter definition `kfactory init` writes |
 | `internal/validate/` | `kfactory validate` |
-| `internal/onboard/` | `kfactory init`, `doctor`, `plan`, `explain` and `onboard` |
+| `internal/onboard/` | `kfactory init`, `doctor`, `plan` and `onboard` |
 | `internal/configcmd/` | `kfactory config resolve` |
 | `internal/cluster/` | The cluster reader and model behind `kfactory web` |
 | `internal/web/` | `kfactory web` |

@@ -21,7 +21,7 @@ Everything two parts of kfactory must agree on.
   inferred configuration and checks GitHub by default. Use `--local` for offline operation
   or `--cluster` for installation checks. Only `--apply` creates missing labels. The
   preview and `init` use the same starter definition.
-- [CLI onboarding](ONBOARDING.md) covers init, doctor, plan, explain and onboard.
+- [CLI onboarding](ONBOARDING.md) covers init, doctor, plan and onboard.
   If detected jobs exceed the required-check limit, `init` and `onboard` warn and keep the
   starter's required checks. Each repeated `plan --files` argument describes an independent change
   evaluated against the same loaded policy. The [agent report](cli.md#read-only-agent-report)
@@ -30,8 +30,12 @@ Everything two parts of kfactory must agree on.
   checks real files by default and reports unexpected results with a nonzero exit.
   The short onboarding task is the introduction to ONBOARD.md. The docs query retains
   the full procedure. The agent report distinguishes completed checks from unverified work.
-  `--find` with `--include` searches tracked source lines as a separate local query.
-  `llm schema onboard` and `llm schema find` describe the JSON responses.
+  `llm schema onboard` describes the JSON report. `init --agents-md=yes` adds an issue-spec
+  link to AGENTS.md. By default init only writes the starter. `plan --issue N` estimates the
+  stage even before a PR exists and lists checks and the policy floor when one is open.
+- [Blueprints](cli.md#blueprint) use `checked` to record findings, `show` to review the plan
+  in the terminal and `send` to create and link issues using the local gh login. Only send
+  accesses GitHub. It records progress in the file and applies the trigger label last.
 - `config resolve [root]` prints the expanded version 1 JSON used at the ConfigMap boundary.
 - [Registration](../chart/kfactory-platform/README.md) maps each namespace to one repository
   and Helm profile via an Argo CD Application. The defaults or the profile must set
@@ -102,9 +106,9 @@ internal/server/                     the MCP server and the /author/change endpo
 internal/writepath/                  turns a submitted change into a commit through GitHub's API
 internal/validate/                   the check of a repository's .kfactory/ files (kfactory validate [--hints] [root])
 internal/configcmd/                  kfactory config resolve [root]
-internal/blueprint/                  kfactory blueprint: the file of issues to create, its local preview page
-                                     and its sending to GitHub with the user's own gh
-internal/onboard/                    kfactory init, doctor, plan, explain and onboard
+internal/blueprint/                  kfactory blueprint: review planned issues locally and send them through gh
+internal/dependency/                 dependency cycles in blueprints and feature plans
+internal/onboard/                    kfactory init, doctor, plan and onboard
 internal/catalog/                    the llms.txt index reader; generate/ writes sources_gen.go
 internal/runs/                       shared KFactoryRun API and paged reads
 internal/web/                        read-only browser dashboard (kfactory web)
@@ -771,7 +775,7 @@ stages are ignored.
 A repository without `.kfactory/factory.yaml` is not run. The controller treats it as an invalid
 definition (`.kfactory/factory.yaml: missing; run kfactory init to create the definition`):
 `kfactory/definition` is `failure` and no issue starts. `kfactory validate` fails with the same
-message, and `config resolve`, `doctor`, `plan`, `explain` and `onboard` report it and point to
+message, and `config resolve`, `doctor`, `plan` and `onboard` report it and point to
 `kfactory init`.
 
 **The starter.** The binary carries one starter definition (`internal/definition/starter/`):

@@ -81,9 +81,9 @@ esac
 		!strings.Contains(s, "kfactory onboard --apply --repo example/shop") || !strings.Contains(s, "No .kfactory/factory.yaml") {
 		t.Fatal(s)
 	}
-	// Without a definition, doctor and explain stop at the missing file and name kfactory init.
+	// Without a definition, doctor and plan stop at the missing file and name kfactory init.
 	var out, stderr bytes.Buffer
-	if Main("explain", []string{"--repo", "example/shop", "2", root}, &out, &stderr) != 1 ||
+	if Main("plan", []string{"--issue", "2", "--repo", "example/shop", root}, &out, &stderr) != 1 ||
 		stderr.String() != ".kfactory/factory.yaml: missing; run kfactory init to create the definition\n" {
 		t.Fatal(out.String(), stderr.String())
 	}
@@ -115,10 +115,10 @@ esac
 	if s := invoke(t, 0, "onboard", args...); !strings.Contains(s, "Using existing .kfactory/factory.yaml") {
 		t.Fatal(s)
 	}
-	if s := invoke(t, 0, "explain", "--repo", "example/shop", "2", root); !strings.Contains(s, "clarification") {
+	if s := invoke(t, 0, "plan", "--repo", "example/shop", "--issue", "2", root); !strings.Contains(s, "clarification") {
 		t.Fatal(s)
 	}
-	if s := invoke(t, 0, "explain", "--repo", "example/shop", "1", root); !strings.Contains(s, "PR #7") || !strings.Contains(s, "ci: SUCCESS") {
+	if s := invoke(t, 0, "plan", "--repo", "example/shop", "--issue", "1", root); !strings.Contains(s, "PR #7") || !strings.Contains(s, "ci: SUCCESS") {
 		t.Fatal(s)
 	}
 	// A skipped required check does not count as passed, unless another run of its name did.
@@ -130,7 +130,7 @@ esac
 		if err := os.WriteFile(filepath.Join(root, "gh"), []byte(skipped), 0755); err != nil {
 			t.Fatal(err)
 		}
-		if s := invoke(t, 0, "explain", "--repo", "example/shop", "1", root); !strings.Contains(s, want[0]) {
+		if s := invoke(t, 0, "plan", "--repo", "example/shop", "--issue", "1", root); !strings.Contains(s, want[0]) {
 			t.Fatal(s)
 		}
 		if s := invoke(t, 0, "doctor", "--github", "--repo", "example/shop", root); !strings.Contains(s, want[1]) {
@@ -300,6 +300,26 @@ func TestScaffoldJobLimit(t *testing.T) {
 		}
 		if !overflow && strings.Count(string(data), "Job") != n {
 			t.Fatal(string(data))
+		}
+	}
+}
+
+func TestInitAgents(t *testing.T) {
+	root := t.TempDir()
+	invoke(t, 2, "init", "--agents-md=maybe", root)
+	invoke(t, 0, "init", root)
+	if _, err := os.Stat(filepath.Join(root, agentsFile)); !os.IsNotExist(err) {
+		t.Fatal("init unexpectedly touched AGENTS.md")
+	}
+	linked := "Read " + definition.IssueSpecPath
+	for old, want := range map[string]string{"": issueSpecLine + "\n", "Existing": "Existing\n\n" + issueSpecLine + "\n", linked: linked} {
+		root := t.TempDir()
+		if old != "" {
+			putFile(t, root, agentsFile, old)
+		}
+		invoke(t, 0, "init", "--agents-md=yes", root)
+		if b, err := os.ReadFile(filepath.Join(root, agentsFile)); err != nil || string(b) != want {
+			t.Fatal(string(b), err)
 		}
 	}
 }
