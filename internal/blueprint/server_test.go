@@ -54,6 +54,7 @@ func (s *session) do(method, url, body string, header map[string]string) (int, s
 		}
 		r.Header.Set(k, v)
 	}
+	r.Close = true // the next session may get this port, where a kept connection is dead
 	resp, err := http.DefaultClient.Do(r)
 	if err != nil {
 		s.t.Fatal(err)
