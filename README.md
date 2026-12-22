@@ -22,6 +22,22 @@ Only add path rules when every edit there requires review. See
 [the definition files](docs/CONTRACT.md#13-the-definition-in-the-repository) for the routing and
 merge checks.
 
+## Draw it at home, build it in the factory
+
+The factory builds what the issue says. **kfactory Studio** helps you say it: a plugin for Claude Code
+and Codex, on your own computer, that turns "make this button green" into a clear issue, or a large
+idea into a parent issue with sub-issues. It asks a few questions, shows you the exact issues in your
+browser, and creates them on GitHub with your own `gh` login when you approve. It is optional and
+needs no access to the cluster. [Install the Studio](site/content/docs/studio/install.md).
+
+**Feature branches** let the factory build those sub-issues in order on one branch and open a single
+pull request at the end. They are off by default: the operator sets `features.enabled` and the
+repository sets `features.parallel`. [Plan a feature](site/content/docs/studio/plan-a-feature.md)
+says what then merges by itself.
+
+Both are new and covered by unit tests with stand-ins only. They have not run on a cluster or
+against GitHub.
+
 ## Start with your AI agent
 
 Paste one prompt into a coding agent. Open the target repo for onboarding.
@@ -160,7 +176,7 @@ to prepare kagent with the workspace depth change, Agent Substrate, agentgateway
 the namespace, GitHub Apps, Secrets, labels and branch protection.
 
 **Isolate sandbox traffic before running untrusted tasks.** Review the
-[security guidance](SECURITY.md) and keep `merge.autoClasses: []` for your first run.
+[security guidance](SECURITY.md) and keep `merge.autoClasses: []` and `features.enabled: false` for your first run.
 
 <details>
 <summary>Install a published Helm chart and matching image</summary>

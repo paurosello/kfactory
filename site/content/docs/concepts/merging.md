@@ -58,6 +58,8 @@ to take over. Each new head starts again at the route step. Branch protection st
 
 ## Feature branches
 
+They are off by default ([planning a feature](../../studio/plan-a-feature)).
+
 ### Sub-issues
 
 The pull request of a sub-issue goes into a [feature branch](../how-it-works#feature-branches), not the
