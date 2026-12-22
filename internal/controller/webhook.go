@@ -17,7 +17,7 @@ import (
 
 // Webhook mode: GitHub deliveries on POST /webhook start a pass at once. The payload is never
 // read beyond its signature, so the pass is the same one polling runs and GitHub stays the only
-// source of state. Run on a cluster against real GitHub deliveries on 21 December 2026.
+// source of state.
 
 // chunks is a body that comes in pieces, so a large one is never held in memory.
 type chunks func(yield func([]byte) bool)

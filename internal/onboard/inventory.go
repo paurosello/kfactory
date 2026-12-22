@@ -1,17 +1,10 @@
 package onboard
 
 import (
-	"bytes"
-	"encoding/json"
-	"io"
-	"os"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
-
-	"github.com/paurosello/kfactory/internal/policy"
 )
 
 type examples struct {
@@ -55,73 +48,4 @@ func inventory(files []string) map[string]*examples {
 		}
 	}
 	return out
-}
-
-type hit struct {
-	Path string `json:"path"`
-	Line int    `json:"line"`
-	Text string `json:"text"`
-}
-
-// Search only explicitly selected, tracked files. Never invoke a repository
-// script, execute text conversion filters, or follow links outside the root.
-func (o options) searchSource() error {
-	re, err := regexp.Compile(o.find)
-	if err != nil {
-		return err
-	}
-	raw, err := o.command("git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--cached")
-	if err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(o.root)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	var result searchResult
-	for _, file := range strings.Split(string(raw), "\x00") {
-		if file == "" || !policy.MatchPath(o.include, file) {
-			continue
-		}
-		st, e := root.Lstat(file)
-		if e != nil || !st.Mode().IsRegular() || st.Size() > 1<<20 {
-			result.Skipped++
-			continue
-		}
-		f, e := root.Open(file)
-		if e != nil {
-			result.Skipped++
-			continue
-		}
-		data, e := io.ReadAll(io.LimitReader(f, 1<<20))
-		f.Close()
-		if e != nil || bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
-			result.Skipped++
-			continue
-		}
-		i := 0
-		for line := range bytes.SplitSeq(data, []byte("\n")) {
-			i++
-			if !re.Match(line) {
-				continue
-			}
-			if len(result.Hits) == 20 {
-				result.Truncated = true
-				return json.NewEncoder(o.out).Encode(result)
-			}
-			text := []rune(strings.TrimSpace(string(line)))
-			if len(text) > 160 {
-				text = append(text[:160], '…')
-			}
-			result.Hits = append(result.Hits, hit{file, i, string(text)})
-		}
-	}
-	return json.NewEncoder(o.out).Encode(result)
-}
-
-type searchResult struct {
-	Hits      []hit `json:"hits"`
-	Truncated bool  `json:"truncated"`
-	Skipped   int   `json:"skipped"`
 }

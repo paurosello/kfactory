@@ -9,13 +9,13 @@ Start with these three commands:
 
 ```sh
 kfactory doctor --local --github --cluster --repo example-org/orders --namespace kfactory
-kfactory explain <issue>
+kfactory plan --issue <issue>
 kfactory web                  # open http://127.0.0.1:8080/
 ```
 
 `doctor` checks the checkout, GitHub (labels, branch protection, checks on a recent pull
 request) and the cluster (replicas, App IDs, definition ConfigMap, gateway and MCP bindings).
-It cannot verify App permissions, model access or network connectivity. `explain` estimates
+It cannot verify App permissions, model access or network connectivity. `plan --issue` estimates
 the current stage from labels and checks; `web` shows the actual Agent phases, not their errors.
 
 For the [web dashboard](../../reference/cli#web), check the namespace and verify that

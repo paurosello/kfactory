@@ -760,6 +760,3 @@ func (c *Controller) tick() error {
 	c.again = failed || c.moved.Load()
 	return nil
 }
-
-// busy says whether the last pass left anything that moves without a delivery.
-func (c *Controller) busy() bool { return c.again || c.active }

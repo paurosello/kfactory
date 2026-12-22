@@ -5,7 +5,7 @@ For installation, registration and upgrades use [OPERATE.md](OPERATE.md).
 
 kfactory is a proof-of-concept software factory on kagent OSS, built as one Go binary, `kfactory`,
 with the subcommands `controller`, `mcp-server`, `validate`, `web`, `config resolve`,
-`version`, `llm`, `init`, `doctor`, `plan`, `explain`, `onboard` and `blueprint`. Where each part lives:
+`version`, `llm`, `init`, `doctor`, `plan`, `onboard` and `blueprint`. Where each part lives:
 
 - `main.go`: the binary's entry point; it parses the subcommand and calls the package that runs it.
 - `guide.go`: `kfactory llm`, the offline reader of the documents that `llms.txt` indexes and of
@@ -25,10 +25,11 @@ with the subcommands `controller`, `mcp-server`, `validate`, `web`, `config reso
   starter definition, embedded in the binary, that `kfactory init` copies into a repository.
 - `internal/validate/`: `kfactory validate`, the check of a repository's `.kfactory/` files.
 - `internal/configcmd/`: `kfactory config resolve`, the resolved local definition.
-- `internal/onboard/`: `kfactory init`, `doctor`, `plan`, `explain` and `onboard`, including the
-  `onboard --json` report for coding agents and its schemas.
-- `internal/blueprint/`: `kfactory blueprint`, which shows a file of planned issues on a local page
-  and creates them with the user's own `gh`; the page is embedded from `static/`.
+- `internal/onboard/`: `kfactory init`, `doctor`, `plan` and `onboard`, including the
+  `onboard --json` report for coding agents and its schema.
+- `internal/blueprint/`: `kfactory blueprint`, which shows planned issues in the terminal
+  and creates them with the user's own `gh`.
+- `internal/dependency/`: cycle detection for blueprints and feature plans.
 - `internal/cluster/`: the cluster model `kfactory web` shows: reading and watching Agents,
   installs, published definitions and KFactoryRuns, and parsing them into a snapshot.
 - `internal/web/`: `kfactory web`, the read-only browser dashboard (see its `README.md`); the page
@@ -37,7 +38,7 @@ with the subcommands `controller`, `mcp-server`, `validate`, `web`, `config reso
 - `internal/testdata/golden/`: golden files that several packages' tests compare against.
 - `internal/testdata/demo-repo/.kfactory/`: the definition of the example repository, kept as a
   test fixture. The example repository itself is a separate repository.
-- `chart/kfactory/`: the Helm chart; its `README.md` covers install, values and test status.
+- `chart/kfactory/`: the Helm chart; its `README.md` covers installation and values.
 - `chart/kfactory-platform/`: the Argo CD platform chart, one Application per registered
   repository.
 - `tooling/`: the Go, Python and Node sandbox tooling images for the acceptance tester.

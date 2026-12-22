@@ -3,9 +3,6 @@ package server
 import (
 	"encoding/json"
 	"fmt"
-	"math"
-	"math/big"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -32,13 +29,10 @@ type field struct {
 	kind fieldKind
 }
 
-// reviewComment is a validated review comment. LineText holds the line as text, so that an
-// integer too large for an int64 (such a line is never in a diff) is still reported as sent.
 type reviewComment struct {
-	Path     string
-	Line     int64
-	LineText string
-	Body     string
+	Path string
+	Line int64
+	Body string
 }
 
 type toolArgs struct {
@@ -50,39 +44,23 @@ type toolArgs struct {
 
 // validate checks one tool's arguments. It returns the parsed arguments, or a message naming
 // every problem ("" when there is none).
-func validate(fields []field, raw wp.Obj) (toolArgs, string) {
-	data := append(wp.Obj{}, raw...)
-	for i, kv := range data {
-		for _, f := range fields {
-			if f.name != kv.K || f.kind == kindStr {
-				continue
-			}
-			s, isStr := kv.V.(string)
-			if !isStr {
-				continue
-			}
-			parsed, err := wp.DecodeOrdered([]byte(s))
-			if err != nil {
-				continue
-			}
-			switch parsed.(type) {
-			case string, json.Number, bool: // a scalar is left to the field's own parsing
-				continue
-			}
-			data[i].V = parsed
-		}
-	}
+func validate(fields []field, data map[string]any) (toolArgs, string) {
 	out := toolArgs{strs: map[string]string{}}
 	var errs []string
 	fail := func(loc, msg string) { errs = append(errs, loc+": "+msg) }
 	for _, f := range fields {
-		v, present := data.Get(f.name)
+		v, present := data[f.name]
 		if !present {
 			if f.kind == kindComments || f.kind == kindPatch {
 				continue
 			}
 			fail(f.name, "required")
 			continue
+		}
+		if text, ok := v.(string); ok && f.kind != kindStr {
+			if parsed, err := wp.Decode([]byte(text)); err == nil {
+				v = parsed
+			}
 		}
 		switch f.kind {
 		case kindStr:
@@ -106,17 +84,17 @@ func validate(fields []field, raw wp.Obj) (toolArgs, string) {
 			}
 			out.patch = &e
 		case kindResolutions:
-			files, ok := v.(wp.Obj)
+			files, ok := v.(map[string]any)
 			if !ok || len(files) == 0 {
 				return out, "resolutions requires a nonempty object mapping paths to text"
 			}
 			out.resolutions = map[string]string{}
-			for _, file := range files {
-				text, ok := file.V.(string)
+			for path, file := range files {
+				text, ok := file.(string)
 				if !ok {
 					return out, "each resolution must be text"
 				}
-				out.resolutions[file.K] = text
+				out.resolutions[path] = text
 			}
 		case kindComments:
 			if v == nil {
@@ -130,7 +108,7 @@ func validate(fields []field, raw wp.Obj) (toolArgs, string) {
 			out.comments = []reviewComment{}
 			for i, item := range list {
 				loc := fmt.Sprintf("%s[%d]", f.name, i)
-				obj, isObj := item.(wp.Obj)
+				obj, isObj := item.(map[string]any)
 				if !isObj {
 					fail(loc, "must be an object with path, line and body")
 					continue
@@ -138,19 +116,19 @@ func validate(fields []field, raw wp.Obj) (toolArgs, string) {
 				var c reviewComment
 				bad := false
 				for _, sub := range []string{"path", "line", "body"} {
-					sv, has := obj.Get(sub)
+					sv, has := obj[sub]
 					if !has {
 						fail(loc+"."+sub, "required")
 						bad = true
 						continue
 					}
 					if sub == "line" {
-						n, text, ok := laxInt(sv)
+						n, ok := lineNumber(sv)
 						if !ok {
 							fail(loc+".line", "must be an integer")
 							bad = true
 						} else {
-							c.Line, c.LineText = n, text
+							c.Line = n
 						}
 						continue
 					}
@@ -178,48 +156,21 @@ func validate(fields []field, raw wp.Obj) (toolArgs, string) {
 	return out, "invalid arguments: " + strings.Join(errs, "; ")
 }
 
-var intStringRE = regexp.MustCompile(`^[+-]?[0-9]+(_[0-9]+)*(\.0+)?$`)
-
-// laxInt accepts an integer of any size, a bool, a number without a fraction that fits 64 bits,
-// or a string holding an integer. It returns the value (capped at MaxInt64) and its text.
-func laxInt(v any) (int64, string, bool) {
+// Allow whole decimals without rounding fractional or oversized line numbers.
+func lineNumber(v any) (int64, bool) {
+	var s string
 	switch x := v.(type) {
-	case bool:
-		if x {
-			return 1, "1", true
-		}
-		return 0, "0", true
 	case json.Number:
-		if !strings.ContainsAny(x.String(), ".eE") {
-			return bigInt(x.String())
-		}
-		f, err := x.Float64()
-		if err != nil || math.IsInf(f, 0) || math.IsNaN(f) || f != math.Trunc(f) ||
-			f >= 9223372036854775807 || f < -9223372036854775808 {
-			return 0, "", false
-		}
-		n := int64(f)
-		return n, strconv.FormatInt(n, 10), true
+		s = x.String()
 	case string:
-		s := strings.TrimSpace(x)
-		if intStringRE.MatchString(s) {
-			s = strings.ReplaceAll(s, "_", "")
-			if i := strings.IndexByte(s, '.'); i >= 0 {
-				s = s[:i]
-			}
-			return bigInt(s)
-		}
+		s = strings.TrimSpace(x)
+	default:
+		return 0, false
 	}
-	return 0, "", false
-}
-
-func bigInt(s string) (int64, string, bool) {
-	n := new(big.Int)
-	if _, ok := n.SetString(strings.TrimPrefix(s, "+"), 10); !ok {
-		return 0, "", false
+	whole, frac, dot := strings.Cut(s, ".")
+	if dot && (frac == "" || strings.Trim(frac, "0") != "") {
+		return 0, false
 	}
-	if n.IsInt64() {
-		return n.Int64(), n.String(), true
-	}
-	return math.MaxInt64, n.String(), true
+	n, err := strconv.ParseInt(whole, 10, 64)
+	return n, err == nil
 }

@@ -43,11 +43,6 @@
 //
 // /author/change and /author/submit.sh are served under exactly those paths: the gateway passes
 // them without rewriting.
-//
-// The unit tests drive every tool, the write path and the MCP endpoint over HTTP with in-memory
-// Kubernetes and GitHub fakes and an httptest key set. On a cluster this package has served one
-// issue end to end (author, router and three reviewers; the write path with one commit); the
-// gate tools, get_feedback, decline and the conflict answer have not run there.
 package server
 
 import (

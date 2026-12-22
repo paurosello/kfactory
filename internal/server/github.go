@@ -16,8 +16,7 @@ import (
 )
 
 // httpGitHub calls GitHub's REST API (GITHUB_API) and, for the path "/graphql", its GraphQL
-// endpoint (GITHUB_GRAPHQL), with the caller's token. Not run against GitHub: the tests use the
-// fake of package fakegithub through the same GitHubFunc.
+// endpoint (GITHUB_GRAPHQL), with the caller's token.
 func httpGitHub(cfg Config) GitHubFunc {
 	client := &http.Client{Timeout: 30 * time.Second}
 	return func(token, method, path string, body any) (int, any, error) {

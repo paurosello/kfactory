@@ -1,7 +1,6 @@
 # kfactory build contract
 
-Everything two parts of kfactory must agree on. This file stands alone: the design documents it
-was written from are not part of this repository. What has run on a cluster is in the chart README's Test status.
+Everything two parts of kfactory must agree on.
 
 ## Onboarding and platform interfaces
 
@@ -22,7 +21,7 @@ was written from are not part of this repository. What has run on a cluster is i
   inferred configuration and checks GitHub by default. Use `--local` for offline operation
   or `--cluster` for installation checks. Only `--apply` creates missing labels. The
   preview and `init` use the same starter definition.
-- [CLI onboarding](ONBOARDING.md) covers init, doctor, plan, explain and onboard.
+- [CLI onboarding](ONBOARDING.md) covers init, doctor, plan and onboard.
   If detected jobs exceed the required-check limit, `init` and `onboard` warn and keep the
   starter's required checks. Each repeated `plan --files` argument describes an independent change
   evaluated against the same loaded policy. The [agent report](cli.md#read-only-agent-report)
@@ -31,8 +30,12 @@ was written from are not part of this repository. What has run on a cluster is i
   checks real files by default and reports unexpected results with a nonzero exit.
   The short onboarding task is the introduction to ONBOARD.md. The docs query retains
   the full procedure. The agent report distinguishes completed checks from unverified work.
-  `--find` with `--include` searches tracked source lines as a separate local query.
-  `llm schema onboard` and `llm schema find` describe the JSON responses.
+  `llm schema onboard` describes the JSON report. `init --agents-md=yes` adds an issue-spec
+  link to AGENTS.md. By default init only writes the starter. `plan --issue N` estimates the
+  stage even before a PR exists and lists checks and the policy floor when one is open.
+- [Blueprints](cli.md#blueprint) use `checked` to record findings, `show` to review the plan
+  in the terminal and `send` to create and link issues using the local gh login. Only send
+  accesses GitHub. It records progress in the file and applies the trigger label last.
 - `config resolve [root]` prints the expanded version 1 JSON used at the ConfigMap boundary.
 - [Registration](../chart/kfactory-platform/README.md) maps each namespace to one repository
   and Helm profile via an Argo CD Application. The defaults or the profile must set
@@ -72,7 +75,7 @@ was written from are not part of this repository. What has run on a cluster is i
 | Part | Choice | Why |
 |---|---|---|
 | Orchestration (issue to merge) | **Ours**: one controller, state on Agents and on GitHub | Nothing found runs on kagent with agents that hold no token |
-| Agent tools and scope | **Ours**: one MCP server behind agentgateway, as in kreview 0.3.0 | Stock GitHub MCP servers cannot be held to one issue or pull request |
+| Agent tools and scope | **Ours**: one MCP server behind agentgateway | Stock GitHub MCP servers cannot be held to one issue or pull request |
 | Writing the commit | **GitHub's API** (GraphQL `createCommitOnBranch` for submissions, REST Git data for conflict resolutions), called by our server | No Git protocol in the sandbox, no `git` binary in the server image |
 | Enforcing the merge gate | **GitHub branch protection**: required status checks and one approval | GitHub refuses a merge that does not meet them; we do not re-implement that |
 | Does the change fix the advisory? | Security reviewers inspect the checkout and authoritative sources | Every security reviewer must attest to the same advisory on this head |
@@ -103,9 +106,9 @@ internal/server/                     the MCP server and the /author/change endpo
 internal/writepath/                  turns a submitted change into a commit through GitHub's API
 internal/validate/                   the check of a repository's .kfactory/ files (kfactory validate [--hints] [root])
 internal/configcmd/                  kfactory config resolve [root]
-internal/blueprint/                  kfactory blueprint: the file of issues to create, its local preview page
-                                     and its sending to GitHub with the user's own gh
-internal/onboard/                    kfactory init, doctor, plan, explain and onboard
+internal/blueprint/                  kfactory blueprint: review planned issues locally and send them through gh
+internal/dependency/                 dependency cycles in blueprints and feature plans
+internal/onboard/                    kfactory init, doctor, plan and onboard
 internal/catalog/                    the llms.txt index reader; generate/ writes sources_gen.go
 internal/runs/                       shared KFactoryRun API and paged reads
 internal/web/                        read-only browser dashboard (kfactory web)
@@ -148,11 +151,12 @@ A definition may omit routing for policy alone.
 | `gate` | `<role>-<repo>-<issue>` | one Agent per issue; each turn on the same session (a retry opens a new one) | default branch head when the Agent is made, depth 1 | `kfactory-author` |
 | `author` | `<role>-<repo>-<issue>` | one Agent per issue, recreated for the next revision after a base conflict resolution | round 1: default branch head when the Agent is made, depth 1. A new session in round 2 or later: the head of `kfactory/issue-<n>`, depth 1 | `kfactory-author` |
 | `router` | `<role>-<repo>-<pr>-<sha7>` | new Agent per pull request head | none | `kfactory-review` |
-| `reviewer` | `<role>-<repo>-<pr>-<sha7>` | new Agent per pull request head, one per role of the `review` stage | head, deep enough for the merge base, as kreview | `kfactory-review` |
+| `reviewer` | `<role>-<repo>-<pr>-<sha7>` | new Agent per pull request head, one per role of the `review` stage | head, deep enough for the merge base | `kfactory-review` |
 
 By default each Agent gets `spec.template.inline` from its role file (the
-prompt, the ModelConfig its `model` names, the RemoteMCPServer of its kind). Names follow
-kreview's `agent_name` rules (63 characters, a hash when the repository name had to be changed).
+prompt, the ModelConfig its `model` names, the RemoteMCPServer of its kind). Agent names are at most 63 characters.
+If the repository name needs normalization or truncation, its segment ends with the first six
+hex digits of the SHA-256 hash of `owner/name`.
 Section 13 describes platform AgentTemplate references.
 Default Harness name: `kfactory`. Inline ModelConfigs: `kfactory-model` (`model: default`) and
 `kfactory-security-model` (`model: security`; may point at a different model; defaults to the same).
@@ -180,7 +184,7 @@ and the project's offline build and test dependencies.
 
 Labels: `app.kubernetes.io/name=kfactory`, `kfactory.dev/role` (the role name),
 `kfactory.dev/kind` (`gate`, `author`, `router` or `reviewer`; an Agent without it is not
-handled by the controller and is denied every tool), `kfactory.dev/repo-key` (as kreview),
+handled by the controller and is denied every tool), `kfactory.dev/repo-key` (first 12 hex digits of the SHA-256 hash of `owner/name`),
 `kfactory.dev/issue` (number), `kfactory.dev/pr-number` (when there is one),
 `kfactory.dev/head` (40 hex; kinds `router` and `reviewer` only), `kfactory.dev/session-id`.
 
@@ -197,12 +201,12 @@ of a sub-issue: its feature branch, `kfactory/issue-<parent>`), `kfactory.dev/fe
 Agent of a parent built from its sub-issues), `kfactory.dev/definition` (the default branch sha of the
 definition the Agent was made from, or `unknown`).
 
-Per-Agent phases, as kreview: `Pending`, `Ready`, `SessionOpen`, `TurnSent`, then `Idle` for the
+Per-Agent phases: `Pending`, `Ready`, `SessionOpen`, `TurnSent`, then `Idle` for the
 kinds `gate` and `author` (waiting for the next turn) or `Done` for `router` and `reviewer`, or
 `Failed`.
 
-The MCP server serves a session only if its Agent carries the session-id label, exactly as
-kreview does; a retry replaces the label.
+The MCP server serves a session only if its Agent carries the session-id label.
+A retry replaces the label.
 
 ## 6. State on GitHub
 
@@ -316,7 +320,7 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
    and the pull request is still open, ask a person to finish it. Never replay approval
    or merge. A closed pull request goes straight to cleanup even if a prefix remains.
 8. Pull request merged or closed, or issue closed: delete every Agent of the issue, sessions
-   first (kreview's order).
+   first.
 
 An Agent that is `Failed` (its attempts used up, or not Ready in time) also hands the issue to a
 person: the hand-off comment, then `needsHuman`.
@@ -326,7 +330,7 @@ request id is `kfactory-<agent>-<agent uid>-<turn>-a<attempt>`, so an Agent dele
 again under the same name (a person retrying a failed step) opens new sessions on its new
 template and model, never the sessions of the Agent it replaces.
 
-Per-head Agents of a head the pull request moved away from are deleted, as in kreview. A send
+Per-head Agents of a head the pull request moved away from are deleted. A send
 while a turn is active is refused by kagent: the controller never sends a turn to a session
 whose Agent is in `TurnSent`. If a send is refused anyway (reason `KAGENT_TURN_ACTIVE`, for
 example when the `TurnSent` patch of an accepted send was lost), the Agent stays in `SessionOpen`
@@ -355,7 +359,7 @@ empty). When a class would merge automatically but is not listed, the `kfactory/
 ### Feature branches
 
 Active only with `KFACTORY_FEATURES_ENABLED` and `features` in the definition. Without either, no
-sub-issue is read and nothing below applies. Tested against an in-memory GitHub only.
+sub-issue is read and nothing below applies.
 
 A person labels the parent. A labelled issue with sub-issues is a feature when a sub-issue is open
 or `kfactory/issue-<parent>` was started or merged into. It is an ordinary issue when its own author
@@ -560,7 +564,7 @@ and allows the local gateway on TCP `gateway.port` plus `networkPolicy.workerEgr
 Both switches default to false. Each enabled selector requires a nonempty label map.
 See [network isolation](../chart/kfactory/README.md#network-isolation) for enforcement limits.
 
-Identity is kreview's: the server verifies the Actor JWT itself (audience `kfactory-mcp`), maps
+The server verifies the Actor JWT itself (audience `kfactory-mcp`), maps
 its subject to the Agent with that session-id label, and reads the kind (`kfactory.dev/kind`) and
 the role name (`kfactory.dev/role`) from the Agent. A tool called by a kind that does not own it
 is denied, whatever route it came in on; an Agent without a kind label is denied every tool. No
@@ -582,10 +586,14 @@ on HTTP); there are no built-in rules to fall back to.
 | `get_feedback` | author | none | for the current head: failed checks (name, summary, log tail capped; for a GitHub Actions job whose check run has no output, the summary names its failed steps and the log tail is its log up to the last `##[error]` line, read with the author App's Actions read; refused or failed, the check keeps empty fields) and each review of a role in the current `review` stage (profile, verdict, body, inline comments) |
 | `resolve_base` | author | `resolutions: object` | Conflict rounds only. Map each path in `get_feedback.base_conflicts.files` to its full merged text. Returns `commit` and `round`. |
 | `decline` | author | `reason: str` | rounds 2 and later only: pull request comment `**kfactory author: no change in round <N>**`, a blank line, the reason (at most 2000 characters); once per round |
-| `get_pr` | router, reviewer | none | kreview's `get_pr` plus the issue, the accepted criteria, the caller's profile (its role name), and for the router the policy floor, patches and previous paths. Security reviewers receive `security_patch` for their head. Adds `parent` or `sub_issues` (below). |
+| `get_pr` | router, reviewer | none | Returns PR metadata, changed files, commentable lines, review scope, previous comments, issue, accepted criteria and role. The router also receives the policy floor, patches and previous paths. Security reviewers receive `security_patch` for their head. Adds `parent` or `sub_issues` (below). |
 | `set_route` | router | `route_class: str`, `reasons: str` | `policy.accept_route` with the definition's policy; sets `kfactory/route`; one per head |
 | `read_security_source` | current security reviewer | `url: str` | Anonymous HTTPS GET of a public record. Returns `url` and `untrusted_record`. |
-| `post_review` | reviewer | `body: str`, `verdict: "pass" \| "changes"`, `comments`, optional `verified_patch` | kreview's `post_review` (event forced to COMMENT) plus the status `kfactory/<role>`; one per head and role; refused for a role not in the current `review` stage |
+| `post_review` | reviewer | `body: str`, `verdict: "pass" \| "changes"`, `comments`, optional `verified_patch` | Posts a COMMENT review and sets `kfactory/<role>`; one per head and role; refused for a role not in the current `review` stage |
+
+Each inline comment needs a path, body and line on the new side of the diff. Use an integer
+for `line`. Decimal strings and numbers such as `"12"` and `12.0` also work when the value is
+a whole number in the signed 64-bit range. Invalid comments reject the entire review.
 
 **The issue spec.** `issue_spec` is the only text in a tool result that holds rules. It comes from
 the definition (section 13), so from the default branch. The server, not the model, writes the
@@ -718,7 +726,7 @@ two in step.
 ## 11. Credentials
 
 Three GitHub Apps. The controller holds all three keys and mints hourly tokens
-into Secrets, patched and never deleted, as in kreview. The author, reviewer and merger Apps each check
+into Secrets, patched and never deleted. The author, reviewer and merger Apps each check
 `GET /repos/{owner}/{repo}/installation` before minting. Only repositories accessible
 to all three share the five tokens and receive controller passes. No token is minted for
 an empty list. Partial coverage is retried after at most 300 seconds plus polling delay.
@@ -768,7 +776,7 @@ stages are ignored.
 A repository without `.kfactory/factory.yaml` is not run. The controller treats it as an invalid
 definition (`.kfactory/factory.yaml: missing; run kfactory init to create the definition`):
 `kfactory/definition` is `failure` and no issue starts. `kfactory validate` fails with the same
-message, and `config resolve`, `doctor`, `plan`, `explain` and `onboard` report it and point to
+message, and `config resolve`, `doctor`, `plan` and `onboard` report it and point to
 `kfactory init`.
 
 **The starter.** The binary carries one starter definition (`internal/definition/starter/`):

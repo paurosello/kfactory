@@ -115,7 +115,7 @@ func TestAgentChecks(t *testing.T) {
 func TestAgentModeBoundaries(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("PATH", root)
-	for _, args := range [][]string{{"--json", "--apply"}, {"--json", "--cluster"}, {"--json", "--local", "--github"}, {"--github"}, {"--find", "x"}, {"--json", "--include", "**"}, {"--json", "--include", "**", "--find", "x", "--expect", "low:a"}} {
+	for _, args := range [][]string{{"--json", "--apply"}, {"--json", "--cluster"}, {"--json", "--local", "--github"}, {"--github"}} {
 		invoke(t, 2, "onboard", append(args, root)...)
 	}
 	for _, raw := range []string{"unknown:a", "low", "low:", "low:../x", "low:a,"} {
@@ -143,29 +143,15 @@ echo '[{"number":1,"changedFiles":1,"files":[{"path":"file.py"}],"statusCheckRol
 	}
 }
 
-func TestFindTrackedSource(t *testing.T) {
-	root := t.TempDir()
-	putFile(t, root, "code/file.go", strings.Repeat("match\n", 22))
-	putFile(t, root, "code/extra.go", "not tracked")
-	if err := os.Symlink("file.go", filepath.Join(root, "code/a.go")); err != nil {
-		t.Fatal(err)
-	}
-	trackProject(t, root, "code/file.go", "code/a.go")
-	s := invoke(t, 0, "onboard", "--json", "--find", "match|not tracked", "--include", "code/*.go", root)
-	if strings.Count(s, "file.go") != 20 || !strings.Contains(s, `"truncated":true`) || !strings.Contains(s, `"skipped":1`) || strings.Contains(s, "extra.go") {
-		t.Fatal(s)
-	}
-}
-
 func TestResponseSchemas(t *testing.T) {
 	root := t.TempDir()
 	putFile(t, root, "src/view.py", "def show():\n if is_admin(): return private\n")
 	putFile(t, root, "src/login.ts", "verifyToken(secretValue)")
 	trackProject(t, root, ".")
-	check := func(name string, args ...string) report {
+	check := func(args ...string) report {
 		t.Helper()
 		raw := invoke(t, 0, "onboard", append(append([]string{"--json"}, args...), root)...)
-		schema, err := Schema(name)
+		schema, err := Schema("onboard")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -181,25 +167,21 @@ func TestResponseSchemas(t *testing.T) {
 			t.Fatal(err)
 		}
 		var r report
-		if name == "onboard" {
-			if strings.Contains(raw, "secretValue") {
-				t.Fatal("source leaked")
-			}
-			if err = json.Unmarshal([]byte(raw), &r); err != nil {
-				t.Fatal(err)
-			}
+		if strings.Contains(raw, "secretValue") {
+			t.Fatal("source leaked")
+		}
+		if err = json.Unmarshal([]byte(raw), &r); err != nil {
+			t.Fatal(err)
 		}
 		return r
 	}
-	check("find", "--include", "src/**", "--find", "absent")
-	check("find", "--include", "src/**", "--find", "show")
-	r := check("onboard")
+	r := check()
 	if slices.Contains(r.Completed, "project hints") {
 		t.Fatalf("%+v", r.Completed)
 	}
 	putStarter(t, root)
 	putFile(t, root, ".kfactory/policy.yaml", "sensitive_paths: [src/login.ts]\n")
-	r = check("onboard", "--expect", "sensitive:src/login.ts")
+	r = check("--expect", "sensitive:src/login.ts")
 	if !slices.Contains(r.Completed, "scenario evaluation") || !slices.Contains(r.Completed, "project hints") {
 		t.Fatalf("%+v", r.Completed)
 	}

@@ -164,7 +164,7 @@ func lookup(words []string, toc bool, section string) (result, error) {
 		intro, _, _ := strings.Cut(string(index), "## Tasks")
 		r.Content = strings.TrimPrefix(intro, "# kfactory\n") + "For a repository setup run kfactory llm tasks onboard. Use tasks or docs with the IDs below. Add --json to any query.\n"
 		r.Topics = topics
-		r.Next = []string{"tasks <id>", "docs <id> --toc", "docs <id> --section <id>", "commands", "schema onboard", "schema find", "config", "search <text>", "full"}
+		r.Next = []string{"tasks <id>", "docs <id> --toc", "docs <id> --section <id>", "commands", "schema onboard", "config", "search <text>", "full"}
 	case "schema":
 		schema, e := onboard.Schema(key)
 		if e != nil {

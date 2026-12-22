@@ -25,20 +25,19 @@ issue" or "split this".
 
 ## 3. Check the blueprint
 
-The assistant writes the blueprint to a file, has a fresh agent check it against your issue spec, and
-opens it in your browser. The page is served on `127.0.0.1` only. It shows every issue, with its exact
-text, and the result of the check. HTML that GitHub would hide, such as a comment, is shown as text. If the file changed after the check, it says that it
-is not checked.
+The assistant checks the file against the issue spec and shows you the output of
+`kfactory blueprint show FILE`. Review every issue, dependency, warning and the trigger label.
+If the content changes, the recorded check expires.
 
 The check is advice, and you may send anyway. The factory's gate applies the same issue spec to the
 issue on GitHub and has the final say.
 
-**Ask for changes** passes your note to the assistant, which edits the file and shows it again.
+Ask for changes in chat. The assistant edits the file, checks it and shows it again.
 
 ## 4. Send it
 
-**Send to the factory** creates the issues with your own `gh` login. Nothing reaches GitHub before
-that click. The trigger label (`kfactory` by default) goes on last, so the factory never starts on
+Ask your assistant to send the reviewed file or run `kfactory blueprint send FILE`.
+This creates issues immediately with your own `gh` login. The trigger label (`kfactory` by default) goes on last, so the factory never starts on
 half a plan. If sending fails part way, send again: the numbers of the issues already created are in
 the file, so they are not created twice. If you edited the file in between, sending stops and names what
 differs on GitHub, so that the factory never builds another plan than the one you see.
@@ -50,8 +49,7 @@ From here on it is an ordinary issue: follow it as in [Your first issue](../../g
 The assistant runs these for you. They also work by hand on any blueprint file:
 
 ```sh
-kfactory blueprint open FILE       # show it in the browser
-kfactory blueprint show FILE       # print the same content in the terminal
+kfactory blueprint show FILE       # review issue text and dependencies
 kfactory blueprint send FILE       # create the issues on GitHub
 kfactory blueprint checked FILE    # record that the check found nothing
 kfactory blueprint checked --finding "TEXT" FILE    # record a problem it found

@@ -26,8 +26,8 @@ merge checks.
 
 The factory builds what the issue says. **kfactory Studio** helps you say it: a plugin for Claude Code
 and Codex, on your own computer, that turns "make this button green" into a clear issue, or a large
-idea into a parent issue with sub-issues. It asks a few questions, shows you the exact issues in your
-browser, and creates them on GitHub with your own `gh` login when you approve. It is optional and
+idea into a parent issue with sub-issues. It asks a few questions, shows you the exact issues with
+`kfactory blueprint show`, and creates them on GitHub with your own `gh` login when you approve. It is optional and
 needs no access to the cluster. [Install the Studio](site/content/docs/studio/install.md).
 
 **Feature branches** let the factory build those sub-issues in order on one branch and open a single
@@ -35,8 +35,7 @@ pull request at the end. They are off by default: the operator sets `features.en
 repository sets `features.parallel`. [Plan a feature](site/content/docs/studio/plan-a-feature.md)
 says what then merges by itself.
 
-Both are new and covered by unit tests with stand-ins only. They have not run on a cluster or
-against GitHub.
+Try Studio and feature branches on a disposable repository first.
 
 ## Start with your AI agent
 

@@ -975,16 +975,15 @@ func (s *Server) postReview(h http.Header, a toolArgs) (wp.Obj, error) {
 	var problems []string
 	for i, cm := range comments {
 		lines, known := valid[cm.Path]
-		fits := cm.LineText == fmt.Sprint(cm.Line)
 		switch {
 		case strings.TrimSpace(cm.Body) == "" || len([]rune(cm.Body)) > maxCommentBody:
 			problems = append(problems, fmt.Sprintf("comment %d: body is empty or longer than %d characters", i+1, maxCommentBody))
 		case !known:
 			problems = append(problems, fmt.Sprintf("comment %d: %s is not a file this pull request changes (%s)", i+1, cm.Path,
 				strings.Join(order, ", ")))
-		case !fits || !lines[cm.Line]:
-			problems = append(problems, fmt.Sprintf("comment %d: %s line %s is not in the diff; lines that can take a "+
-				"comment: %s", i+1, cm.Path, cm.LineText, ranges(lines)))
+		case !lines[cm.Line]:
+			problems = append(problems, fmt.Sprintf("comment %d: %s line %d is not in the diff; lines that can take a "+
+				"comment: %s", i+1, cm.Path, cm.Line, ranges(lines)))
 		}
 	}
 	if len(problems) > 0 {

@@ -35,7 +35,7 @@ func commands() []command {
 		{"mcp-server", "", "run the agents' MCP server and the author's write path", nil, server.Main},
 		{"validate", "[--hints] [root]", "check the local repository definition", nil, func(a []string) int { return validate.Main(a, os.Stdout, os.Stderr) }},
 		{"web", "[flags]", "watch live Agent activity in a read-only browser dashboard", web.Flags, web.Main},
-		{"blueprint", blueprint.Usage, "open, show, send or record a check of a blueprint of issues", blueprint.Flags, func(a []string) int { return blueprint.Main(a, os.Stdout, os.Stderr) }},
+		{"blueprint", blueprint.Usage, "show, send or record a check of a blueprint of issues", blueprint.Flags, func(a []string) int { return blueprint.Main(a, os.Stdout, os.Stderr) }},
 		{"config resolve", "[root]", "print the resolved local configuration", nil, func(a []string) int { return configcmd.Main(a, os.Stdout, os.Stderr) }},
 		{"version", "", "print the version", nil, func([]string) int { fmt.Println(version); return 0 }},
 		{"llm", "[topic] [--json]", "explore embedded documentation and commands offline", nil, func(a []string) int { return guide(a, os.Stdout, os.Stderr) }},
@@ -43,11 +43,10 @@ func commands() []command {
 	for _, c := range []command{
 		{Name: "init", Summary: "write a local repository definition"},
 		{Name: "doctor", Summary: "inspect repository and installation readiness"},
-		{Name: "plan", Summary: "simulate routing for files, a diff or an issue PR"},
-		{Name: "explain", Summary: "inspect checks on GitHub for an issue PR", Usage: "ISSUE "},
+		{Name: "plan", Summary: "simulate routing or inspect an issue and its checks"},
 		{Name: "onboard", Summary: "preview setup and optionally create GitHub labels"},
 	} {
-		c.Usage = "[flags] " + c.Usage + "[root]"
+		c.Usage = "[flags] [root]"
 		c.flags = func() *flag.FlagSet { return onboard.Flags(c.Name) }
 		c.run = func(a []string) int { return onboard.Main(c.Name, a, os.Stdout, os.Stderr) }
 		cs = append(cs, c)

@@ -28,8 +28,8 @@ next steps. An existing definition supplies the checks and labels. Use
 `--local` for a fully offline preview.
 
 A repository without `.kfactory/factory.yaml` is not run: the controller sets
-`kfactory/definition` to failure and starts no issue, and `validate`, `config resolve`, `doctor`,
-`plan` and `explain` exit 1 naming the missing file. Write the definition with `kfactory init`.
+`kfactory/definition` to failure and starts no issue, and `validate`, `config resolve`, `doctor`
+and `plan` exit 1 naming the missing file. Write the definition with `kfactory init`.
 
 ```sh
 kfactory init
@@ -47,11 +47,8 @@ exceeds the required-check limit, the starter's required checks stay. The router
 Leave path and manifest lists unset unless the project requires an unconditional rule. See
 [the definition files](CONTRACT.md#13-the-definition-in-the-repository).
 
-On a terminal, init then asks if it should add a line to `AGENTS.md` that points agents at
-`.kfactory/issue-spec.md`, and if it should install the [kfactory Studio](../plugins/kfactory-studio/README.md)
-skills for the project or for your user. Answer ahead with `--agents-md=yes|no` and
-`--studio=project|user|no`. In a script without these flags init does neither and prints how. See
-the [CLI reference](cli.md#init).
+Use `kfactory init --agents-md=yes` to point agents at the issue spec in `AGENTS.md`.
+[Install Studio](../plugins/kfactory-studio/README.md) separately if you want help drafting issues.
 
 If the definition sets `features`, sub-issues open pull requests into a feature branch
 `kfactory/issue-<n>`. Every required check must run there too: `validate --hints` warns about
@@ -100,10 +97,9 @@ guide](../chart/kfactory/README.md).
 
 ```sh
 kfactory plan --issue 42
-kfactory explain 42
 ```
 
-Plan uses files from the open PR for kfactory/issue-42. Explain estimates the
+Plan inspects the open PR on `kfactory/issue-42` if present. It estimates the
 current stage from issue labels and GitHub checks, including issues without an
 open PR. Check [`kfactory web`](cli.md#web) for actual Agent phases. The estimate can lag a new
 commit and does not verify the identity of check producers.

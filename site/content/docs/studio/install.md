@@ -14,21 +14,7 @@ You need:
 
 You do not need access to the cluster.
 
-## While you set up a repository
-
-`kfactory init` asks whether to install the Studio skills, and where:
-
-- **project** (the default): for everyone who works on the repository. Commit the files it writes.
-- **user**: for you, on this computer, in all your projects. Nothing is added to the repository.
-
-It also asks whether to add a line to `AGENTS.md` that points agents at the issue spec, for agents
-that open issues without the Studio. To answer both without being asked:
-
-```sh
-kfactory init --agents-md=yes --studio=project    # or --studio=user, --studio=no
-```
-
-## In a repository that is already set up
+## Install the plugin
 
 Claude Code, for your user:
 

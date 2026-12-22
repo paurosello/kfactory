@@ -33,6 +33,10 @@ missing or invalid, every tool answers "the factory definition is not loaded yet
 | `read_security_source` | security reviewer | `url` | Reads a public advisory, release or commit without App credentials. |
 | `post_review` | reviewer | `body`, `verdict` (`pass` or `changes`), `comments`, optional `verified_patch` | Posts a review (always as a comment) and sets `kfactory/<role>`; once per head and role |
 
+Each inline comment needs a path, body and line on the new side of the diff. Use an integer
+for `line`. Decimal strings and numbers such as `"12"` and `12.0` also work when the value is
+a whole number in the signed 64-bit range. Invalid comments reject the entire review.
+
 ## Parent and sub-issues
 
 When an issue is built from its sub-issues, the agents see the rest of the work:

@@ -14,7 +14,7 @@ Links track main. Substitute the corresponding tag or commit for version-specifi
 - [Prerequisites, shared installs, verification and upgrades](https://raw.githubusercontent.com/paurosello/kfactory/main/chart/kfactory/README.md)
 - [Helm defaults and configuration](https://raw.githubusercontent.com/paurosello/kfactory/main/chart/kfactory/values.yaml)
 - [Argo CD inventory and dedicated namespaces](https://raw.githubusercontent.com/paurosello/kfactory/main/chart/kfactory-platform/README.md)
-- [Tested scenarios and the upgrade policy](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/RELEASE-READINESS.md)
+- [Release checks and the upgrade policy](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/RELEASE-READINESS.md)
 - [Trust boundaries and permissions](https://raw.githubusercontent.com/paurosello/kfactory/main/SECURITY.md)
 - [Scheduling and recovery](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/CONTROLLER.md)
 - [Interfaces and names](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/CONTRACT.md)

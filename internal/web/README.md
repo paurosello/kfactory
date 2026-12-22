@@ -141,29 +141,7 @@ happened while the watch was disconnected are not in it.
 `kfactory web` exits 2 on bad flags, and 1 when it cannot listen on the port or when
 `--cluster-service` finds no in-cluster credentials.
 
-## Tested, and not
+## Checks
 
-`go test ./internal/web/...` (standard library `testing` only):
-
-- The flags: defaults, every flag, `--cluster-service` with and without `--context` or
-  `--kubeconfig`, and the rejected values of `--port`, `--namespace` and `--kagent-url`.
-- What the browser receives, from made-up snapshots: the GitHub and kagent links, the roles,
-  that task IDs, errors, annotations and the text of a failed run read are left out, a failed
-  read that keeps the last good data, the activity's order and its limit of 200, a removed
-  Agent, runs grouped by repository, a sub-issue's parent and the issues it waits for, a run without Agents and a repository that has only
-  retained runs.
-- The HTTP handler: the four paths, 404, 405, 403 for another host, and the event stream's
-  content type and framing.
-
-`go test ./internal/cluster/...` runs the read loop the server uses (`TestWatch`) against a
-stand-in HTTP API server: the list and watch requests with their selectors, Agent events, a
-missing run API and an expired watch.
-
-`go test ./internal/charttest/...` checks the pod the chart renders with `web.enabled`: its
-Role, the NetworkPolicy, the arguments, no Service, Ingress or gateway route, and no credentials.
-
-Not tested: the page itself. No test runs `app.js` in a browser, so the layout, the filters, the
-search, paging, the grouping of sub-issues and reconnecting are unchecked by the suite.
-
-`scripts/e2e.sh` starts `kfactory web` against a throwaway API server and checks `/events`. It does
-not load the page.
+Run `go test ./internal/web ./internal/cluster ./internal/charttest` and `scripts/e2e.sh`.
+The latter checks the event stream. Check the browser layout, filters and reconnect behavior manually.

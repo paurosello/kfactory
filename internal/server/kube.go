@@ -47,7 +47,7 @@ type clientKube struct {
 // newClientKube talks to KFACTORY_KUBE_API with the pod's service account token and CA when the
 // URL is https (the token file is read again as the kubelet rotates it), and with nothing for an
 // http URL. Client-side rate limiting is off: the server lists at most once a
-// second. Not run against a cluster.
+// second.
 func newClientKube(cfg Config) (*clientKube, error) {
 	rc := &rest.Config{Host: cfg.KubeAPI, Timeout: 10 * time.Second, QPS: -1}
 	if strings.HasPrefix(cfg.KubeAPI, "https") {

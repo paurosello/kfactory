@@ -8,6 +8,10 @@ import (
 	"time"
 
 	"github.com/paurosello/kfactory/internal/validate"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/text"
 )
 
 const defaultLabel = "kfactory"
@@ -15,9 +19,6 @@ const defaultLabel = "kfactory"
 // checkout is what the working copy says about sending a blueprint.
 type checkout struct {
 	Label    string   // the trigger label
-	Known    bool     // root is a checkout of the blueprint's repository, with a definition
-	HasSpec  bool     // it has an issue spec
-	CIOK     bool     // no problem found with CI on feature branches
 	Warnings []string // one line each
 }
 
@@ -61,8 +62,8 @@ func inspect(root string, b *Blueprint) checkout {
 		warn("The factory's definition cannot be read, so the label " + defaultLabel + " is a guess: " + err.Error())
 		return c
 	}
-	c.Label, c.Known, c.HasSpec = d.Labels.Trigger, true, d.IssueSpec != ""
-	if !c.HasSpec {
+	c.Label = d.Labels.Trigger
+	if d.IssueSpec == "" {
 		warn("The repository has no issue spec (.kfactory/issue-spec.md), so there are no rules to check against.")
 	}
 	if b.Feature == nil {
@@ -78,6 +79,38 @@ func inspect(root string, b *Blueprint) checkout {
 		warn("CI on feature branches could not be checked: " + err.Error())
 	}
 	c.Warnings = append(c.Warnings, ci...)
-	c.CIOK = err == nil && len(ci) == 0
+
 	return c
+}
+
+func htmlSource(n ast.Node, source []byte) string {
+	switch n := n.(type) {
+	case *ast.HTMLBlock:
+		s := string(n.Lines().Value(source))
+		if n.HasClosure() {
+			s += string(n.ClosureLine.Value(source))
+		}
+		return s
+	case *ast.RawHTML:
+		return string(n.Segments.Value(source))
+	}
+	return ""
+}
+
+// concealed warns of text that GitHub sends to every reader of the source, the factory included,
+// but does not display: HTML comments and link definitions, which can hold any text.
+func concealed(b *Blueprint) []string {
+	var out []string
+	for _, i := range b.all() {
+		source, pc, found := []byte(i.Body), parser.NewContext(), false
+		doc := goldmark.DefaultParser().Parse(text.NewReader(source), parser.WithContext(pc))
+		_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+			found = found || entering && strings.Contains(htmlSource(n, source), "<!--")
+			return ast.WalkContinue, nil
+		})
+		if found || len(pc.References()) > 0 {
+			out = append(out, "The text of "+i.name()+" holds HTML comments or link definitions, which GitHub does not display but the factory reads. Look at its exact text.")
+		}
+	}
+	return out
 }

@@ -52,15 +52,4 @@
 // (tokens.go), kagent is gRPC-Web with hand-written protobuf plus A2A JSON-RPC (kagent.go), and
 // Kubernetes is client-go behind the Kube interface (kube.go). The rule packages (definition,
 // policy, merge) supply the definition, patch evidence and merge checks.
-//
-// # What is tested
-//
-// The tests cover nextStep as a table, and the controller end to end
-// against an in-memory world (world_test.go) that fakes GitHub and kagent at the
-// http.RoundTripper level, so the real wire code runs, and fakes Kubernetes at the Kube interface.
-// The protobuf encoding is checked against pinned wire bytes, and
-// the JWT is verified with the public key. kubeClient's requests (methods, paths, merge patches, the create and patch
-// fallbacks) are checked against an httptest server in the http:// mode. Not tested: the
-// in-cluster https:// mode, a real API server, and anything against the real GitHub or kagent. On a cluster this package has taken one issue to kfactory/decision
-// (no gate stage, class low, round 1, shadow merge); the other paths have not run there.
 package controller
