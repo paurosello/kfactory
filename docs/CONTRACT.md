@@ -587,6 +587,10 @@ on HTTP); there are no built-in rules to fall back to.
 | `read_security_source` | current security reviewer | `url: str` | Anonymous HTTPS GET of a public record. Returns `url` and `untrusted_record`. |
 | `post_review` | reviewer | `body: str`, `verdict: "pass" \| "changes"`, `comments`, optional `verified_patch` | kreview's `post_review` (event forced to COMMENT) plus the status `kfactory/<role>`; one per head and role; refused for a role not in the current `review` stage |
 
+Each inline comment needs a path, body and line on the new side of the diff. Use an integer
+for `line`. Decimal strings and numbers such as `"12"` and `12.0` also work when the value is
+a whole number in the signed 64-bit range. Invalid comments reject the entire review.
+
 **The issue spec.** `issue_spec` is the only text in a tool result that holds rules. It comes from
 the definition (section 13), so from the default branch. The server, not the model, writes the
 line `Checked against the issue spec at <sha7>.`; it leaves out ` at <sha7>` when the

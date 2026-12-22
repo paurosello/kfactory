@@ -70,10 +70,10 @@ func (s *Server) callTool(t tool, req *mcp.CallToolRequest) (res *mcp.CallToolRe
 			res, err = textResult(fmt.Sprintf("Error executing tool %s: %v", t.name, p), true), nil
 		}
 	}()
-	raw := wp.Obj{}
+	var raw map[string]any
 	if args := req.Params.Arguments; len(args) > 0 && string(args) != "null" {
-		v, derr := wp.DecodeOrdered(args)
-		obj, isObj := v.(wp.Obj)
+		v, derr := wp.Decode(args)
+		obj, isObj := v.(map[string]any)
 		if derr != nil || !isObj {
 			return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "Invalid request parameters"}
 		}

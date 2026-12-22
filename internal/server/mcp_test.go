@@ -149,22 +149,19 @@ func TestLenientArgumentsOverMCP(t *testing.T) {
 
 func TestLaxArgumentParsing(t *testing.T) {
 	postReview := toolByName("post_review")
-	for _, c := range []struct {
-		line any
-		n    int64
-		text string
-	}{{json.Number("12"), 12, "12"}, {"12", 12, "12"}, {json.Number("12.0"), 12, "12"}, {" +1_2 ", 12, "12"},
-		{json.Number("99999999999999999999"), 1<<63 - 1, "99999999999999999999"}} {
-		args := wp.Obj{{K: "body", V: "b"}, {K: "verdict", V: "pass"},
-			{K: "comments", V: `[{"path": "a", "line": ` + wp.Compact(c.line) + `, "body": "c"}]`}}
+	for line, valid := range map[string]bool{
+		`12`: true, `"12"`: true, `12.0`: true, `"12.00"`: true,
+		`true`: false, `"1_2"`: false, `99999999999999999999`: false, `1.5`: false, `12.0000000000000001`: false,
+	} {
+		args := map[string]any{"body": "b", "verdict": "pass", "comments": `[{"path":"a","line":` + line + `,"body":"c"}]`}
 		a, msg := validate(postReview.fields, args)
-		if msg != "" || len(a.comments) != 1 || a.comments[0].Line != c.n || a.comments[0].LineText != c.text {
-			t.Errorf("line %v: %q %+v", c.line, msg, a.comments)
+		if valid {
+			if msg != "" || len(a.comments) != 1 || a.comments[0].Line != 12 {
+				t.Errorf("line %s: %q %+v", line, msg, a.comments)
+			}
+		} else if msg == "" {
+			t.Errorf("accepted line %s", line)
 		}
-	}
-	if _, msg := validate(postReview.fields, wp.Obj{{K: "body", V: "b"}, {K: "verdict", V: "pass"},
-		{K: "comments", V: []any{wp.Obj{{K: "path", V: "a"}, {K: "line", V: json.Number("1.5")}, {K: "body", V: "c"}}}}}); msg == "" {
-		t.Error("a fractional line was accepted")
 	}
 }
 
