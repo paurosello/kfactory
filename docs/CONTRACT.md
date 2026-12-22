@@ -410,8 +410,8 @@ from GitHub's pull requests, events and comments, not from links, labels, Agents
   pull request goes to a person when its base was ever changed (the issue events `base_ref_changed` and
   `automatic_base_change_succeeded`), or when an earlier one from the same branch had another base or a
   changed one. A new commit does not lift this. The base is read again right before every merge.
-- **All that is in it.** If pull requests were merged into the branch, or the issue carries the comment
-  below, it is a feature's pull request and has the class of difference 6. A person merges it when the
+- **All that is in it.** If pull requests from other `kfactory/issue-<n>` branches were merged into the
+  branch, or the issue carries the comment below, it is a feature's pull request and has the class of difference 6. A person merges it when the
   factory did not open it or a linked sub-issue is not done.
 
 If one of these cannot be read, the step fails and is tried again.

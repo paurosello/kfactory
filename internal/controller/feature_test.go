@@ -1285,3 +1285,22 @@ func TestFeatureFloorOfAFeatureInside(t *testing.T) {
 		t.Errorf("%q, %v", floor, err)
 	}
 }
+
+// A person's helper branch merged into an ordinary issue's branch does not make the issue a feature.
+func TestHelperPullRequestIsNoFeature(t *testing.T) {
+	h := newHarness(t, "low")
+	w := h.world
+	n := w.newIssue("O", "", "")
+	w.hold = func(agent, _ string) bool { return strings.HasPrefix(agent, "acceptance-tester-") }
+	h.pollUntil(func() bool { return len(w.turns("acceptance-tester")) == 1 }, 15)
+	helper, at := *w.prForIssue(n), w.stamp()
+	helper.Number, helper.State, helper.MergedAt, helper.Body = w.nextNumber, "closed", &at, ""
+	helper.Head, helper.Base = fRef{"alice-help", "f" + strings.Repeat("0", 39)}, fRef{issueBranch(n), "x"}
+	w.items[helper.Number] = &helper
+	w.nextNumber++
+	w.release(true)
+	h.poll(30, 15)
+	if pr := w.prForIssue(n); pr.MergedAt == nil {
+		t.Errorf("not merged: %s", w.latest(pr.Head.SHA)[cDecision].Description)
+	}
+}

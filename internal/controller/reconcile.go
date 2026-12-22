@@ -167,7 +167,9 @@ func (c *Controller) readOrigin(v *View, pr *ghPull) error {
 		if err != nil {
 			return err
 		}
-		if started = len(landed) > 0; !started {
+		// A person's own helper branch merged in here does not make an ordinary issue a feature.
+		started = slices.ContainsFunc(landed, func(p ghPull) bool { return featureBranchRE.MatchString(p.Head.Ref) })
+		if !started {
 			if started, err = c.featureMarked(n); err != nil {
 				return err
 			}
