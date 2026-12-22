@@ -36,6 +36,7 @@ func gh(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
 	c := exec.CommandContext(ctx, "gh", args...)
 	c.Env = append(c.Environ(), "GH_PROMPT_DISABLED=1")
 	c.Stdin = bytes.NewReader(stdin)
+	c.SysProcAttr = ownGroup()
 	var errOut bytes.Buffer
 	c.Stderr = &errOut
 	out, err := c.Output()
@@ -74,7 +75,10 @@ type ghIssue struct {
 	State       string          `json:"state"`
 	CreatedAt   time.Time       `json:"created_at"`
 	PullRequest json.RawMessage `json:"pull_request"`
-	User        struct {
+	Labels      []struct {
+		Name string `json:"name"`
+	} `json:"labels"`
+	User struct {
 		Login string `json:"login"`
 	} `json:"user"`
 }
@@ -91,7 +95,11 @@ func (s *sender) api(ctx context.Context, method, path string, body, into any) e
 		in = raw
 		args = append(args, "--input", "-")
 	}
-	out, err := s.run(ctx, in, args...)
+	if ctx.Err() != nil {
+		return errors.New("interrupted")
+	}
+	// An interrupt stops between requests: a request that was cut off may or may not have counted.
+	out, err := s.run(context.WithoutCancel(ctx), in, args...)
 	if err != nil || into == nil {
 		return err
 	}
@@ -120,8 +128,14 @@ func (s *sender) list(ctx context.Context, path string, more func([]ghIssue) boo
 
 // send creates the blueprint's issues, unless the file no longer holds the content named by
 // approved. The order is: every issue without a label, the parent links, the dependencies, and
-// last the trigger label, so the factory never starts on half a plan. Each step is repeatable.
+// last the trigger label, so the factory never starts on half a plan. Each step is repeatable. A
+// send that goes on where another stopped first compares GitHub with the file.
 func (s *sender) send(ctx context.Context, path, approved, label string) ([]Sent, error) {
+	release, err := lock(path)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	b, err := Load(path)
 	if err != nil {
 		return nil, err
@@ -148,20 +162,40 @@ func (s *sender) send(ctx context.Context, path, approved, label string) ([]Sent
 		return nil, fmt.Errorf("nothing was created: your GitHub login may not set labels on %s, and the factory starts only on a labelled issue", b.Repository)
 	}
 
-	created, err := s.create(ctx, path, repo, b)
-	if err != nil {
+	first := b.all()[0]
+	created, have, started := map[string]ghIssue{}, links{}, false
+	if b.SendID != "" {
+		if created, err = s.earlier(ctx, path, repo, b); err != nil {
+			return nil, resumable(err)
+		}
+		var differ []string
+		if have, differ, err = s.compare(ctx, repo, b, created); err != nil {
+			return nil, resumable(err)
+		}
+		started = created[first.ID].labelled(label)
+		switch {
+		case started:
+			s.log(fmt.Sprintf("#%d has the label %s already: the factory may have started", first.Number, label))
+			for _, d := range differ {
+				s.log("GitHub differs from the file: " + d)
+			}
+		case len(differ) > 0:
+			return nil, fmt.Errorf("the factory was not started: an earlier send created issues that differ from the file.\n- %s\nMake the two agree, by a change on GitHub or in the file, then send again", strings.Join(differ, "\n- "))
+		}
+	}
+	if err := s.create(ctx, path, repo, b, created); err != nil {
 		return nil, resumable(err)
 	}
 	if b.Feature != nil {
-		if err := s.link(ctx, repo, b, created); err != nil {
+		if err := s.link(ctx, repo, b, created, have); err != nil {
 			return nil, resumable(err)
 		}
 	}
-	first := b.all()[0]
-	if err := s.api(ctx, "POST", fmt.Sprintf("%s/issues/%d/labels", repo, first.Number), map[string]any{"labels": []string{label}}, nil); err != nil {
-		return nil, resumable(fmt.Errorf("the label %s on #%d: %w", label, first.Number, err))
+	if !started {
+		if err := s.label(ctx, repo, first.Number, label); err != nil {
+			return nil, err
+		}
 	}
-	s.log(fmt.Sprintf("labelled #%d %s", first.Number, label))
 	b.Sent = true
 	var out []Sent
 	for _, i := range b.all() {
@@ -178,20 +212,80 @@ func resumable(err error) error {
 	return fmt.Errorf("stopped before the factory was started: %w. Send again to go on: nothing is created twice", err)
 }
 
-// create makes the missing issues and gives every issue as GitHub has it, by id.
-func (s *sender) create(ctx context.Context, path, repo string, b *Blueprint) (map[string]ghIssue, error) {
-	out := map[string]ghIssue{}
-	found := map[string]ghIssue{}
+// label starts the factory. When the answer is an error, the issue tells whether it did.
+func (s *sender) label(ctx context.Context, repo string, number int, label string) error {
+	path := fmt.Sprintf("%s/issues/%d", repo, number)
+	err := s.api(ctx, "POST", path+"/labels", map[string]any{"labels": []string{label}}, nil)
+	if err != nil {
+		err = fmt.Errorf("the label %s on #%d: %w", label, number, err)
+		var now ghIssue
+		if s.api(ctx, "GET", path, nil, &now) != nil {
+			return fmt.Errorf("the factory may have started: %w. Everything else is done. Send again to go on: nothing is created twice", err)
+		}
+		if !now.labelled(label) {
+			return resumable(err)
+		}
+	}
+	s.log(fmt.Sprintf("labelled #%d %s", number, label))
+	return nil
+}
+
+func (i ghIssue) labelled(label string) bool {
+	for _, l := range i.Labels {
+		if strings.EqualFold(l.Name, label) {
+			return true
+		}
+	}
+	return false
+}
+
+// partial is whether an earlier send began and did not end.
+func (b *Blueprint) partial() bool { return b.SendID != "" && !b.Sent }
+
+const partialNote = "An earlier send of this file did not end, so some of its issues may be on GitHub already. Send this same file again to go on: nothing is created twice."
+
+// create makes the issues that are not in created, and adds them to it.
+func (s *sender) create(ctx context.Context, path, repo string, b *Blueprint, created map[string]ghIssue) error {
 	if b.SendID == "" {
 		var random [8]byte
 		if _, err := rand.Read(random[:]); err != nil {
-			return nil, err
+			return err
 		}
 		b.SendID = fmt.Sprintf("%010d-%s", s.now().Unix(), hex.EncodeToString(random[:]))
 		if err := b.record(path); err != nil { // before anything is created under it
-			return nil, err
+			return err
 		}
-	} else if err := s.lost(ctx, repo, b, found); err != nil {
+	}
+	for _, i := range b.all() {
+		if _, ok := created[i.ID]; ok {
+			continue
+		}
+		// No label: the trigger comes last.
+		var got ghIssue
+		if err := s.api(ctx, "POST", repo+"/issues", map[string]any{"title": i.Title, "body": b.text(i)}, &got); err != nil {
+			return fmt.Errorf("creating %s: %w", i.name(), err)
+		}
+		if got.Number == 0 || got.ID == 0 {
+			return fmt.Errorf("creating %s: GitHub's answer has no issue number", i.name())
+		}
+		s.log(fmt.Sprintf("created #%d for %s", got.Number, i.name()))
+		i.Number = got.Number
+		created[i.ID] = got
+		if err := b.record(path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// text is an issue's body as it is sent.
+func (b *Blueprint) text(i *Issue) string { return i.Body + "\n\n" + marker(b.SendID, i) }
+
+// earlier gives the issues an earlier attempt created, by id, and writes down the numbers the
+// file does not have.
+func (s *sender) earlier(ctx context.Context, path, repo string, b *Blueprint) (map[string]ghIssue, error) {
+	found := map[string]ghIssue{}
+	if err := s.lost(ctx, repo, b, found); err != nil {
 		return nil, err
 	}
 	for _, i := range b.all() {
@@ -203,31 +297,87 @@ func (s *sender) create(ctx context.Context, path, repo string, b *Blueprint) (m
 			if !strings.Contains(got.Body, marker(b.SendID, i)) {
 				return nil, fmt.Errorf("#%d is not the issue this blueprint created for %s: correct its number in the file", i.Number, i.name())
 			}
-			out[i.ID] = got
-			s.kept(got, i)
-			continue
-		}
-		got, ok := found[i.ID]
-		if ok {
-			s.kept(got, i)
-		} else {
-			// No label: the trigger comes last.
-			body := map[string]any{"title": i.Title, "body": i.Body + "\n\n" + marker(b.SendID, i)}
-			if err := s.api(ctx, "POST", repo+"/issues", body, &got); err != nil {
-				return nil, fmt.Errorf("creating %s: %w", i.name(), err)
-			}
-			if got.Number == 0 || got.ID == 0 {
-				return nil, fmt.Errorf("creating %s: GitHub's answer has no issue number", i.name())
-			}
-			s.log(fmt.Sprintf("created #%d for %s", got.Number, i.name()))
-		}
-		i.Number = got.Number
-		out[i.ID] = got
-		if err := b.record(path); err != nil {
-			return nil, err
+			found[i.ID] = got
+		} else if got, ok := found[i.ID]; ok {
+			i.Number = got.Number
 		}
 	}
-	return out, nil
+	return found, b.record(path)
+}
+
+// links are the ids of the issues GitHub links already.
+type links struct {
+	subs  map[int64]bool            // to the parent
+	waits map[string]map[int64]bool // that an issue waits for, by our id
+}
+
+// compare says where the issues of an earlier attempt differ from the file, one line each, and
+// gives their links. What is only missing on GitHub is no difference: send adds it.
+func (s *sender) compare(ctx context.Context, repo string, b *Blueprint, created map[string]ghIssue) (links, []string, error) {
+	var differ []string
+	say := func(format string, args ...any) { differ = append(differ, fmt.Sprintf(format, args...)) }
+	for _, i := range b.all() {
+		got, ok := created[i.ID]
+		if !ok {
+			continue
+		}
+		if got.Title != i.Title {
+			say("#%d (%s) has another title: %q", got.Number, i.name(), got.Title)
+		}
+		if strings.TrimSpace(strings.ReplaceAll(got.Body, "\r\n", "\n")) != b.text(i) {
+			say("#%d (%s) has another text", got.Number, i.name())
+		}
+		if got.State == "closed" {
+			say("#%d (%s) is closed", got.Number, i.name())
+		}
+	}
+	have := links{waits: map[string]map[int64]bool{}}
+	if b.Feature == nil {
+		return have, differ, nil
+	}
+	// read lists the linked issues and calls extra for those the file does not name.
+	read := func(path string, wanted []string, extra func(ghIssue)) (map[int64]bool, error) {
+		known, ids := map[int64]bool{}, map[int64]bool{}
+		for _, id := range wanted {
+			if got, ok := created[id]; ok {
+				known[got.ID] = true
+			}
+		}
+		err := s.list(ctx, path, func(items []ghIssue) bool {
+			for _, i := range items {
+				ids[i.ID] = true
+				if !known[i.ID] {
+					extra(i)
+				}
+			}
+			return true
+		})
+		return ids, err
+	}
+	var err error
+	if parent, ok := created[""]; ok {
+		var all []string
+		for _, i := range b.Issues {
+			all = append(all, i.ID)
+		}
+		have.subs, err = read(fmt.Sprintf("%s/issues/%d/sub_issues", repo, parent.Number), all, func(x ghIssue) {
+			say("#%d (%s) is a sub-issue of #%d, and the file does not have it", x.Number, x.Title, parent.Number)
+		})
+		if err != nil {
+			return have, nil, err
+		}
+	}
+	for _, i := range b.Issues {
+		if got, ok := created[i.ID]; ok {
+			have.waits[i.ID], err = read(fmt.Sprintf("%s/issues/%d/dependencies/blocked_by", repo, got.Number), i.WaitsFor, func(x ghIssue) {
+				say("#%d (%s) waits for #%d, and in the file it does not", got.Number, i.name(), x.Number)
+			})
+			if err != nil {
+				return have, nil, err
+			}
+		}
+	}
+	return have, differ, nil
 }
 
 func (i *Issue) name() string {
@@ -235,14 +385,6 @@ func (i *Issue) name() string {
 		return "the parent"
 	}
 	return i.ID
-}
-
-// kept says when an issue of an earlier attempt holds another text than the file does now.
-func (s *sender) kept(got ghIssue, i *Issue) {
-	text, _, _ := strings.Cut(strings.ReplaceAll(got.Body, "\r\n", "\n"), markerPrefix)
-	if got.Title != i.Title || strings.TrimSpace(text) != i.Body {
-		s.log(fmt.Sprintf("#%d was created earlier and keeps its text on GitHub, which differs from the file: edit it there", got.Number))
-	}
 }
 
 // lost finds the issues of an earlier attempt that have no number in the file: GitHub made them,
@@ -279,7 +421,7 @@ func (s *sender) lost(ctx context.Context, repo string, b *Blueprint, found map[
 				continue
 			}
 			for m, i := range want {
-				if strings.HasSuffix(strings.TrimSpace(got.Body), m) {
+				if strings.Contains(got.Body, m) {
 					// The oldest wins, should there ever be two.
 					found[i.ID] = got
 				}
@@ -290,25 +432,10 @@ func (s *sender) lost(ctx context.Context, repo string, b *Blueprint, found map[
 }
 
 // link adds the sub-issue links and then the dependencies that are not there yet.
-func (s *sender) link(ctx context.Context, repo string, b *Blueprint, created map[string]ghIssue) error {
-	existing := func(path string) (map[int64]bool, error) {
-		have := map[int64]bool{}
-		err := s.list(ctx, path, func(items []ghIssue) bool {
-			for _, i := range items {
-				have[i.ID] = true
-			}
-			return true
-		})
-		return have, err
-	}
-	subs := fmt.Sprintf("%s/issues/%d/sub_issues", repo, b.Feature.Number)
-	have, err := existing(subs)
-	if err != nil {
-		return err
-	}
+func (s *sender) link(ctx context.Context, repo string, b *Blueprint, created map[string]ghIssue, have links) error {
 	for _, i := range b.Issues {
-		if id := created[i.ID].ID; !have[id] {
-			if err := s.api(ctx, "POST", subs, map[string]any{"sub_issue_id": id}, nil); err != nil {
+		if id := created[i.ID].ID; !have.subs[id] {
+			if err := s.api(ctx, "POST", fmt.Sprintf("%s/issues/%d/sub_issues", repo, b.Feature.Number), map[string]any{"sub_issue_id": id}, nil); err != nil {
 				return fmt.Errorf("linking #%d to its parent: %w", i.Number, err)
 			}
 		}
@@ -318,14 +445,9 @@ func (s *sender) link(ctx context.Context, repo string, b *Blueprint, created ma
 		if len(i.WaitsFor) == 0 {
 			continue
 		}
-		path := fmt.Sprintf("%s/issues/%d/dependencies/blocked_by", repo, i.Number)
-		have, err := existing(path)
-		if err != nil {
-			return err
-		}
 		for _, w := range i.WaitsFor {
-			if id := created[w].ID; !have[id] {
-				if err := s.api(ctx, "POST", path, map[string]any{"issue_id": id}, nil); err != nil {
+			if id := created[w].ID; !have.waits[i.ID][id] {
+				if err := s.api(ctx, "POST", fmt.Sprintf("%s/issues/%d/dependencies/blocked_by", repo, i.Number), map[string]any{"issue_id": id}, nil); err != nil {
 					return fmt.Errorf("the dependency of #%d on #%d: %w", i.Number, created[w].Number, err)
 				}
 			}

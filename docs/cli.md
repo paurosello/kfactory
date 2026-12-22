@@ -264,7 +264,9 @@ characters and a body at most 65,336: GitHub's limit less room for a marker. `wa
 ids and cannot form a cycle. Unknown keys are errors.
 
 Sending adds `sendId`, a `number` on the feature and on each issue, and `sent: true` at the end.
-Leave these alone. Comments and layout stay.
+Leave these alone. Comments and layout stay, except that a file written in one-line style (`{...}`) is
+laid out anew. While a send runs there is also `FILE.lock`, which keeps a second send of the same
+file out. One left behind by a stopped process blocks nothing.
 
 The check is kept beside the blueprint in `FILE.check.json` with a hash of the content. When the
 content changes, the check no longer counts and the blueprint shows as not checked.
@@ -273,7 +275,9 @@ content changes, the check no longer counts and the blueprint shows as not check
 
 `open` prints `blueprint: URL` and blocks until you answer on the page or press Ctrl+C. An assistant
 whose commands have a time limit should run it in the background. The page reads the file again on
-every load. The answer is printed on standard output:
+every load. It shows raw HTML, comments included, as plain text, and **Exact text** below each issue shows
+what is sent. A warning names each issue with HTML comments or link definitions, which GitHub does
+not display. The answer is printed on standard output:
 
 ```text
 outcome: changes
@@ -290,7 +294,8 @@ csv #43 https://github.com/example-org/shop/issues/43
 A single issue prints one line that starts with its id. `send` prints the second form too. Progress,
 warnings and errors go to standard error. The exit code is 0 after an answer, 1 after an error or
 when `open` is stopped without one, and 2 for wrong usage. `checked` prints `check: ready` or
-`check: N findings`.
+`check: N findings`. When an earlier send of the file stopped part way, `open` says on standard error
+that some issues may exist already.
 
 The server listens on 127.0.0.1 only. Its address holds a random token, and it refuses requests with
 another host name or from another site. Send is refused when the file changed since the page was
@@ -301,12 +306,18 @@ loaded. Do not share the address while the page is open: whoever can reach it ca
 The issues are created first, without labels. Then come the sub-issue links, then what each issue
 waits for, and last the trigger label on the parent or the single issue. The factory therefore never
 starts on half a plan. The label is `github.labels.trigger` of the checkout when its Git remote is
-the blueprint's repository, else `kfactory`.
+the blueprint's repository, else `kfactory`. Sending works on macOS and Linux.
 
 Your GitHub account needs permission to set labels in the repository (triage or higher). When
 sending stops halfway, send again: the command reads what exists and continues, without creating
 anything twice. It finds an issue whose creation was never confirmed by a hidden comment at the end
-of each issue's text. An issue created earlier keeps its text, even if you changed the file since.
+of each issue's text. Ctrl+C stops between two requests, never in the middle of one.
+
+Before it continues, it compares the issues on GitHub with the file: titles, texts, sub-issues, what
+each waits for, and whether one was closed. When they differ, for example because you edited the file in between, it
+names each difference and stops without setting the label. Change GitHub or the file so that both
+say the same, then send again. When the label is on the parent already, the factory may have started:
+the command says so, lists the differences and completes the rest.
 
 Warnings appear on the page and in `show`. They cover a missing issue spec and, for a split plan, a
 factory that does not list `features` or is not ready for feature branches. The checkout cannot show

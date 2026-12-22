@@ -76,6 +76,7 @@
             <p class="overline">Parent issue{{if .Number}} · #{{.Number}}{{end}}</p>
             <h2 class="title">{{.Title}}</h2>
             <div class="markdown">{{.Body}}</div>
+            <details class="source"><summary>Exact text</summary><pre>{{.Source}}</pre></details>
           </article>
           {{- end}}
           {{- range .Issues}}
@@ -87,6 +88,7 @@
             {{- end}}
             <h2 class="title">{{.Title}}</h2>
             <div class="markdown">{{.Body}}</div>
+            <details class="source"><summary>Exact text</summary><pre>{{.Source}}</pre></details>
           </article>
           {{- end}}
         </div>

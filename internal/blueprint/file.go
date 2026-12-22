@@ -33,6 +33,7 @@ var (
 	idRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 	repoRE  = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9_.-]{1,100}$`)
 	sendRE  = regexp.MustCompile(`^[0-9]{10}-[0-9a-f]{16}$`)
+	emptyRE = regexp.MustCompile(`^(\s*(?:-\s+)?number:)(?:[ \t]+(?:null|~))?(\s*(?:#.*)?\s*)$`)
 	topKeys = []string{"version", "repository", "feature", "issues", "sendId", "sent"}
 )
 
@@ -324,6 +325,9 @@ func (b *Blueprint) record(path string) error {
 	if now.Hash() != b.Hash() {
 		return errChanged
 	}
+	if !b.follows(now) {
+		return fmt.Errorf("%s holds the numbers of another send: look at GitHub before you send it again", path)
+	}
 	for _, edit := range []func([]byte) ([]byte, error){b.addLines, b.encode} {
 		text, err := edit(raw)
 		if err != nil {
@@ -334,6 +338,20 @@ func (b *Blueprint) record(path string) error {
 		}
 	}
 	return fmt.Errorf("%s: the issue numbers cannot be written back", path)
+}
+
+// follows is whether b only adds to what an earlier send wrote into now.
+func (b *Blueprint) follows(now *Blueprint) bool {
+	if now.SendID != "" && now.SendID != b.SendID || now.Sent && !b.Sent {
+		return false
+	}
+	mine := b.all()
+	for n, i := range now.all() {
+		if i.Number != 0 && i.Number != mine[n].Number {
+			return false
+		}
+	}
+	return true
 }
 
 func (b *Blueprint) same(o *Blueprint) bool {
@@ -359,32 +377,47 @@ func value(m *yaml.Node, key string) *yaml.Node {
 	return nil
 }
 
-func document(raw []byte) (top, feature *yaml.Node, issues []*yaml.Node, err error) {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(raw, &doc); err != nil || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
-		return nil, nil, nil, errors.New("not a YAML mapping")
+func document(raw []byte) (doc, top, feature *yaml.Node, issues []*yaml.Node, err error) {
+	doc = new(yaml.Node)
+	if err := yaml.Unmarshal(raw, doc); err != nil || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+		return nil, nil, nil, nil, errors.New("not a YAML mapping")
 	}
 	top = doc.Content[0]
 	list := value(top, "issues")
 	if list == nil {
-		return nil, nil, nil, errors.New("no issues")
+		return nil, nil, nil, nil, errors.New("no issues")
 	}
-	return top, value(top, "feature"), list.Content, nil
+	return doc, top, value(top, "feature"), list.Content, nil
 }
 
 // addLines inserts the new keys as lines: at the top of the file and of the feature, and below
-// the id of an issue.
+// the id of an issue. A "number:" without a value is filled in where it is.
 func (b *Blueprint) addLines(raw []byte) ([]byte, error) {
-	top, feature, issues, err := document(raw)
+	_, top, feature, issues, err := document(raw)
 	if err != nil {
 		return nil, err
 	}
 	lines := strings.SplitAfter(string(raw), "\n")
+	end := "\n"
+	if strings.HasSuffix(lines[0], "\r\n") {
+		end = "\r\n"
+	}
 	before := map[int]string{} // line index -> text put before it
 	add := func(line, column int, text string) {
-		before[line] += strings.Repeat(" ", column-1) + text + "\n"
+		before[line] += strings.Repeat(" ", column-1) + text + end
 	}
 	first := func(m *yaml.Node) (int, int) { return m.Content[0].Line - 1, m.Content[0].Column }
+	number := func(m *yaml.Node, line, column, n int) {
+		if v := value(m, "number"); v == nil {
+			add(line, column, fmt.Sprintf("number: %d", n))
+		} else if v.Tag == "!!null" {
+			for k := 0; k < len(m.Content); k += 2 {
+				if key := m.Content[k]; key.Value == "number" {
+					lines[key.Line-1] = emptyRE.ReplaceAllString(lines[key.Line-1], fmt.Sprintf("${1} %d${2}", n))
+				}
+			}
+		}
+	}
 	if b.SendID != "" && value(top, "sendId") == nil {
 		l, c := first(top)
 		add(l, c, "sendId: "+b.SendID+" # written by kfactory blueprint, to resume a send")
@@ -393,21 +426,21 @@ func (b *Blueprint) addLines(raw []byte) ([]byte, error) {
 		l, c := first(top)
 		add(l, c, "sent: true")
 	}
-	if b.Feature != nil && b.Feature.Number != 0 && value(feature, "number") == nil {
+	if b.Feature != nil && b.Feature.Number != 0 {
 		l, c := first(feature)
-		add(l, c, fmt.Sprintf("number: %d", b.Feature.Number))
+		number(feature, l, c, b.Feature.Number)
 	}
 	for n, i := range b.Issues {
-		if i.Number != 0 && value(issues[n], "number") == nil {
+		if i.Number != 0 {
 			_, c := first(issues[n])
-			add(value(issues[n], "id").Line, c, fmt.Sprintf("number: %d", i.Number))
+			number(issues[n], value(issues[n], "id").Line, c, i.Number)
 		}
 	}
 	var out strings.Builder
 	for n := 0; n <= len(lines); n++ {
 		if text := before[n]; text != "" {
 			if out.Len() > 0 && !strings.HasSuffix(out.String(), "\n") {
-				out.WriteByte('\n')
+				out.WriteString(end)
 			}
 			out.WriteString(text)
 		}
@@ -420,13 +453,15 @@ func (b *Blueprint) addLines(raw []byte) ([]byte, error) {
 
 // encode is the fallback for a layout without room for lines, such as {a: b}.
 func (b *Blueprint) encode(raw []byte) ([]byte, error) {
-	top, feature, issues, err := document(raw)
+	doc, top, feature, issues, err := document(raw)
 	if err != nil {
 		return nil, err
 	}
 	set := func(m *yaml.Node, key, tag, text string) {
 		if v := value(m, key); v != nil {
-			v.Kind, v.Tag, v.Value = yaml.ScalarNode, tag, text
+			if v.Tag == "!!null" { // never over a number that is there
+				v.Kind, v.Tag, v.Value = yaml.ScalarNode, tag, text
+			}
 			return
 		}
 		m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key},
@@ -449,7 +484,7 @@ func (b *Blueprint) encode(raw []byte) ([]byte, error) {
 	var out bytes.Buffer
 	enc := yaml.NewEncoder(&out)
 	enc.SetIndent(2)
-	if err := errors.Join(enc.Encode(top), enc.Close()); err != nil {
+	if err := errors.Join(enc.Encode(doc), enc.Close()); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil

@@ -113,3 +113,9 @@ form .buttons { justify-content: end }
 .markdown li:has(> input[type=checkbox]) { list-style: none; margin-left: -1.3em }
 .foot button { white-space: nowrap }
 @media (max-width: 480px) { .foot button { padding-inline: 10px } }
+.markdown .raw { color: var(--warn); background: var(--warn-tint) }
+.markdown pre.raw { white-space: pre-wrap; font: 13px var(--mono) }
+.source { margin-top: 24px; font-size: 14px; color: var(--quiet) }
+.source summary { cursor: pointer }
+.source pre { white-space: pre-wrap; font: 13px/1.55 var(--mono); color: var(--ink); background: var(--hover); border-radius: 8px; padding: 14px; margin: 8px 0 0 }
+#result { white-space: pre-line }

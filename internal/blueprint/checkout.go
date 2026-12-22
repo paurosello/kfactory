@@ -43,7 +43,10 @@ func remotes(root string) []string {
 
 // inspect reads the checkout. It never fails: what cannot be read becomes a warning.
 func inspect(root string, b *Blueprint) checkout {
-	c := checkout{Label: defaultLabel}
+	c := checkout{Label: defaultLabel, Warnings: concealed(b)}
+	if b.partial() {
+		c.Warnings = append(c.Warnings, partialNote)
+	}
 	warn := func(s string) { c.Warnings = append(c.Warnings, s) }
 	mine := false
 	for _, r := range remotes(root) {

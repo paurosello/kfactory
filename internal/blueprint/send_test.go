@@ -27,6 +27,9 @@ type fakeGH struct {
 	count   int
 	failAt  int
 	lost    bool
+	offline bool            // every call after failAt fails too
+	during  func(call int)  // runs inside each call
+	ctx     context.Context // of the last call
 	repo    map[string]any
 	created time.Time
 }
@@ -40,6 +43,7 @@ type fakeIssue struct {
 	labels      []string
 	subs, waits []int64
 	pull        bool
+	closed      bool
 }
 
 func newFake(t *testing.T) *fakeGH {
@@ -62,6 +66,14 @@ func (i *fakeIssue) json() map[string]any {
 	m := map[string]any{"id": i.id, "number": i.number, "title": i.title, "body": i.body, "state": "open",
 		"created_at": i.at.UTC().Format(time.RFC3339), "user": map[string]any{"login": i.login},
 		"html_url": fmt.Sprintf("https://github.com/example-org/shop/issues/%d", i.number)}
+	labels := []any{}
+	for _, l := range i.labels {
+		labels = append(labels, map[string]any{"name": l})
+	}
+	m["labels"] = labels
+	if i.closed {
+		m["state"] = "closed"
+	}
 	if i.pull {
 		m["pull_request"] = map[string]any{}
 	}
@@ -70,8 +82,15 @@ func (i *fakeIssue) json() map[string]any {
 
 var issuePath = regexp.MustCompile(`^repos/example-org/shop/issues/(\d+)(?:/(.+))?$`)
 
-func (f *fakeGH) run(_ context.Context, stdin []byte, args ...string) ([]byte, error) {
+func (f *fakeGH) run(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
 	f.count++
+	f.ctx = ctx
+	if f.during != nil {
+		f.during(f.count)
+	}
+	if f.offline && f.failAt > 0 && f.count > f.failAt {
+		return nil, errors.New("gh: no network")
+	}
 	if f.count == f.failAt && !f.lost {
 		return nil, errors.New("gh: HTTP 502")
 	}
@@ -248,10 +267,18 @@ func TestSendResumes(t *testing.T) {
 			t.Run(fmt.Sprintf("call %d lost=%v", at, lost), func(t *testing.T) {
 				f, path := newFake(t), write(t, plan)
 				f.failAt, f.lost = at, lost
-				if _, _, err := f.send(path); err == nil {
-					t.Fatal("the failure was not reported")
+				_, _, err := f.send(path)
+				if lost && at == probe.count { // the label is there, whatever the answer was
+					if err != nil {
+						t.Fatal(err)
+					}
+					f.complete(t)
+					return
 				}
-				if slices.ContainsFunc(f.calls, func(c string) bool { return strings.HasPrefix(c, "label") }) != (lost && at == probe.count) {
+				if err == nil || !strings.Contains(err.Error(), "nothing is created twice") && f.issues[len(f.issues)-1].login == "pat" {
+					t.Fatalf("the failure was not reported: %v", err)
+				}
+				if slices.ContainsFunc(f.calls, func(c string) bool { return strings.HasPrefix(c, "label") }) {
 					t.Fatalf("label before the plan was complete: %v", f.calls)
 				}
 				if _, logs, err := f.send(path); err != nil {
@@ -313,18 +340,134 @@ func TestSendRefusals(t *testing.T) {
 	}
 }
 
-func TestSendSaysWhenTextDiffers(t *testing.T) {
+// interrupted sends the plan until the label, which fails.
+func interrupted(t *testing.T) (*fakeGH, string) {
+	t.Helper()
+	probe := newFake(t)
+	if _, _, err := probe.send(write(t, plan)); err != nil {
+		t.Fatal(err)
+	}
 	f, path := newFake(t), write(t, plan)
-	f.failAt = 4 // parent and the first issue exist
-	if _, _, err := f.send(path); err == nil {
-		t.Fatal("no error")
+	f.failAt = probe.count
+	if _, _, err := f.send(path); err == nil || !strings.Contains(err.Error(), "stopped before the factory was started") {
+		t.Fatal(err)
 	}
-	raw, _ := os.ReadFile(path)
-	_ = os.WriteFile(path, []byte(strings.Replace(string(raw), "title: Let customers", "title: Let all customers", 1)), 0644)
+	return f, path
+}
+
+// After a send that stopped, the file and GitHub must hold the same plan before the label goes on.
+func TestSendStopsWhenGitHubDiffers(t *testing.T) {
+	edit := func(old, new string) func(*fakeGH, string) string {
+		return func(_ *fakeGH, text string) string {
+			if !strings.Contains(text, old) {
+				t.Fatalf("no %q in the file", old)
+			}
+			return strings.Replace(text, old, new, 1)
+		}
+	}
+	for want, change := range map[string]func(*fakeGH, string) string{
+		`#4 (the parent) has another title: "Let customers export their orders"`: edit("title: Let customers", "title: Let all customers"),
+		"#8 (button) has another text":                                           edit("A button.", "Two buttons."),
+		"#6 (csv) waits for #5, and in the file it does not":                     edit("    waitsFor: [store]\n    body: |\n      One", "    body: |\n      One"),
+		"#7 (Expire old exports) is a sub-issue of #4, and the file does not have it": func(_ *fakeGH, text string) string {
+			from, to := strings.Index(text, "  - id: expire"), strings.Index(text, "  - title: Export button")
+			return strings.Replace(text[:from]+text[to:], "      - expire\n", "", 1)
+		},
+		"#5 (store) is closed":        func(f *fakeGH, text string) string { f.issues[4].closed = true; return text },
+		"#5 (store) has another text": func(f *fakeGH, text string) string { f.issues[4].body += "\nAlso this."; return text },
+	} {
+		f, path := interrupted(t)
+		raw, _ := os.ReadFile(path)
+		_ = os.WriteFile(path, []byte(change(f, string(raw))), 0644)
+		before := len(f.calls)
+		_, _, err := f.send(path)
+		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "Make the two agree") {
+			t.Errorf("%s: %v", want, err)
+		}
+		if len(f.calls) != before {
+			t.Errorf("%s: wrote %v", want, f.calls[before:])
+		}
+	}
+	// What is only missing on GitHub is added.
+	f, path := interrupted(t)
+	f.issues[3].subs = f.issues[3].subs[:3]
+	if _, _, err := f.send(path); err != nil {
+		t.Fatal(err)
+	}
+	f.complete(t)
+}
+
+func TestSendWhenTheLabelAnswerIsLost(t *testing.T) {
+	probe := newFake(t)
+	if _, _, err := probe.send(write(t, plan)); err != nil {
+		t.Fatal(err)
+	}
+	f, path := newFake(t), write(t, plan)
+	f.failAt, f.lost, f.offline = probe.count, true, true
+	_, _, err := f.send(path)
+	if err == nil || !strings.Contains(err.Error(), "the factory may have started") || strings.Contains(err.Error(), "stopped before") {
+		t.Fatalf("%v", err)
+	}
+	f.offline, f.failAt = false, 0
+	f.issues[4].closed = true // the factory went on meanwhile
 	_, logs, err := f.send(path)
-	if err != nil || !strings.Contains(strings.Join(logs, "\n"), "#4 was created earlier and keeps its text") {
-		t.Errorf("%v %q", err, logs)
+	if err != nil || !strings.Contains(strings.Join(logs, "\n"), "has the label kfactory already") || !load(t, path).Sent {
+		t.Fatalf("%v %q", err, logs)
 	}
+	f.complete(t) // the label once, as the last write
+}
+
+func TestOneSendAtATime(t *testing.T) {
+	f, path := newFake(t), write(t, plan)
+	if err := os.WriteFile(path+".lock", nil, 0600); err != nil { // left by a process that died
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "link.yaml")
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	other := newFake(t)
+	f.during = func(call int) {
+		if _, _, err := other.send(link); err == nil || !strings.Contains(err.Error(), "being sent by another") {
+			t.Errorf("call %d: %v", call, err)
+		}
+	}
+	if _, _, err := f.send(path); err != nil {
+		t.Fatal(err)
+	}
+	f.complete(t)
+	if other.count != 0 {
+		t.Error("the second send reached GitHub")
+	}
+	if _, err := os.Stat(path + ".lock"); !os.IsNotExist(err) {
+		t.Errorf("the lock file stays: %v", err)
+	}
+}
+
+// An interrupt lets the running request end, and starts no other.
+func TestInterruptBetweenRequests(t *testing.T) {
+	f, path := newFake(t), write(t, plan)
+	ctx, cancel := context.WithCancel(context.Background())
+	f.during = func(call int) {
+		if call == 3 {
+			cancel()
+			if f.ctx.Err() != nil {
+				t.Error("the running request was cut off")
+			}
+		}
+	}
+	s := newSender(f.run, load(t, path), func(string) {})
+	if _, err := s.send(ctx, path, "", "kfactory"); err == nil || !strings.Contains(err.Error(), "interrupted") || f.count != 3 {
+		t.Fatalf("%v after %d calls", err, f.count)
+	}
+	if b := load(t, path); b.Issues[0].Number != 5 {
+		t.Errorf("the last answer was not written down: %+v", b)
+	}
+	f.during = nil
+	if _, _, err := f.send(path); err != nil {
+		t.Fatal(err)
+	}
+	f.complete(t)
 }
 
 func repository(t *testing.T, remote string, change func(map[string]string)) string {

@@ -186,6 +186,56 @@ func TestRecordRefusesAChangedFile(t *testing.T) {
 	}
 }
 
+func TestRecordKeepsAnotherSend(t *testing.T) {
+	for _, text := range []string{plan, `{version: 1, repository: a/b, issues: [{id: a, title: t, body: b}]}`} {
+		path := write(t, text)
+		mine, theirs := load(t, path), load(t, path)
+		fill(theirs)
+		if err := theirs.record(path); err != nil {
+			t.Fatal(err)
+		}
+		before, _ := os.ReadFile(path)
+		mine.SendID = "1797932504-ffffffffffffffff"
+		if err := mine.record(path); err == nil || !strings.Contains(err.Error(), "another send") {
+			t.Errorf("another send id: %v", err)
+		}
+		mine.SendID = theirs.SendID
+		mine.Issues[0].Number = 99
+		if err := mine.record(path); err == nil {
+			t.Error("another number was replaced")
+		}
+		if now, _ := os.ReadFile(path); string(now) != string(before) {
+			t.Error("the file was written")
+		}
+	}
+}
+
+func TestRecordKeepsLineEndsAndComments(t *testing.T) {
+	path := write(t, strings.ReplaceAll(plan, "\n", "\r\n"))
+	b := load(t, path)
+	fill(b)
+	if err := b.record(path); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(path)
+	if strings.Count(string(raw), "\n") != strings.Count(string(raw), "\r\n") {
+		t.Errorf("mixed line ends: %q", raw)
+	}
+	empty := strings.Replace(plan, "id: store   # first", "id: store   # first\n    number:   # later", 1)
+	path = write(t, strings.Replace(empty, "  title: Let", "  number: null\n  title: Let", 1))
+	b = load(t, path)
+	fill(b)
+	if err := b.record(path); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ = os.ReadFile(path)
+	for _, want := range []string{"# The orders export.\n", "    number: 41   # later\n", "\n  number: 40\n", "repository: example-org/shop\n\nfeature:"} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("no %q in\n%s", want, raw)
+		}
+	}
+}
+
 func TestCheck(t *testing.T) {
 	path := write(t, single)
 	b := load(t, path)

@@ -138,12 +138,18 @@ func (o *options) open(ctx context.Context, file string, b *Blueprint) error {
 		}
 	})
 	if errors.Is(err, context.Canceled) {
+		if now, err := Load(file); err != nil || now.partial() {
+			return errors.New("closed without an answer. " + partialNote)
+		}
 		return errors.New("closed without an answer; nothing was sent")
 	}
 	if err != nil {
 		return err
 	}
 	if got.Note != "" {
+		if now, err := Load(file); err == nil && now.partial() {
+			o.log("note: " + partialNote)
+		}
 		fmt.Fprintf(o.out, "outcome: changes\n%s\n", got.Note)
 		return nil
 	}

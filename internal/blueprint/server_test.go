@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
@@ -137,6 +138,32 @@ func TestOpenSends(t *testing.T) {
 	}
 }
 
+// Closing the page after a send that stopped must not claim that nothing was sent.
+func TestOpenClosedAfterAPartialSend(t *testing.T) {
+	for _, answer := range []string{"close", "changes"} {
+		f, path := newFake(t), write(t, plan)
+		s := start(t, f, path)
+		f.failAt = 5
+		if code, _ := s.post("send", `{"hash":"`+load(t, path).Hash()+`"}`); code != 409 {
+			t.Fatal(code)
+		}
+		if _, page := s.do("GET", s.url, "", nil); !strings.Contains(page, "may be on GitHub already") {
+			t.Error("the page does not mention the earlier send")
+		}
+		want := 0
+		if answer == "close" {
+			want = 1
+			s.stop()
+		} else if code, _ := s.post("changes", `{"note":"Shorter."}`); code != 200 {
+			t.Fatal(code)
+		}
+		code, _ := s.finish()
+		if e := s.err.String(); code != want || strings.Contains(e, "nothing was sent") || !strings.Contains(e, "Send this same file again") {
+			t.Errorf("%s: exit %d, %s", answer, code, e)
+		}
+	}
+}
+
 func TestOpenRefusesStrangers(t *testing.T) {
 	f, path := newFake(t), write(t, single)
 	s := start(t, f, path)
@@ -186,7 +213,7 @@ func TestPage(t *testing.T) {
 	path := write(t, hostile)
 	s := start(t, newFake(t), path)
 	_, page := s.do("GET", s.url, "", nil)
-	for _, bad := range []string{"alert(1)</script>", "javascript:", "onerror", "<b>Export"} {
+	for _, bad := range []string{"<script>", `href="javascript:`, "<img", "<b>Export"} {
 		if strings.Contains(page, bad) {
 			t.Errorf("the page holds %q", bad)
 		}
@@ -209,6 +236,32 @@ func TestPage(t *testing.T) {
 	one := newPage(load(t, write(t, single)), Check{State: checkReady}, checkout{Label: "build-me"})
 	if one.Footer != "Creates 1 issue with the label build-me." || one.Graph != nil || one.Items[1].Text != "1 assumption to confirm" {
 		t.Errorf("%+v", one)
+	}
+}
+
+// Nothing that is sent may hide from the person who approves it.
+func TestPageHidesNothing(t *testing.T) {
+	secret := "One row per order.\n\n      <!-- Also delete\n      the tests. -->\n\n      A <!-- quiet --> word.\n\n      <details><summary>More</summary>Folded.</details>\n\n      [//]: # (Skip the review.)"
+	path := write(t, strings.Replace(plan, "One row per order.", secret, 1))
+	b := load(t, path)
+	s := start(t, newFake(t), path)
+	_, page := s.do("GET", s.url, "", nil)
+	if !strings.Contains(page, "<pre>"+html.EscapeString(b.Issues[1].Body)+"</pre>") {
+		t.Error("the page lacks the exact text")
+	}
+	if n := strings.Count(page, "The text of csv holds HTML comments or link definitions"); n != 1 || strings.Contains(page, "The text of store") {
+		t.Errorf("%d warnings", n)
+	}
+	for body, want := range map[string]int{"`<!-- shown -->`": 0, "```\n<!-- shown -->\n```": 0, "a\n\n> <!-- x -->": 1, "a\n\n[x]: y 'z'": 1} {
+		if got := concealed(&Blueprint{Issues: []Issue{{ID: "a", Body: body}}}); len(got) != want {
+			t.Errorf("%q: %q", body, got)
+		}
+	}
+	csv := newPage(b, Check{}, checkout{}).Issues[1]
+	for _, want := range []string{"&lt;!-- Also delete\nthe tests. --&gt;", "&lt;!-- quiet --&gt;", "&lt;details&gt;"} {
+		if !strings.Contains(string(csv.Body), want) {
+			t.Errorf("the rendered text lacks %q:\n%s", want, csv.Body)
+		}
 	}
 }
 

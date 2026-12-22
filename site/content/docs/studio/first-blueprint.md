@@ -26,8 +26,8 @@ issue" or "split this".
 ## 3. Check the blueprint
 
 The assistant writes the blueprint to a file, has a fresh agent check it against your issue spec, and
-opens it in your browser. The page is served on `127.0.0.1` only. It shows every issue as it would
-appear on GitHub and the result of the check. If the file changed after the check, it says that it
+opens it in your browser. The page is served on `127.0.0.1` only. It shows every issue, with its exact
+text, and the result of the check. HTML that GitHub would hide, such as a comment, is shown as text. If the file changed after the check, it says that it
 is not checked.
 
 The check is advice, and you may send anyway. The factory's gate applies the same issue spec to the
@@ -40,7 +40,8 @@ issue on GitHub and has the final say.
 **Send to the factory** creates the issues with your own `gh` login. Nothing reaches GitHub before
 that click. The trigger label (`kfactory` by default) goes on last, so the factory never starts on
 half a plan. If sending fails part way, send again: the numbers of the issues already created are in
-the file, so they are not created twice.
+the file, so they are not created twice. If you edited the file in between, sending stops and names what
+differs on GitHub, so that the factory never builds another plan than the one you see.
 
 From here on it is an ordinary issue: follow it as in [Your first issue](../../getting-started/first-issue).
 
@@ -52,7 +53,8 @@ The assistant runs these for you. They also work by hand on any blueprint file:
 kfactory blueprint open FILE       # show it in the browser
 kfactory blueprint show FILE       # print the same content in the terminal
 kfactory blueprint send FILE       # create the issues on GitHub
-kfactory blueprint checked FILE    # record the result of the check
+kfactory blueprint checked FILE    # record that the check found nothing
+kfactory blueprint checked --finding "TEXT" FILE    # record a problem it found
 ```
 
 A blueprint is a small YAML file. For one issue:
