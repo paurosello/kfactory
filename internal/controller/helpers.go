@@ -172,7 +172,8 @@ const (
 	turnGate      = "Check this issue now. Start with get_issue, then call either ask or accept, once."
 	turnGateReply = "A person replied on the issue (comment %s). Read it with get_issue, then call " +
 		"either ask or accept, once."
-	turnAuthor1 = "Round 1. Implement the issue: start with get_task, change and commit in your checkout, " +
+	turnGateEdit = "The issue was edited. Read it again with get_issue, then call either ask or accept, once."
+	turnAuthor1  = "Round 1. Implement the issue: start with get_task, change and commit in your checkout, " +
 		"then submit once as get_task describes."
 	turnAuthorN = "Round %d. The pull request needs another round. Call get_task and get_feedback, fix " +
 		"what they report in your checkout, commit, then submit once. If after reading the feedback " +
@@ -188,6 +189,9 @@ func turnText(kind, role, turnFor string, rnd int) string {
 	case "gate":
 		if turnFor == "issue" {
 			return turnGate
+		}
+		if strings.HasPrefix(turnFor, editTurn) {
+			return turnGateEdit
 		}
 		return fmt.Sprintf(turnGateReply, turnFor)
 	case "author":

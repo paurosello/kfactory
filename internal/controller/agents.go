@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"strconv"
 	"strings"
@@ -64,7 +65,7 @@ func atoiOr(s string, def int) int {
 func (c *Controller) summary(agent map[string]any) AgentSummary {
 	name, labels, notes := meta(agent)
 	return AgentSummary{Name: name, Phase: notes[aPhase], TurnFor: notes[aTurnFor], Round: atoiOr(notes[aRound], 0),
-		Head: labels[lHead], Error: notes[aError]}
+		Head: labels[lHead], Error: notes[aError], IssueHash: notes[aIssueHash]}
 }
 
 // setPhase moves the Agent to phase in one patch (phase-since changes only with the phase) and
@@ -199,8 +200,9 @@ func (c *Controller) agentTemplate(role, kind string, specRole DefRole) (map[str
 	return map[string]any{"inline": inline}, nil
 }
 
-// createAgent creates one Agent in Pending. Long-lived kinds get their first turn's turn-for and round.
-func (c *Controller) createAgent(role, kind string, issueN int, d *Def, pr *PRView, turnFor string, rnd int) (bool, error) {
+// createAgent creates one Agent in Pending. Long-lived kinds get their first turn's turn-for and
+// round. extra is annotations to add.
+func (c *Controller) createAgent(role, kind string, issueN int, d *Def, pr *PRView, turnFor string, rnd int, extra map[string]any) (bool, error) {
 	specRole, ok := d.Roles[role]
 	if !ok {
 		return false, fmt.Errorf("role %s is not in the definition", role)
@@ -235,6 +237,7 @@ func (c *Controller) createAgent(role, kind string, issueN int, d *Def, pr *PRVi
 	if rnd != 0 {
 		notes[aRound] = strconv.Itoa(rnd)
 	}
+	maps.Copy(notes, extra)
 	template, err := c.agentTemplate(role, kind, specRole)
 	if err != nil {
 		return false, err
@@ -327,8 +330,9 @@ func (c *Controller) createAgent(role, kind string, issueN int, d *Def, pr *PRVi
 
 // queueTurn records the turn on the long-lived Agent (turn-for before any send), creating it if
 // needed. The Agent's own phase steps send it. The issue's Agent of that kind is the one,
-// whatever role name it was made for (buildView finds it the same way).
-func (c *Controller) queueTurn(role, kind string, issueN int, agents []map[string]any, d *Def, pr *PRView, turnFor string, rnd int) error {
+// whatever role name it was made for (buildView finds it the same way). more is annotations to
+// set with the turn.
+func (c *Controller) queueTurn(role, kind string, issueN int, agents []map[string]any, d *Def, pr *PRView, turnFor string, rnd int, more map[string]any) error {
 	var agent map[string]any
 	for _, a := range agents {
 		if w, ok := c.where(a); ok && w.Kind == kind {
@@ -341,7 +345,7 @@ func (c *Controller) queueTurn(role, kind string, issueN int, agents []map[strin
 		if kind == "author" {
 			forAgent = pr
 		}
-		_, err := c.createAgent(role, kind, issueN, d, forAgent, turnFor, rnd)
+		_, err := c.createAgent(role, kind, issueN, d, forAgent, turnFor, rnd, more)
 		return err
 	}
 	_, labels, notes := meta(agent)
@@ -352,6 +356,7 @@ func (c *Controller) queueTurn(role, kind string, issueN int, agents []map[strin
 		return fmt.Errorf("%s Agent is Failed", role)
 	}
 	extra := map[string]any{aTurnFor: turnFor, aTurnQueued: iso(c.now()), aAttempt: "1", aTask: nil, aError: nil, aRetry: nil}
+	maps.Copy(extra, more)
 	var newLabels map[string]any
 	if kind == "author" && pr != nil {
 		newLabels = map[string]any{lPR: strconv.Itoa(pr.Number)}

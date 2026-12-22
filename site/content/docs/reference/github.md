@@ -13,7 +13,7 @@ lists what it writes and reads. Label and check names are the definition's; defa
 | Label | Key | On | Set by |
 | --- | --- | --- | --- |
 | `kfactory` | `trigger` | issue | a person |
-| `kfactory:needs-info` | `needsInfo` | issue | the gate (removed by the controller when a person answers) |
+| `kfactory:needs-info` | `needsInfo` | issue | the gate (removed by the controller when a person answers or edits the issue) |
 | `kfactory:ready` | `ready` | issue | the gate |
 | `kfactory:needs-human` | `needsHuman` | issue | the controller, on a hand-off |
 

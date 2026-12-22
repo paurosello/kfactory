@@ -31,6 +31,7 @@ type ghIssue struct {
 	Body        string          `json:"body"`
 	HTMLURL     string          `json:"html_url"`
 	Labels      []ghLabel       `json:"labels"`
+	UpdatedAt   string          `json:"updated_at"`
 	PullRequest json.RawMessage `json:"pull_request"`
 }
 

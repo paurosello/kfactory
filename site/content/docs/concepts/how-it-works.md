@@ -57,7 +57,9 @@ Each issue moves through the definition's stages, in this fixed order:
 ## The issue flow, step by step
 
 1. **Gate.** With a `gate` stage, the issue labelled with the trigger and not yet `ready` gets a
-   gate turn, once per issue and once per newer comment by a person.
+   gate turn, once per issue and once per newer comment by a person. While the issue waits with
+   `kfactory:needs-info`, editing its title or body answers the questions as well: the gate reads
+   the issue again once it has been left alone for `limits.replyWaitSeconds`.
 2. **Author, round 1.** Once `ready` (or right away without a gate) the author gets its first
    turn.
 3. **Route.** A new pull request head without `kfactory/route` gets a router Agent, or the

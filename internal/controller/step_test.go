@@ -182,6 +182,7 @@ func TestNextStepTable(t *testing.T) {
 	turnFor := func(s string) func(Step) bool { return func(x Step) bool { return x.TurnFor == s } }
 	round := func(n int) func(Step) bool { return func(x Step) bool { return x.Round == n } }
 	removeNI := func(b bool) func(Step) bool { return func(x Step) bool { return x.RemoveNeedsInfo == b } }
+	waitCode := func(s string) func(Step) bool { return func(x Step) bool { return x.WaitCode == s } }
 	reasonHas := func(s string) func(Step) bool { return func(x Step) bool { return strings.Contains(x.Reason, s) } }
 	reasonIs := func(s string) func(Step) bool { return func(x Step) bool { return x.Reason == s } }
 	roles := func(r ...string) func(Step) bool { return func(x Step) bool { return reflect.DeepEqual(x.Roles, r) } }
@@ -239,6 +240,43 @@ func TestNextStepTable(t *testing.T) {
 		v := baseView(d, gate("Idle", "issue"))
 		v.Reply = "1234"
 		check(t, v, "spec_turn", turnFor("1234"), removeNI(false))
+	})
+	t.Run("test_1_edited_issue_is_a_gate_turn", func(t *testing.T) {
+		asked := func(hash string, opts ...viewOpt) View {
+			spec := ag("spec-gate", "Idle", "issue", 0, "")
+			spec.IssueHash = hash
+			v := baseView(d, append([]viewOpt{withAgents(map[string]AgentSummary{"spec-gate": spec}), needsInfo}, opts...)...)
+			v.Issue.Title, v.Issue.Body, v.Issue.UpdatedAt = "t", "edited", now0-60
+			return v
+		}
+		edit := editTurn + issueHash("t", "edited")[:12]
+		before := issueHash("t", "b")
+		check(t, asked(before), "spec_turn", turnFor(edit), removeNI(true))
+		// nothing changed, or an Agent of a release that kept no hash
+		check(t, asked(issueHash("t", "edited")), "wait", waitCode("AwaitingReply"))
+		check(t, asked(""), "wait", waitCode("AwaitingReply"))
+		// the person may still be editing
+		v := asked(before)
+		v.Issue.UpdatedAt = now0 - 59
+		if s := check(t, v, "wait", waitCode("ReplyDelay"), removeNI(false)); s.Until != now0+2 {
+			t.Errorf("until %v", s.Until)
+		}
+		// a reply goes first, and a reply that was answered does not hide an edit
+		v = asked(before)
+		v.Reply = "1234"
+		check(t, v, "spec_turn", turnFor("1234"), removeNI(true))
+		// the label is gone and the turn not recorded yet: the same turn, without the removal
+		v = asked(before)
+		v.Issue.Labels = []string{"kfactory"}
+		check(t, v, "spec_turn", turnFor(edit), removeNI(false))
+		spec := v.Agents["spec-gate"]
+		spec.TurnFor, spec.IssueHash = edit, issueHash("t", "edited")
+		v.Agents["spec-gate"] = spec
+		check(t, v, "wait", waitCode("AwaitingGate"))
+		// after ready the criteria hold: an edit starts nothing
+		v = asked(before)
+		v.Issue.Labels = ready
+		check(t, v, "author_turn")
 	})
 	t.Run("test_spec_gate_failed_gives_up", func(t *testing.T) {
 		check(t, baseView(d, gate("Failed", "issue")), "give_up")

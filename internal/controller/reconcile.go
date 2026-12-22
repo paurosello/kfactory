@@ -24,7 +24,7 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 		state = "open"
 	}
 	v := View{Now: c.now(), Issue: IssueView{Number: n, State: state, Labels: labels, Title: issue.Title, Body: issue.Body,
-		HTMLURL: issue.HTMLURL}, Statuses: map[string]StatusView{}, Agents: map[string]AgentSummary{}, Commits: []Commit{},
+		HTMLURL: issue.HTMLURL, UpdatedAt: parseISO(issue.UpdatedAt)}, Statuses: map[string]StatusView{}, Agents: map[string]AgentSummary{}, Commits: []Commit{},
 		Definition: d, DefinitionOK: c.definitionOK, AutoClasses: append([]string{}, c.cfg.AutoClasses...), AgentCount: len(agents)}
 	pr, err := c.pullOf(n)
 	if err != nil {
@@ -332,22 +332,23 @@ func (c *Controller) execute(v View, s Step, agents []map[string]any) error {
 				return err
 			}
 		}
-		return c.queueTurn(s.Role, "gate", n, agents, d, nil, s.TurnFor, 0)
+		return c.queueTurn(s.Role, "gate", n, agents, d, nil, s.TurnFor, 0,
+			map[string]any{aIssueHash: issueHash(v.Issue.Title, v.Issue.Body)})
 	case actionAuthorTurn:
 		if d.Stages.Gate == nil {
 			if err := c.postCriteria(v); err != nil {
 				return err
 			}
 		}
-		return c.queueTurn(d.Stages.Author, "author", n, agents, d, v.PR, s.TurnFor, s.Round)
+		return c.queueTurn(d.Stages.Author, "author", n, agents, d, v.PR, s.TurnFor, s.Round, nil)
 	case actionStartRouter:
-		_, err := c.createAgent(s.Role, "router", n, d, v.PR, "", 0)
+		_, err := c.createAgent(s.Role, "router", n, d, v.PR, "", 0, nil)
 		return err
 	case actionSetRoute:
 		return c.setRouteByRules(v)
 	case actionStartReviewers:
 		for _, role := range s.Roles {
-			if _, err := c.createAgent(role, "reviewer", n, d, v.PR, "", 0); err != nil {
+			if _, err := c.createAgent(role, "reviewer", n, d, v.PR, "", 0, nil); err != nil {
 				return err
 			}
 		}

@@ -67,6 +67,7 @@ type fItem struct {
 	User     fUser    `json:"user"`
 	Labels   []fLabel `json:"labels"`
 	HTMLURL  string   `json:"html_url"`
+	Updated  string   `json:"updated_at"`
 	isPR     bool
 	Draft    bool    `json:"-"`
 	MergedAt *string `json:"-"`

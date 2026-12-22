@@ -188,9 +188,10 @@ Annotations: `kfactory.dev/issue-ref` (`owner/name#n`), `kfactory.dev/pull-reque
 `kfactory.dev/attempt`, `kfactory.dev/task-id`, `kfactory.dev/phase-since`,
 `kfactory.dev/retry-after`, `kfactory.dev/last-error`, `kfactory.dev/round` (author: the round
 its current or last turn belongs to), `kfactory.dev/turn-for` (kinds `gate` and `author`: what
-the current turn answers: `issue`, a comment id, `round-<n>` or `resolve-<n>-<headSHA>-<baseSHA>`; lets a restarted controller see
-the turn was sent), `kfactory.dev/turn-queued` (when that turn was recorded; a decline comment
-counts only if made after it), `kfactory.dev/definition` (the default branch sha of the
+the current turn answers: `issue`, a comment id, `edit-<hash>`, `round-<n>` or
+`resolve-<n>-<headSHA>-<baseSHA>`; lets a restarted controller see the turn was sent), `kfactory.dev/turn-queued` (when that turn was recorded; a decline comment
+counts only if made after it), `kfactory.dev/issue-hash` (kind `gate`: the SHA-256 of the issue's
+title, a NUL and its body, as they were when the turn was queued), `kfactory.dev/definition` (the default branch sha of the
 definition the Agent was made from, or `unknown`).
 
 Per-Agent phases, as kreview: `Pending`, `Ready`, `SessionOpen`, `TurnSent`, then `Idle` for the
@@ -263,7 +264,11 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
    (if GitHub gives no `app_slug` for the author App, any bot's comment counts as that App's). A turn
    for a comment waits until that comment is `limits.replyWaitSeconds` old (by its
    `created_at`), so that the person can add further comments; a newer comment restarts the
-   wait. No `gate` stage: go to 2 with the `trigger` label alone.
+   wait. An edit answers too: with `needsInfo`, no newer reply, and a title or body whose hash
+   is not the gate Agent's `kfactory.dev/issue-hash`, the gate gets a turn `edit-<first 12 of
+   the hash>` once the issue's `updated_at` is `limits.replyWaitSeconds` old. A reply goes
+   first. An Agent without the annotation (an older release) never gets that turn, and after
+   `ready` an edit starts nothing. No `gate` stage: go to 2 with the `trigger` label alone.
 2. `ready` (or no `gate` stage), no pull request: author turn, round 1.
 3. Pull request head without `kfactory/route`: the `route` stage's router Agent for that head; no
    `route` stage: the controller sets `kfactory/route` to the rule floor of `policy.classify`.

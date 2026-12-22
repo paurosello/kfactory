@@ -149,7 +149,7 @@ cluster over HTTPS; if it cannot, stay with polling.
 
    | Event | Tells the controller |
    | --- | --- |
-   | Issues | A label changed, or the issue was closed |
+   | Issues | A label changed, the issue was edited or closed |
    | Issue comments | A person answered the gate; the author declined a round |
    | Pull requests | Opened, new head, label changed, merged or closed |
    | Pull request reviews | A reviewer posted its review |

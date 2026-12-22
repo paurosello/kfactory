@@ -20,7 +20,16 @@ type IssueView struct {
 	Title   string
 	Body    string
 	HTMLURL string
+	// UpdatedAt is when anything of the issue last changed, seconds; 0 when unknown.
+	UpdatedAt float64
 }
+
+// issueHash is what an edit of the issue changes: its title and body.
+func issueHash(title, body string) string { return sha256Hex(title + "\x00" + body) }
+
+// editTurn starts the turn-for of a gate turn that answers an edit of the issue. The MCP server
+// reads it: in such a turn a decision made before the turn was queued does not count.
+const editTurn = "edit-"
 
 // PRView is the issue's pull request.
 type PRView struct {
@@ -56,6 +65,8 @@ type AgentSummary struct {
 	Round   int
 	Head    string
 	Error   string
+	// IssueHash is the issue's hash as its gate last saw it, "" on an Agent of an older release.
+	IssueHash string
 }
 
 // Declined is the author's decline comment for its current round.
@@ -235,6 +246,7 @@ func nextStep(v View) Step {
 	}
 	if gate != "" && !slices.Contains(labels, names.Ready) && pr == nil {
 		spec, hasSpec := agents[gate]
+		hash := issueHash(issue.Title, issue.Body)
 		if failed(gate) {
 			return giveUp(gate)
 		}
@@ -260,13 +272,23 @@ func nextStep(v View) Step {
 				}
 				return Step{Action: actionSpecTurn, Role: gate, TurnFor: reply, RemoveNeedsInfo: true}
 			}
+			if s, ok := editedIssue(v, gate, spec, hash); ok {
+				s.RemoveNeedsInfo = s.Action == actionSpecTurn
+				return s
+			}
 			return waitAt("gate", "AwaitingReply", fmt.Sprintf("waiting for a reply to the %s questions", gate))
 		}
 		key := reply
 		if key == "" {
 			key = "issue"
 		}
-		if hasSpec && spec.TurnFor == key {
+		if hasSpec && reply == "" {
+			// The controller stopped between removing needsInfo and queueing the turn.
+			if s, ok := editedIssue(v, gate, spec, hash); ok {
+				return s
+			}
+		}
+		if hasSpec && (spec.TurnFor == key || reply == "" && strings.HasPrefix(spec.TurnFor, editTurn)) {
 			return waitAt("gate", "AwaitingGate", gate+" answered this already")
 		}
 		if reply != "" {
@@ -375,6 +397,22 @@ func nextStep(v View) Step {
 
 	// 7. every review pass
 	return finish(v, rnd, route, verdicts, "", nil)
+}
+
+// editedIssue is the gate turn for an issue whose title or body changed since the gate last read
+// it, or the wait until limits.replyWaitSeconds after its last change, so that the person can
+// finish editing. ok is false when it did not change.
+func editedIssue(v View, gate string, spec AgentSummary, hash string) (Step, bool) {
+	if spec.IssueHash == "" || spec.IssueHash == hash {
+		return Step{}, false
+	}
+	wait := v.Definition.Limits.ReplyWaitSeconds
+	if end := v.Issue.UpdatedAt + float64(wait); v.Now < end {
+		s := waitAt("gate", "ReplyDelay", fmt.Sprintf("giving the person %ds to finish editing the issue", wait))
+		s.Until = end + 1
+		return s, true
+	}
+	return Step{Action: actionSpecTurn, Role: gate, TurnFor: editTurn + hash[:12], Reason: "the issue was edited"}, true
 }
 
 // awaitChecks waits for the required checks to succeed, counting the checks time limit from the

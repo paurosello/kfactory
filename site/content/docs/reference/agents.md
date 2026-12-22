@@ -56,8 +56,9 @@ short hash of `owner/name`.
 | `kfactory.dev/retry-after` | When a retry may start |
 | `kfactory.dev/last-error` | The last error; `waiting: ...` while a step is tried again without a new attempt, after a refused send or a [temporary error](../../operations/controller#outages) |
 | `kfactory.dev/round` | Author: the round of its current or last turn |
-| `kfactory.dev/turn-for` | Gate and author: what the current turn answers (`issue`, a comment id, or `round-<n>`) |
+| `kfactory.dev/turn-for` | Gate and author: what the current turn answers (`issue`, a comment id, `edit-<hash>` for an edited issue, or `round-<n>`) |
 | `kfactory.dev/turn-queued` | When that turn was recorded |
+| `kfactory.dev/issue-hash` | Gate: a hash of the issue's title and body as they were for that turn. A different one while the issue waits for a reply starts a new turn. |
 | `kfactory.dev/definition` | The default branch SHA of the definition the Agent was made from, or `default` |
 
 ## Phases
