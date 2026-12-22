@@ -130,7 +130,10 @@ func (o options) init() error {
 	}
 	fmt.Fprintf(o.out, "Required checks: %s\n", strings.Join(d.Checks.Required, ", "))
 	fmt.Fprintf(o.out, "The repository now owns these files and kfactory never changes them. Edit them to fit it: "+
-		"the author's instructions in %s/roles/author.yaml, the required checks in %s and the route policy in %s/policy.yaml. "+
-		"Then run %s and commit %s/.\n", definition.Path, factoryPath, definition.Path, o.atRoot("kfactory validate --hints"), definition.Path)
-	return nil
+		"what an issue must contain in %s, the author's instructions in %s/roles/author.yaml, the required checks in %s and the route policy in %s/policy.yaml.\n",
+		definition.IssueSpecPath, definition.Path, factoryPath, definition.Path)
+	changed, err := o.studioSetup()
+	fmt.Fprintf(o.out, "Next: run %s and commit %s.\n", o.atRoot("kfactory validate --hints"),
+		strings.Join(append([]string{definition.Path + "/"}, changed...), ", "))
+	return err
 }

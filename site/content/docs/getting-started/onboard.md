@@ -28,13 +28,19 @@ kfactory onboard --local
 
 If the repository has no `.kfactory/` yet, run `kfactory init`. It writes the starter
 definition: `factory.yaml` (with `checks.required` set to your pull request jobs when it can
-tell them apart), `policy.yaml` and one file per role in `.kfactory/roles/`. From then on the
+tell them apart), `policy.yaml`, `issue-spec.md` (what an issue must contain) and one file per role in `.kfactory/roles/`. From then on the
 repository owns these files: edit them to fit, and no kfactory release changes them. Without
 `.kfactory/factory.yaml` the factory does not run in the repository.
 
 ```sh
 kfactory init
 ```
+
+`init` then asks two questions. The first adds a line to `AGENTS.md` that points agents at the issue
+spec. The second installs the kfactory Studio skills, which turn an idea into issues, for everyone
+in the project or for your user only. In a script, answer with `--agents-md=yes|no` and
+`--studio=project|user|no`. The [CLI reference](../../reference/cli#init) lists the commands it
+runs for Claude Code and Codex, and what your teammates still have to do.
 
 The starter's router reads patches in any language. Leave security and dependency
 paths unset unless every edit must follow a specific rule. Check detected job names

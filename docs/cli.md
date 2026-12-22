@@ -53,10 +53,16 @@ Exit codes: 0 valid, 1 invalid or missing `factory.yaml`, 2 bad arguments.
 ## init
 
 ```
-kfactory init [root]
+kfactory init [--agents-md yes|no] [--studio project|user|no] [root]
 ```
 
-Writes the starter definition: `.kfactory/factory.yaml`, `.kfactory/policy.yaml` and one
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--agents-md` | ask on a terminal | `yes` adds a line to `AGENTS.md` that points agents at the issue spec |
+| `--studio` | ask on a terminal | Install the kfactory Studio skills for the `project`, for your `user`, or `no` |
+
+Writes the starter definition: `.kfactory/factory.yaml`, `.kfactory/policy.yaml`,
+`.kfactory/issue-spec.md` and one
 complete file under `.kfactory/roles/` for each role its stages name (`spec-gate`, `author`,
 `router`, `acceptance-tester`, `security`). It refuses to replace an existing `.kfactory/`,
 reports known build, deployment and ownership files, and sets `checks.required` to the names of
@@ -67,6 +73,22 @@ sensitive files or dependencies.
 
 The repository owns the files from then on: edit them like any other source, and expect no
 newer kfactory release to change them. See [the definition](../../configuration/definition).
+
+After the files are written, `init` asks the two questions its flags answer. Without a terminal
+and without a flag it does neither, and prints how to do it. For the Studio skills it runs the
+tools' own commands when `claude` and `codex` are on the path, and prints them when they are not:
+
+| Tool | `project` | `user` |
+| --- | --- | --- |
+| Claude Code | `claude plugin marketplace add paurosello/kfactory --scope project`, then `claude plugin install kfactory-studio@kfactory --scope project` | The same two commands with `--scope user` |
+| Codex | Copies the skills to `.agents/skills/` | `codex plugin marketplace add paurosello/kfactory`, then `codex plugin add kfactory-studio@kfactory` |
+
+With `project`, commit what `init` lists. Everyone else who uses Claude Code runs the same two
+commands once in their own clone. Codex reads the copied skills without an install. `init` never
+replaces a skill file that has other content.
+
+Exit codes: 0 success, 1 when the definition was not written or a requested step after it failed
+(the definition stays, and the message says so), 2 bad arguments.
 
 ## config resolve
 

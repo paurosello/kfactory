@@ -38,7 +38,7 @@ kfactory validate --hints
 ```
 
 Init and onboard use the same proposal. Init writes the whole starter definition
-(`factory.yaml`, `policy.yaml` and a complete file for every role its stages name) and
+(`factory.yaml`, `policy.yaml`, `issue-spec.md` and a complete file for every role its stages name) and
 requires a new .kfactory directory. From then on the repository owns those files: edit them
 directly, and no newer kfactory release changes them. The proposal excludes filtered, conditional, matrix,
 dynamic, dependent, reusable and ambiguous jobs. Review the detected job names against actual reported contexts, especially matrix jobs, reusable
@@ -46,6 +46,12 @@ workflows, conditional jobs and external providers. When no jobs are detected or
 exceeds the required-check limit, the starter's required checks stay. The router inspects the diff.
 Leave path and manifest lists unset unless the project requires an unconditional rule. See
 [the definition files](CONTRACT.md#13-the-definition-in-the-repository).
+
+On a terminal, init then asks if it should add a line to `AGENTS.md` that points agents at
+`.kfactory/issue-spec.md`, and if it should install the [kfactory Studio](../plugins/kfactory-studio/README.md)
+skills for the project or for your user. Answer ahead with `--agents-md=yes|no` and
+`--studio=project|user|no`. In a script without these flags init does neither and prints how. See
+the [CLI reference](cli.md#init).
 
 If the definition sets `features`, sub-issues open pull requests into a feature branch
 `kfactory/issue-<n>`. Every required check must run there too: `validate --hints` warns about

@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -22,10 +23,13 @@ type options struct {
 	issue                               int
 	apply, local, github, cluster, json bool
 	out                                 io.Writer
+	agentsMD, studio                    string // init's answers given as flags, "" to ask
+	in                                  io.Reader
+	terminal                            bool // in and out are a terminal, so init may ask
 }
 
 func Main(cmd string, args []string, out, errOut io.Writer) int {
-	o := options{out: out, root: "."}
+	o := options{out: out, root: ".", in: os.Stdin, terminal: isTerminal(os.Stdin) && isTerminal(out)}
 	f := o.flags(cmd, errOut)
 	if err := f.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -52,6 +56,12 @@ func Main(cmd string, args []string, out, errOut io.Writer) int {
 	}
 	if len(rest) > 0 {
 		o.root = rest[0]
+	}
+	if cmd == "init" {
+		if err := o.checkAnswers(); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 2
+		}
 	}
 	if cmd == "onboard" {
 		if err := o.checkModes(); err != nil {
@@ -94,7 +104,11 @@ func (o options) run(cmd string) error {
 }
 
 func (o options) command(name string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	return o.commandFor(30*time.Second, name, args...)
+}
+
+func (o options) commandFor(limit time.Duration, name string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	c := exec.CommandContext(ctx, name, args...)
 	c.Dir = o.root
@@ -133,6 +147,8 @@ func (o *options) flags(cmd string, errOut io.Writer) *flag.FlagSet {
 	}
 	switch cmd {
 	case "init":
+		f.StringVar(&o.agentsMD, "agents-md", "", "yes or no: point AGENTS.md at the issue spec (default: ask on a terminal)")
+		f.StringVar(&o.studio, "studio", "", "project, user or no: install the kfactory Studio skills (default: ask on a terminal)")
 	case "doctor":
 		f.BoolVar(&o.local, "local", false, "inspect local checkout (default)")
 		f.BoolVar(&o.github, "github", false, "inspect GitHub labels, checks and protection via gh")
