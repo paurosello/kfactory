@@ -5,7 +5,7 @@ run on one local cluster with no gate stage, three reviewers and a first-round s
 decision, and a later run of the unreleased main branch on the `kfactory-kagent` Harness
 with the gate, reviewer feedback up to the round limit, a hand-off and a tooling image.
 The controller tests simulate external services. The kwok test checks
-validation and dashboard output. Neither establishes live acceptance of a new release.
+validation and the dashboard's event feed. Neither establishes live acceptance of a new release.
 
 ## Live acceptance matrix
 

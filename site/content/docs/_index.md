@@ -42,7 +42,7 @@ issue goes to a person with the `kfactory:needs-human` label and a comment sayin
 | --- | --- |
 | `kfactory controller` | The reconciler. Reads the definition, creates Agents, sets commit statuses, writes the proof bundle and runs the merge step. |
 | `kfactory mcp-server` | The agents' tools and the author's write path. Verifies each session's identity and holds it to one issue. |
-| `kfactory` CLI | `validate`, `init`, `doctor`, `plan`, `explain`, `onboard`, `config resolve`, `llm` and a read-only terminal UI. |
+| `kfactory` CLI | `validate`, `init`, `doctor`, `plan`, `explain`, `onboard`, `config resolve`, `llm` and a read-only web dashboard (`web`). |
 | Helm chart `kfactory` | Installs one factory for one or more repositories into one namespace. |
 | Helm chart `kfactory-platform` | Registers many repositories as Argo CD Applications. |
 
@@ -67,6 +67,5 @@ All of it ships as one Go binary in one image.
 - ### Operate
   - [Controller and webhook](operations/controller)
   - [Web dashboard](operations/dashboard)
-  - [Terminal UI](operations/tui)
   - [Security](security)
 {{% /columns %}}

@@ -94,5 +94,5 @@ kfactory explain 42
 
 Plan uses files from the open PR for kfactory/issue-42. Explain estimates the
 current stage from issue labels and GitHub checks, including issues without an
-open PR. Check the TUI for actual Agent phases. The estimate can lag a new
+open PR. Check [`kfactory web`](cli.md#web) for actual Agent phases. The estimate can lag a new
 commit and does not verify the identity of check producers.

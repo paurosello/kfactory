@@ -13,8 +13,7 @@ kfactory web --kagent-url http://127.0.0.1:3000    # adds Agent and session link
 Open the printed address (by default `http://127.0.0.1:8080/`) and press Ctrl+C to stop. The
 flags, the permissions the viewer needs and the in-cluster mode are in the
 [command reference](../../docs/cli.md#web). To run the dashboard as a pod of the release, see
-[Dashboard](../../chart/kfactory/README.md#dashboard) in the chart's README. For a terminal view
-across all namespaces, with the definition's prompts, see [`kfactory tui`](../tui/README.md).
+[Dashboard](../../chart/kfactory/README.md#dashboard) in the chart's README.
 
 ## What it shows
 
@@ -93,6 +92,12 @@ commit hashes, issue and pull request numbers, the run status and the links. Pro
 errors, task IDs, annotations and the text of a failed read stay on the server. Issue titles
 are included only when the controller records them (`runs.includeTitles`).
 
+The controller keeps an Agent's last error in an annotation. To read it:
+
+```sh
+kubectl -n kfactory get agents.api.kagent.dev AGENT -o jsonpath='{.metadata.annotations.kfactory\.dev/last-error}'
+```
+
 Links to GitHub are built from the repository name and open in the viewer's browser, which
 handles sign-in there. The same holds for the kagent UI.
 
@@ -137,7 +142,7 @@ happened while the watch was disconnected are not in it.
 - The HTTP handler: the four paths, 404, 405, 403 for another host, and the event stream's
   content type and framing.
 
-`go test ./internal/tui/...` runs the read loop the server uses (`TestWatchCluster`) against a
+`go test ./internal/cluster/...` runs the read loop the server uses (`TestWatch`) against a
 stand-in HTTP API server: the list and watch requests with their selectors, Agent events, a
 missing run API and an expired watch.
 
@@ -145,5 +150,7 @@ missing run API and an expired watch.
 Role, the NetworkPolicy, the arguments, no Service, Ingress or gateway route, and no credentials.
 
 Not tested: the page itself. No test runs `app.js` in a browser, so the layout, the filters, the
-search, paging and reconnecting are unchecked by the suite. `scripts/e2e.sh` does not start
-`kfactory web`, so the command is not run against a real API server there.
+search, paging and reconnecting are unchecked by the suite.
+
+`scripts/e2e.sh` starts `kfactory web` against a throwaway API server and checks `/events`. It does
+not load the page.

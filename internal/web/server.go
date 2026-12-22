@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/paurosello/kfactory/internal/tui"
+	"github.com/paurosello/kfactory/internal/cluster"
 )
 
 //go:embed static
@@ -115,7 +115,7 @@ func Serve(ctx context.Context, listener net.Listener, opts Options) error {
 	f := new(feed)
 	d := dashboard{Context: opts.Context, Namespace: opts.Namespace, Status: "connecting", Repos: []repository{}, Events: []event{}}
 	f.publish(d)
-	go tui.WatchCluster(ctx, opts.Kubeconfig, opts.Context, opts.Namespace, func(s tui.Snapshot) {
+	go cluster.Watch(ctx, opts.Kubeconfig, opts.Context, opts.Namespace, func(s cluster.Snapshot) {
 		if s.Err != "" && d.Status != "stale" {
 			log.Printf("kfactory web: %s", s.Err)
 		}

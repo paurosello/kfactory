@@ -220,7 +220,7 @@ func (o options) reportPlan(d *definition.Definition, c policy.Classification, p
 			}
 			fmt.Fprintf(o.out, "%s: %s\n", name, s)
 		}
-		fmt.Fprintln(o.out, "Check missing CI names with kfactory doctor --github. Inspect Agent phases with kfactory tui.")
+		fmt.Fprintln(o.out, "Check missing CI names with kfactory doctor --github. Inspect Agent phases with kfactory web.")
 	}
 	return nil
 }

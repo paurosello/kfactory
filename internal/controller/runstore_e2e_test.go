@@ -75,5 +75,5 @@ func TestRunAPI(t *testing.T) {
 	if end.Name != start.Name || end.Status.Phase != "Merged" || end.Status.CompletedAt == "" || len(w.agents) != 0 {
 		t.Fatalf("after cleanup: %+v", end.Status)
 	}
-	// Keep the terminal summary for the TUI smoke test.
+	// The record of the finished run stays.
 }

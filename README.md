@@ -216,7 +216,7 @@ issue with a small, verifiable request.
 2. **Follow the draft PR** on `kfactory/issue-<number>`. Run [`kfactory web`](docs/cli.md#web) and
    open `http://127.0.0.1:8080/` to follow the agents live. Add `--kagent-url` with your
    kagent UI base URL for session links. Open **Runs** for retained history, including
-   merged PRs. Both the dashboard and `kfactory tui --view runs` read Kubernetes only.
+   merged PRs. The dashboard reads Kubernetes only.
    Use `kubectl -n kfactory get kfactoryruns` for a summary. See
    [run tracking and upgrades](chart/kfactory/README.md#run-history).
 3. **Review the result.** Inspect the diff, proof bundle and required checks on
@@ -236,7 +236,7 @@ Preview it with `cd site && hugo server` (needs Hugo extended).
 | Task | Guides |
 | --- | --- |
 | Configure a repository | [Onboarding and issue inspection](docs/ONBOARDING.md) · [Definition files](docs/CONTRACT.md#13-the-definition-in-the-repository) · [Setup skills](skills/README.md) |
-| Operate the controller | [Scheduling and recovery](docs/CONTROLLER.md) · [Web dashboard](internal/web/README.md) · [Terminal UI](internal/tui/README.md) |
+| Operate the controller | [Scheduling and recovery](docs/CONTROLLER.md) · [Web dashboard](internal/web/README.md) |
 | Manage multiple repositories | [Platform chart](chart/kfactory-platform/README.md) · [Shared AgentTemplates](chart/kfactory/README.md#platform-managed-agents) |
 | Review permissions and merge rules | [Security](SECURITY.md) · [Automatic merging](chart/kfactory/README.md#the-automatic-route) · [Configuration contract](docs/CONTRACT.md) |
 | Plan an upgrade | [Live test matrix and upgrade policy](docs/RELEASE-READINESS.md) · [Helm upgrades](chart/kfactory/README.md#upgrade-and-uninstall) |

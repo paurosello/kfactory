@@ -4,7 +4,7 @@
 #   scripts/release.sh v0.3.0
 #
 # Writes dist/kfactory_<os>_<arch>.tar.gz, each holding the kfactory binary, LICENSE,
-# THIRD_PARTY_NOTICES.txt and README.md. No windows build: the controller and the TUI are not tested there.
+# THIRD_PARTY_NOTICES.txt and README.md. No windows build: the controller is not tested there.
 # The image is built from the Dockerfile by the release workflow.
 set -euo pipefail
 

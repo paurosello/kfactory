@@ -10,13 +10,13 @@ Start with these three commands:
 ```sh
 kfactory doctor --local --github --cluster --repo example-org/orders --namespace kfactory
 kfactory explain <issue>
-kfactory tui
+kfactory web                  # open http://127.0.0.1:8080/
 ```
 
 `doctor` checks the checkout, GitHub (labels, branch protection, checks on a recent pull
 request) and the cluster (replicas, App IDs, definition ConfigMap, gateway and MCP bindings).
 It cannot verify App permissions, model access or network connectivity. `explain` estimates
-the current stage from labels and checks; the TUI shows the actual Agent phases.
+the current stage from labels and checks; `web` shows the actual Agent phases, not their errors.
 
 For the [web dashboard](../../reference/cli#web), check the namespace and verify that
 your Kubernetes identity can watch Agents as well as list them. If session links are absent,
@@ -94,4 +94,3 @@ once the service answers. See [Outages](../controller#outages).
 | `validate` | valid | invalid, or no `factory.yaml` | bad arguments |
 | `config resolve` | success | load or output error | bad arguments |
 | `doctor` | no errors (warnings allowed) | at least one error | bad arguments |
-| `tui --once` | frame printed | failed read, unknown context or repo | bad flags |
