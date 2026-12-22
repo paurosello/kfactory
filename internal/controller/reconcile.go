@@ -56,6 +56,9 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 		v.PR = &PRView{Number: pr.Number, State: pr.State, MergeSHA: pr.MergeSHA, Merged: pr.MergedAt != nil && *pr.MergedAt != "", Draft: pr.Draft,
 			Head: head, Base: pr.Base.Ref, Labels: prLabels, NodeID: pr.NodeID, HTMLURL: pr.HTMLURL, Title: pr.Title,
 			FeatureHead: writepath.FeatureHead(pr.Body)}
+		if pr.User != nil {
+			v.PR.Opener = pr.User.Login
+		}
 		if v.Parent != nil && !v.Parent.Final {
 			return v, fmt.Errorf("pull request #%d appeared while the sub-issues were read", pr.Number)
 		}
@@ -184,7 +187,8 @@ func (c *Controller) readOrigin(v *View, pr *ghPull) error {
 	switch {
 	case len(v.Parent.Plan.Remaining) > 0:
 		v.ByPerson = "a person merges it: the sub-issues " + hashes(v.Parent.Plan.Remaining) + " are not in it"
-	case v.PR.FeatureHead == "":
+	// Anyone who can edit the text can write the marker, so it does not say who opened the pull request.
+	case v.PR.FeatureHead == "" || c.logins["author"] == "" || v.PR.Opener != c.logins["author"]:
 		v.ByPerson = "a person merges it: the factory did not open it, so sub-issues may be missing"
 	}
 	return nil

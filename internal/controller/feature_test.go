@@ -930,6 +930,29 @@ func TestFeaturePullPointedElsewhere(t *testing.T) {
 	}
 }
 
+// A sub-issue is moved to another parent while its pull request into the first one's branch is open.
+func TestFeatureSubIssueMoved(t *testing.T) {
+	h := featureOn(t, 1, "low")
+	w := h.world
+	first := w.newIssue("P", "", "")
+	a := w.newSub(first, "A")
+	w.newSub(first, "B", a)
+	w.hold = func(agent, _ string) bool { return strings.HasPrefix(agent, "acceptance-tester-") }
+	h.pollUntil(func() bool { return len(w.turns("acceptance-tester")) == 1 }, 15)
+	second := w.newIssue("Q", "", "")
+	w.subs[first], w.subs[second] = w.subs[first][1:], []int{a}
+	w.release(true)
+	h.poll(30, 15)
+	pr := w.prForIssue(a)
+	if pr.MergedAt != nil || pr.Base.Ref != issueBranch(first) {
+		t.Fatalf("merged into %s: %s", pr.Base.Ref, h.tail(5))
+	}
+	why := fmt.Sprintf("it is a sub-issue of #%d now, but its pull request goes into %s", second, issueBranch(first))
+	if !w.hasLabel(a, "kfactory:needs-human") || len(w.commentsWhere(pr.Number, strings.Contains, why)) != 1 {
+		t.Errorf("nobody was told why, or more than once: %s", h.tail(5))
+	}
+}
+
 // The Agents, the links and the feature branch may all be gone when a sub-issue's pull request reaches the
 // default branch, and it may be a second pull request from the same head, or have come back to its base.
 func TestFeaturePullElsewhereWithoutATrace(t *testing.T) {
@@ -995,7 +1018,8 @@ func TestFeaturePullElsewhereWithoutATrace(t *testing.T) {
 // The feature branch's pull request is known by what was merged into the branch and by the comment on
 // the parent. Opened by hand, or with its text changed, a person merges it at the class of all that is in it.
 func TestFeaturePullOpenedByHand(t *testing.T) {
-	for _, mode := range []string{"linked", "features off", "unlinked", "text changed", "sub-issue added", "nothing merged", "linked elsewhere"} {
+	for _, mode := range []string{"linked", "features off", "unlinked", "text changed", "sub-issue added", "nothing merged", "linked elsewhere",
+		"with the marker", "with the marker, opener unknown"} {
 		t.Run(mode, func(t *testing.T) {
 			h := featureOn(t, 1, "low")
 			w := h.world
@@ -1021,6 +1045,21 @@ func TestFeaturePullOpenedByHand(t *testing.T) {
 					w.newSub(parent, "C")
 				}
 				w.release(true)
+			case "with the marker", "with the marker, opener unknown":
+				want = "ready: low, human"
+				opener := fUser{"alice", "User"}
+				if mode != "with the marker" {
+					opener = fUser{}
+				}
+				w.githubHook = func(method, p string, _ url.Values, body map[string]any, _ string) (int, any, bool) {
+					if method == "POST" && strings.HasSuffix(p, "/pulls") && w.prForIssue(parent) == nil {
+						pr := w.openPull(body) // a person is first, with the same text
+						pr.User = opener
+						return 422, map[string]any{"message": "A pull request already exists"}, true
+					}
+					return 0, nil, false
+				}
+				h.pollUntil(func() bool { return w.prForIssue(parent) != nil }, 15)
 			default:
 				w.routes[a] = "class=sensitive"
 				done := func() bool { return w.closed(a) }

@@ -58,6 +58,7 @@ type ghPull struct {
 	Title              string    `json:"title"`
 	Body               string    `json:"body"`
 	State              string    `json:"state"`
+	User               *ghUser   `json:"user"`
 	MergeSHA           string    `json:"merge_commit_sha"`
 	MergedAt           *string   `json:"merged_at"`
 	Draft              bool      `json:"draft"`

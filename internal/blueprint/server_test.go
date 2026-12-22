@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -26,11 +27,17 @@ type session struct {
 // start runs `blueprint open` as the assistant does, with a fake gh and no browser.
 func start(t *testing.T, f *fakeGH, path string) *session {
 	t.Helper()
+	return startIn(t, f, path, t.TempDir())
+}
+
+// startIn is start with a checkout.
+func startIn(t *testing.T, f *fakeGH, path, root string) *session {
+	t.Helper()
 	ctx, stop := context.WithCancel(context.Background())
 	s := &session{t: t, exit: make(chan int, 1), stop: stop}
 	opened := make(chan string, 1)
 	o := &options{out: &s.out, errOut: &s.err, run: f.run, browse: func(u string) error { opened <- u; return nil }}
-	go func() { s.exit <- o.main(ctx, []string{"open", "--root", t.TempDir(), path}) }()
+	go func() { s.exit <- o.main(ctx, []string{"open", "--root", root, path}) }()
 	t.Cleanup(stop)
 	select {
 	case s.url = <-opened:
@@ -110,10 +117,10 @@ func TestOpenSends(t *testing.T) {
 	s := start(t, f, path)
 	_, page := s.do("GET", s.url, "", nil)
 	hash := load(t, path).Hash()
-	if !strings.Contains(page, `data-hash="`+hash+`"`) {
+	if !strings.Contains(page, `data-hash="`+hash+`" data-label="kfactory"`) {
 		t.Fatal("the page does not name its content")
 	}
-	send := `{"hash":"` + hash + `"}`
+	send := `{"hash":"` + hash + `","label":"kfactory"}`
 
 	// The file changes after the page was loaded.
 	_ = os.WriteFile(path, []byte(strings.Replace(plan, "A button.", "Two buttons.", 1)), 0644)
@@ -140,12 +147,40 @@ func TestOpenSends(t *testing.T) {
 }
 
 // Closing the page after a send that stopped must not claim that nothing was sent.
+// The definition changes, or another branch is checked out, while the page is open.
+func TestOpenSendsTheLabelItShowed(t *testing.T) {
+	f, path := newFake(t), write(t, plan)
+	root := repository(t, "https://github.com/example-org/shop.git", nil)
+	s := startIn(t, f, path, root)
+	file := filepath.Join(root, ".kfactory", "factory.yaml")
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(strings.Replace(string(raw), "trigger: kfactory", "trigger: build-me", 1)), 0644); err != nil {
+		t.Fatal(err)
+	}
+	hash := load(t, path).Hash()
+	for _, body := range []string{`{"hash":"` + hash + `","label":"kfactory"}`, `{"hash":"` + hash + `"}`} {
+		if code, text := s.post("send", body); code != 409 || !strings.Contains(text, "trigger label") || !strings.Contains(text, "Reload") || f.count != 0 {
+			t.Fatalf("%s: %d %s, %d requests", body, code, text, f.count)
+		}
+	}
+	if _, page := s.do("GET", s.url, "", nil); !strings.Contains(page, `data-label="build-me"`) {
+		t.Error("a reload does not show the new label")
+	}
+	if code, text := s.post("send", `{"hash":"`+hash+`","label":"build-me"}`); code != 200 {
+		t.Fatalf("%d %s", code, text)
+	}
+	s.finish()
+}
+
 func TestOpenClosedAfterAPartialSend(t *testing.T) {
 	for _, answer := range []string{"close", "changes"} {
 		f, path := newFake(t), write(t, plan)
 		s := start(t, f, path)
 		f.failAt = 5
-		if code, _ := s.post("send", `{"hash":"`+load(t, path).Hash()+`"}`); code != 409 {
+		if code, _ := s.post("send", `{"hash":"`+load(t, path).Hash()+`","label":"kfactory"}`); code != 409 {
 			t.Fatal(code)
 		}
 		if _, page := s.do("GET", s.url, "", nil); !strings.Contains(page, "may be on GitHub already") {
@@ -169,7 +204,7 @@ func TestOpenRefusesStrangers(t *testing.T) {
 	f, path := newFake(t), write(t, single)
 	s := start(t, f, path)
 	good := map[string]string{"Origin": s.origin(), "Content-Type": "application/json"}
-	body := `{"hash":"` + load(t, path).Hash() + `"}`
+	body := `{"hash":"` + load(t, path).Hash() + `","label":"kfactory"}`
 	with := func(k, v string) map[string]string {
 		h := map[string]string{k: v}
 		for key, val := range good {

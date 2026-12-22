@@ -52,7 +52,7 @@ $('changes').addEventListener('submit', async e => {
 $('send').addEventListener('click', async () => {
   $('changes').hidden = true
   say('Creating the issues…')
-  const answer = await post('send', {hash: document.body.dataset.hash})
+  const answer = await post('send', {hash: document.body.dataset.hash, label: document.body.dataset.label})
   if (!answer) return
   const box = say('Sent. The factory takes over from here.')
   const list = document.createElement('ul')

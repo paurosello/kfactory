@@ -297,8 +297,8 @@ when `open` is stopped without one, and 2 for wrong usage. `checked` prints `che
 that some issues may exist already.
 
 The server listens on 127.0.0.1 only. Its address holds a random token, and it refuses requests with
-another host name or from another site. Send is refused when the file changed since the page was
-loaded. Do not share the address while the page is open: whoever can reach it can send the blueprint.
+another host name or from another site. Send is refused when the file or the
+trigger label in the checkout changed since the page was loaded. Do not share the address while the page is open: whoever can reach it can send the blueprint.
 
 ### Sending
 

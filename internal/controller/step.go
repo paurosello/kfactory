@@ -47,6 +47,8 @@ type PRView struct {
 	Title              string
 	// FeatureHead is the head the feature branch had when this, its own pull request, was opened.
 	FeatureHead string
+	// Opener is the login of who opened it.
+	Opener string
 }
 
 // StatusView is the latest commit status (or check run) of one context on the head.
@@ -249,6 +251,10 @@ func nextStep(v View) Step {
 	}
 	if !slices.Contains(labels, names.Trigger) {
 		return waitAt("", "TriggerRemoved", fmt.Sprintf("no %s label", names.Trigger))
+	}
+	if pr != nil && v.Sub != nil && !v.Sub.into(pr) && featureBranchRE.MatchString(pr.Base) {
+		// The sub-issue was moved to another parent after its pull request was opened.
+		return Step{Action: actionHandOff, Reason: fmt.Sprintf("it is a sub-issue of #%d now, but its pull request goes into %s instead of %s", v.Sub.Parent, pr.Base, v.Sub.Base)}
 	}
 	if v.Parent != nil && pr == nil && v.Parent.Plan.Invalid != "" {
 		return Step{Action: actionHandOff, Reason: v.Parent.Plan.Invalid}

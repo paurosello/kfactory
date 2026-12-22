@@ -112,6 +112,7 @@ type graphView struct {
 type pageData struct {
 	Repository string
 	Hash       string
+	Label      string
 	Check      Check
 	Heading    string
 	Items      []item
@@ -175,7 +176,7 @@ const (
 )
 
 func newPage(b *Blueprint, check Check, c checkout) pageData {
-	p := pageData{Repository: b.Repository, Hash: b.Hash(), Check: check, Warnings: c.Warnings, Footer: footer(b, c.Label)}
+	p := pageData{Repository: b.Repository, Hash: b.Hash(), Label: c.Label, Check: check, Warnings: c.Warnings, Footer: footer(b, c.Label)}
 	names := map[string]string{}
 	for n, i := range b.Issues {
 		names[i.ID] = letter(n, len(b.Issues))

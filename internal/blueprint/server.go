@@ -26,6 +26,8 @@ type outcome struct {
 	Sent []Sent // or sent
 }
 
+var errLabel = errors.New("the trigger label in the checkout changed since the page was loaded: look at it again before you send")
+
 // preview serves one blueprint to one person: on the loopback address, below a random path.
 type preview struct {
 	path  string
@@ -102,7 +104,7 @@ func (p *preview) answer(w http.ResponseWriter, r *http.Request, action string) 
 		_ = json.NewEncoder(w).Encode(v)
 	}
 	refuse := func(status int, text string) { reply(status, map[string]string{"error": text}) }
-	var in struct{ Note, Hash string }
+	var in struct{ Note, Hash, Label string }
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {
 		refuse(http.StatusBadRequest, "unreadable request")
 		return
@@ -133,13 +135,16 @@ func (p *preview) answer(w http.ResponseWriter, r *http.Request, action string) 
 		if err == nil && (in.Hash == "" || in.Hash != b.Hash()) {
 			err = errChanged
 		}
+		if err == nil && in.Label != p.info(b).Label {
+			err = errLabel
+		}
 		if err == nil {
 			// Closing the tab must not stop a send halfway.
-			o.Sent, err = p.send(context.WithoutCancel(r.Context()), b, in.Hash, p.info(b).Label)
+			o.Sent, err = p.send(context.WithoutCancel(r.Context()), b, in.Hash, in.Label)
 		}
 		if err != nil {
 			text := err.Error()
-			if errors.Is(err, errChanged) {
+			if errors.Is(err, errChanged) || errors.Is(err, errLabel) {
 				text += ". Reload this page."
 			}
 			refuse(http.StatusConflict, text)

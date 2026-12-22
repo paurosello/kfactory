@@ -391,7 +391,8 @@ differences:
    none.
 3. A sub-issue is merged by `merge.decide_feature` (section 9). GitHub closes issues only from the
    default branch, so the controller closes it as completed and deletes its Agents.
-4. A sub-issue with a person stops only what is blocked by it. The parent gets one comment. Reviews
+4. A sub-issue moved to another parent while its pull request is open goes to a person: the pull request
+   still goes into the first parent's branch. A sub-issue with a person stops only what is blocked by it. The parent gets one comment. Reviews
    are requested from the person who labelled the parent.
 5. Before the route of each head of the feature's pull request, the default branch is merged in when
    the head is behind it, or a conflict round starts. After the reviews a conflict starts a round
@@ -411,7 +412,8 @@ from GitHub's pull requests, events and comments, not from links, labels, Agents
   changed one. A new commit does not lift this. The base is read again right before every merge.
 - **All that is in it.** If pull requests from other `kfactory/issue-<n>` branches were merged into the
   branch, or the issue carries the comment below, it is a feature's pull request and has the class of difference 6. A person merges it when the
-  factory did not open it or a linked sub-issue is not done.
+  factory did not open it or a linked sub-issue is not done. The factory opened it when its creator is
+  the author App and its text has the marker: the marker alone can be written by anyone.
 
 If one of these cannot be read, the step fails and is tried again.
 
