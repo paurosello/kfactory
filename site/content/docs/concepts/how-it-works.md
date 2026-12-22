@@ -99,8 +99,7 @@ carries the trailer `Kfactory-Round: <n>`. The issue goes to a person, with the
 
 An issue can be too large for one pull request. When feature branches are switched on in the
 install and in the [definition](../../configuration/definition), a labelled issue with GitHub sub-issues
-is built one pull request per sub-issue. This has been tested against a simulated GitHub, not yet on a
-real repository.
+is built one pull request per sub-issue.
 
 ```mermaid
 flowchart LR

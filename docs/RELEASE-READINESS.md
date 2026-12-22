@@ -1,19 +1,11 @@
-# Release evidence and upgrades
-
-The [chart test history](../chart/kfactory/README.md#test-status) records a Go 0.2.0
-run on one local cluster with no gate stage, three reviewers and a first-round shadow
-decision, and a later run of the unreleased main branch on the `kfactory-kagent` Harness
-with the gate, reviewer feedback up to the round limit, a hand-off and a tooling image.
-The controller tests simulate external services. The kwok test checks
-validation and the dashboard's event feed. Neither establishes live acceptance of a new release.
+# Release checks and upgrades
 
 ## Live acceptance matrix
 
 Use a disposable repository and isolated cluster. Record the candidate commit, chart
 version, image digest, Kubernetes and Helm versions, kagent revision and CRDs,
 Substrate and gateway versions, model name and definition commit with each run.
-Keep any evidence private and record only sanitized outcomes here. Every row below
-awaits a live candidate run.
+Keep evidence private and share only sanitized outcomes.
 
 | Scenario | Evidence required |
 |---|---|
@@ -25,9 +17,11 @@ awaits a live candidate run.
 | Concurrent issues | Two labelled issues keep separate branches, sessions, reviews and proof bundles. |
 | Webhook | Signed events wake reconciliation, duplicate events do not repeat work and resync recovers a missed delivery. |
 | Security patch | An eligible dependency fix passes the advisory check. Missing evidence sends the change to a person. |
+| Studio | Send a blueprint, resume after an interruption and verify one issue per entry, with the parent labelled last. |
+| Feature branches | Build sub-issues in dependency order and verify the final PR respects the highest class. |
 | Automatic merge | In a dedicated opt-in run, verify branch protection, App approval and merge of the reviewed head. A changed head or refusal must prevent that merge. |
 
-Keep webhook mode, security patch automation and automatic merges experimental
+Keep feature branches, webhook mode, security patch automation and automatic merges experimental
 until verified independently. Keep automatic merging disabled in the default install.
 
 ## Upgrading before 1.0

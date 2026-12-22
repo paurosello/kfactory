@@ -52,8 +52,7 @@ var harnessResource = schema.GroupVersionResource{Group: "api.kagent.dev", Versi
 const kubeTimeout = 30 * time.Second
 
 // kubeClient is Kube over client-go: the typed client for Secrets and ConfigMaps, the dynamic
-// client for Agents. Not run against a cluster; the request shapes (merge patches, create on a
-// 404 or patch on a 409) are checked against an httptest server (kube_test.go).
+// client for Agents.
 type kubeClient struct {
 	parent  context.Context
 	ns      string

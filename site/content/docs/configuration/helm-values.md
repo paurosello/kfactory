@@ -148,7 +148,7 @@ stepModels:
 - Changes apply to Agents created after the upgrade.
 
 > [!WARNING]
-> The codex harness is rendered and unit-tested only: no step has run on it on a cluster yet.
+> Treat the Codex Harness as experimental. Verify each step in a disposable repository.
 > Step models, the kagent harness and tooling images for the `kagent` runtime have run on one
 > local cluster; see [Project status](../../status).
 

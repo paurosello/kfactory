@@ -1,7 +1,6 @@
 # kfactory build contract
 
-Everything two parts of kfactory must agree on. This file stands alone: the design documents it
-was written from are not part of this repository. What has run on a cluster is in the chart README's Test status.
+Everything two parts of kfactory must agree on.
 
 ## Onboarding and platform interfaces
 
@@ -355,7 +354,7 @@ empty). When a class would merge automatically but is not listed, the `kfactory/
 ### Feature branches
 
 Active only with `KFACTORY_FEATURES_ENABLED` and `features` in the definition. Without either, no
-sub-issue is read and nothing below applies. Tested against an in-memory GitHub only.
+sub-issue is read and nothing below applies.
 
 A person labels the parent. A labelled issue with sub-issues is a feature when a sub-issue is open
 or `kfactory/issue-<parent>` was started or merged into. It is an ordinary issue when its own author

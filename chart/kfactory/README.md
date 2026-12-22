@@ -12,8 +12,7 @@ reviewers are the acceptance tester and a security reviewer.
 
 Written for the stack in the build contract: kagent OSS `main` with the workspace `depth` change,
 Agent Substrate OSS `v1.1.0-alpha2`, agentgateway OSS, the `claude` harness, API group
-`api.kagent.dev/v1alpha3`. The chart runs the Go binary `kfactory` from one image; that binary and
-image took one issue end to end on one local cluster. See [Test status](#test-status).
+`api.kagent.dev/v1alpha3`. The chart runs the Go binary `kfactory` from one image.
 
 ## What it installs
 
@@ -118,8 +117,6 @@ stepModels:
 - An entry with `harness: claude` (or none) changes only the model: the step keeps its Harness,
   so the acceptance tester keeps `acceptanceTesterHarness`. An entry with `codex` or `kagent` also replaces the
   Harness, `acceptanceTesterHarness` included, since that Harness runs the entry's model.
-- The kagent Harness has run every step on a local cluster; the codex Harness is rendered and
-  unit-tested only (see [Test status](#test-status)).
 - The controller reads the steps from `KFACTORY_STEP_MODELS`; a change applies to Agents
   created after the upgrade.
 
@@ -235,31 +232,13 @@ Dockerfile and the format.
 
 ## The definition
 
-What the factory does is read from the watched repository; what it may do stays in this install.
+Each repository owns its [definition](../../docs/CONTRACT.md#13-the-definition-in-the-repository).
+Run `kfactory init` once and commit `.kfactory/`. The controller reads only the default branch.
+Changes to `.kfactory/**` always require a person. Without `.kfactory/factory.yaml` the controller
+starts no issues. Chart upgrades leave the repository files alone.
 
-| In the repository (`.kfactory/` on the default branch) | In the install (values and code) |
-|---|---|
-| `factory.yaml`: the labels (trigger, needs-info, ready, needs-human), the required CI contexts, the round limit and the checks timeout, the stages (`gate`, `author`, `route`, `checks`, `review`, `decide`; `author`, `checks` and `decide` are required, `review` lists 0 to 6 reviewers), the optional tooling images, how many sub-issues of a feature run at once (`features.parallel`) | Which token each kind of role gets (the gateway routes and the RemoteMCPServers); which image repositories may supply tooling images (`tooling.allowedImages`) |
-| `policy.yaml`: the route policy (protected and sensitive paths, dependency manifests, the `low` class limits) | The write path's checks and the merge step |
-| `roles/<name>.yaml`: one file per role named in the stages: its kind (`gate`, `author`, `router` or `reviewer`), description, model (`default` or `security`), whether its findings count as security findings, and its prompt | `merge.autoClasses`, `features.enabled`, attempts, turn and ready timeouts, the poll interval, polling or webhook, the models and the model of each step (`stepModels`) |
-
-The format and its limits are in section 13 of the build contract. `.kfactory/**` is always a
-protected path, whatever `policy.yaml` says, so a change to the definition always goes to a person.
-
-**Read from the default branch only.** The controller reads `.kfactory/` at the head of the default
-branch once per pass (cached by that commit), never from a pull request's head: an author could
-otherwise rewrite its own reviewers. A change to the definition takes effect once it is merged.
-
-**Every repository has its own definition.** A repository without `.kfactory/factory.yaml` is
-not run: the controller sets `kfactory/definition` to `failure` with a message pointing to
-`kfactory init`, and starts no issue. There is no definition built into the binary to fall back
-to. `kfactory init` writes the starter once: `factory.yaml` (the spec gate, author, router,
-acceptance tester and security stages, the labels `kfactory`, `kfactory:needs-info`,
-`kfactory:ready` and `kfactory:needs-human`, required checks `ci` and
-`security-scan` or the detected job names, three rounds and a checks
-timeout of 1800 seconds), `policy.yaml` and one complete file under `roles/` for every
-role the stages name. From then on the repository owns those files; upgrading kfactory never
-changes them.
+The repository chooses its roles, checks, labels, policy and limits. Operators control credentials,
+model bindings, allowed tooling images, feature branches and automatic merge classes.
 
 **Checking the files in CI.** The same image checks a repository's `.kfactory/` with the
 controller's own loader, so a broken definition can fail a pull request before it merges:
@@ -593,8 +572,7 @@ What the switch lets the controller do by itself, even with `merge.autoClasses: 
   merges it unless the class is in `merge.autoClasses`.
 
 The Apps need no permission beyond [those they have](#before-you-install): sub-issues and
-dependencies are read and written with Issues, branches and merges with Contents. This is read from
-GitHub's published API description and was not tested on GitHub. Branch protection that matches
+dependencies are read and written with Issues, branches and merges with Contents. Branch protection that matches
 every branch may refuse the merges into the feature branch, and CI that runs only for pull requests
 to the default branch does not report on a sub-issue's pull request, so its required checks never
 arrive.
@@ -604,169 +582,26 @@ arrive.
 
 ## Webhook instead of polling
 
-By default the controller asks GitHub every `controller.pollSeconds` (15) whether anything
-changed. With `controller.webhook.enabled: true` GitHub tells it: a webhook delivery starts a pass
-within seconds, and the controller reads GitHub only when it has a reason to.
+The controller polls every `controller.pollSeconds` (15 by default). For faster response on
+quiet repositories, enable signed webhooks. Each delivery wakes a pass over all watched
+repositories. Keep the periodic resync to recover lost deliveries.
 
-When the controller reads GitHub in webhook mode (a full pass over the labelled issues):
+1. Generate a shared secret and store it under key `secret` in the `kfactory-webhook` Secret.
+   Keep the same value for GitHub. The chart never creates it.
+2. Set `controller.webhook.enabled: true` and upgrade the release. By default the controller
+   listens on port 8090 and resyncs every 300 seconds. A missing Secret prevents startup.
+3. Expose only `POST /webhook` via HTTPS to `kfactory-controller-webhook:8090`. Preserve
+   the body and `Content-Length`. Keep the internal `kfactory-gw` private.
+4. In each repository, add the HTTPS URL and shared secret under Settings → Webhooks.
+   Use JSON and SSL verification. Select Issues, Issue comments, Pull requests, Pull request
+   reviews, Pushes, Statuses and Check runs. For features add Sub issues and Issue dependencies.
+5. Check for HTTP 202 on the ping and a full pass in the controller logs. For HTTP 401 check
+   the secret and body. For 411 check that the proxy sends a content length.
 
-| Reason | Why a delivery does not cover it |
-|---|---|
-| A delivery arrived, and once more `controller.pollSeconds` later | GitHub's lists can be a moment behind the delivery |
-| The last pass took a step or met an error | Many steps only create or change an Agent in the cluster, so no delivery follows |
-| An Agent ended its turn, failed or was deleted | A failed Agent leaves nothing on GitHub; the next step has to be found |
-| The checks timeout of a pull request passed while no Agent was running | Nothing happens on GitHub when a check never reports |
-| `controller.webhook.resyncSeconds` (300) passed since the last full pass | A delivery was lost. Set `0` to switch this off |
-
-Between those, while an Agent is starting, in a turn or waiting for a retry, the controller looks
-at its Agents every `controller.pollSeconds`, on Kubernetes and kagent only. A turn that runs for
-half an hour costs no GitHub request until it ends. With no Agent unfinished and no reason above,
-the controller waits for a delivery.
-
-The controller also checks App access when refreshing installation tokens and checks for a
-turn's effect before the turn is sent or retried and when it ends. A repository skipped during token refresh
-schedules a [retry](#several-repositories-in-one-install) even when resync is disabled.
-
-What changes and what does not:
-
-- A delivery only says "look now". The controller checks its signature and never reads its
-  payload; the pass that follows reads GitHub exactly as a poll does. State still lives on GitHub
-  and on the Agents only.
-- The webhook is the repository's, so other people's pushes, pull requests and CI runs send
-  deliveries too, and the controller cannot tell them apart without reading them. Each starts a
-  pass over the labelled issues; passes started this way begin at least 5 seconds apart, and one
-  more follows after `controller.pollSeconds`. On a repository with constant activity that can
-  be more full passes than polling makes, not fewer. The lists a pass reads are conditional
-  requests, which GitHub does not count against the rate limit while they are unchanged.
-- GitHub does not send a failed delivery again by itself, and the controller is one pod that
-  restarts on an upgrade (it makes a full pass when it starts). The resync is what picks up a
-  delivery lost at any other time. With `resyncSeconds: 0` there is none: a change whose delivery
-  was lost is seen at the next full pass for any other reason, which on a quiet repository means
-  the next delivery. Use `0` only if you watch the webhook's Recent Deliveries for failures.
-
-Polling needs no way in from GitHub. The webhook does: GitHub must be able to reach the cluster
-over HTTPS. If it cannot, stay with polling.
-
-### Set it up
-
-1. **Make a shared secret** and store it in the namespace. The chart never creates it.
-
-   ```sh
-   openssl rand -hex 32 > webhook-secret.txt
-   kubectl -n kfactory create secret generic kfactory-webhook --from-file=secret=webhook-secret.txt
-   ```
-
-   Keep the file until step 4, then delete it. The controller ignores the newline at its end.
-
-2. **Switch the mode on** in your values and upgrade:
-
-   ```yaml
-   controller:
-     webhook:
-       enabled: true
-       # defaults, change them only if you need to:
-       # port: 8090
-       # secret: {name: kfactory-webhook, key: secret}
-       # resyncSeconds: 300    # 0: never read GitHub without a reason
-   ```
-
-   ```sh
-   helm upgrade kfactory ./kfactory -n kfactory -f my-values.yaml
-   ```
-
-   The controller restarts, listens on `POST /webhook`, and the chart adds the ClusterIP Service
-   `kfactory-controller-webhook` (port 8090). Without the Secret the pod does not start (its
-   volume cannot be mounted); with an empty one the controller stops at once and its log says so.
-
-3. **Give GitHub a way in.** Publish `https://<your host>/webhook` and send it to the Service
-   `kfactory-controller-webhook`, port 8090, path `/webhook`, with whatever serves HTTPS for your
-   cluster. Whatever sits in front must pass the request body on unchanged, or the signature no
-   longer matches. With the Gateway API and an internet-facing Gateway of your own that accepts
-   routes from this namespace:
-
-   ```yaml
-   apiVersion: gateway.networking.k8s.io/v1
-   kind: HTTPRoute
-   metadata:
-     name: kfactory-webhook
-     namespace: kfactory
-   spec:
-     parentRefs:
-       - {name: <your public gateway>, namespace: <its namespace>, sectionName: <its HTTPS listener>}
-     hostnames: [<your host>]
-     rules:
-       - matches: [{path: {type: Exact, value: /webhook}, method: POST}]
-         backendRefs: [{name: kfactory-controller-webhook, port: 8090}]
-   ```
-
-   The request must reach the controller with a `Content-Length` header; a chunked body that
-   arrives as such is refused with `411`. A test tunnel made with `kubectl port-forward svc/...`
-   follows one pod and stops when the controller restarts (every upgrade), so start it again after
-   one.
-
-   Do not use the chart's own gateway `kfactory-gw` for this: it serves plain HTTP for the
-   sessions inside the cluster and is not meant to be reachable from outside. Publish only
-   `/webhook`. GitHub lists the addresses its deliveries come from under `hooks` in
-   `https://api.github.com/meta`, if you want to allow only those.
-
-4. **Add the webhook on GitHub**, in each watched repository under Settings, Webhooks, Add
-   webhook:
-
-   | Field | Value |
-   |---|---|
-   | Payload URL | `https://<your host>/webhook` |
-   | Content type | `application/json` |
-   | Secret | the content of `webhook-secret.txt` |
-   | SSL verification | enabled |
-   | Which events | "Let me select individual events", then the nine below |
-   | Active | checked |
-
-   | Event | What it tells the controller |
-   |---|---|
-   | Issues | An issue got or lost a label (the trigger, ready, needs-info, needs-human), or was closed |
-   | Issue comments | A person answered the gate's questions; the author declined a round (a comment on the pull request) |
-   | Sub issues | With [feature branches](#feature-branches): a sub-issue was added to or removed from its parent |
-   | Issue dependencies | With feature branches: a "blocked by" relation was added or removed |
-   | Pull requests | The author opened the pull request or pushed a new head; a label changed; it was merged or closed |
-   | Pull request reviews | A reviewer agent posted its review |
-   | Pushes | The default branch moved, so the definition is read again |
-   | Statuses | `kfactory/route`, the reviewers' `kfactory/<role>`, any required check that reports as a commit status |
-   | Check runs | The required checks that GitHub Actions jobs report |
-
-   An event you leave out is not lost, only late: the next full pass, at the latest the resync,
-   sees the change anyway. Without a resync, leave none out. A webhook that was set up before
-   feature branches existed lacks Sub issues and Issue dependencies: add them if you use feature
-   branches, or rely on the resync.
-
-5. **Check it.** GitHub sends a `ping` delivery when the webhook is saved. Under the webhook's
-   Recent Deliveries it should show the response `202`, and the controller's log shows it:
-
-   ```sh
-   kubectl -n kfactory logs deploy/kfactory-controller | grep -E 'started|webhook'
-   # ... watching OWNER/REPO on webhook deliveries (POST /webhook, port 8090), a resync every 300s; Agents are tended every 15s; ...
-   # ... webhook: delivery ping
-   # ... full pass (delivery) done in 1.8s
-   ```
-
-   Then label an issue: `webhook: delivery issues` is logged, then `full pass (delivery)`, and the
-   first step follows. In webhook mode every full pass is logged with what started it (`start`,
-   `delivery`, `follow-up`, `resync or time limit`) and how long it took. A pass reads each open
-   labelled issue in turn, so the step can take a few seconds more per open issue.
-
-   | Response in Recent Deliveries | Meaning |
-   |---|---|
-   | `202` | Accepted; a pass was started |
-   | `401` | The signature is missing or does not match: the secret on GitHub and the one in the Secret differ, or something in front changed the body |
-   | `503` | The controller has no secret: the Secret's key is empty |
-   | `404`, `405`, `501` | Not `POST /webhook` |
-   | `411` | No `Content-Length`: something in front passed the body on chunked |
-   | no response, or a timeout | GitHub does not reach the controller: check step 3, and that the controller pod is running |
-
-To change the secret, update the Secret and the webhook on GitHub; the controller reads the new
-value once the kubelet has refreshed the mounted file (usually within a minute or two), without
-a restart (deliveries in between answer `401` and are made
-up for by the next pass). To go back to polling, set `controller.webhook.enabled: false`, upgrade,
-and delete the webhook on GitHub.
+Rotate the Secret and the GitHub value together. The controller reloads the mounted file.
+To return to polling, disable the mode, upgrade and remove the GitHub webhooks.
+See the [webhook guide](../../site/content/docs/operations/controller.md#webhook-mode)
+for routing examples, delivery troubleshooting and resync behavior.
 
 ## Check that it works
 
@@ -801,99 +636,6 @@ token Secrets, `kfactory-definition`, the `kfactory-tools-` Harnesses and the Se
 created). To keep the namespace, also delete those Harnesses:
 `kubectl -n kfactory delete harnesses -l kfactory.dev/tooling-base`.
 
-## Test status
-
-**Feature branches have not run on a cluster or against GitHub.** Unit tests with stand-ins for
-GitHub, Kubernetes and kagent cover them, and the chart tests check the rendered switch.
-
-**The Go binary first ran on a cluster as 0.2.0.** With the Go binary and its image, one issue of the demo repository went from the trigger label to `kfactory/decision` on one local cluster (14 December 2026): a definition without a gate stage, three reviewers, class low, round 1, shadow merge. Not run in that run: the gate stage and its tools, a second round (feedback, decline, the conflict answer, the retry from the issue branch), webhook mode, the automatic merge and the security patch check; the gate stage and later rounds ran with the Go binary on 15 December 2026 (below).
-
-Not run on a cluster yet: a declined round and its hand-off comment, a
-retry from the issue branch, a definition without a router or without reviewers, a role renamed
-while its issue is in flight, the automatic merge itself and two issues at
-once. Any step on the `kfactory-codex`
-Harness has not run on a cluster: the chart test renders it and the controller tests check the
-Agents it produces. Webhook mode and an install with more than one repository ran on 21 December
-2026 (below); not run there: a resync that makes up for a lost delivery, duplicate deliveries, and
-two repositories whose issues share a number (the controller test runs one controller over two
-fake repositories that both have issue #1).
-On 15 December 2026 the unreleased main branch ran on one local kind cluster, with kagent built
-from its main branch with the workspace `depth` change. Every step ran on the `kfactory-kagent`
-Harness through `stepModels`, with a platform-owned OpenAI-compatible ModelConfig
-(`existingModelConfig`). Demo issues went through the gate (accept), author rounds with reviewer
-feedback up to the round limit and the hand-off, and the acceptance tester, security and docs reviewers.
-The last issue ran with `tooling.allowedImages` set and a `kagent` tooling image with Python. The
-controller created one `kfactory-tools-` Harness from `kfactory-kagent`. kagent accepted it
-(Agents Ready and Compatible), and Substrate ran every sandbox in the image. The author ran the
-test suite, and the acceptance tester ran the suite and its own probe at the head and the merge base, then
-passed. After a second round for the docs reviewer the issue reached `kfactory/decision` (class low,
-automatic, shadow merge). Not run: tooling images for the `claude` and `codex` runtimes, and a copy made from
-`existingHarness`.
-
-On 21 December 2026 chart 0.7.0 (main at 4953876) ran on one local cluster with
-`controller.webhook.enabled` and real GitHub deliveries, through a cloudflared quick tunnel in
-front of the Service. The `ping` and `issues` deliveries answered `202` within a second; unsigned
-and wrongly signed requests `401`; a chunked request through the tunnel `202` (the tunnel adds
-`Content-Length`). A rotated Secret was picked up in about 46 seconds without a restart: a
-redelivery under the old secret answered `401`, and `202` once the webhook on GitHub had the new
-one. One issue went from the trigger label through the gate, the author and the router to the
-hand-off (its CI never ran). The next step followed a delivery by 21 to 27 seconds, most of it the
-pass reading each open labelled issue in turn. The same install then watched two repositories of
-one owner, each with its own webhook: two issues labelled in the same second each got their gate
-within about 25 seconds and their pull request in their own repository, with every Agent and
-KFactoryRun on its own repository's key and both MCP server replicas serving both. A third listed
-repository that the Apps were not installed on was skipped with one log line per App, retried
-after five minutes, and the others were served throughout. When the cluster lost DNS for ten
-minutes, the controller kept the definition in force and recovered by itself.
-
-What is checked locally:
-
-- `internal/charttest` (`go test ./internal/charttest/...`, skipped without `helm`) renders the
-  chart with `helm template` and fake values (`internal/charttest/testdata/values.yaml`), runs
-  `helm lint`, and checks: both Deployments run `image.repository` with the appVersion as the
-  default tag (and `image.tag` and `image.pullPolicy` when set), with the arguments `controller`
-  and `mcp-server` and no `command`; a missing `image.repository` is refused with a message;
-  each Deployment sets exactly the environment variables its command reads (the list is in the
-  test); the only ConfigMap rendered is `kfactory-substrate-ca`; both containers are non-root with a read-only root file system; the MCP server's probe is TCP on
-  3000 and the controller has none; no AgentTemplate is rendered and the two RemoteMCPServers
-  carry the contract's names and audience; each route lists the tools the contract gives its
-  kinds; the RBAC rule by rule; neither `kfactory-definition` nor any Secret is rendered, and no
-  key or token value; the automatic classes default to empty; polling is the default, and
-  webhook mode adds the port, the secret mount and the Service, with no Secret and no RBAC change;
-  `github.repositories` is joined into `KFACTORY_REPOS`, and a list with two owners, a repeated
-  repository or a name without an owner is refused with a message; rendering without the cluster
-  needs `substrate.caBundle` or `substrate.allowPlaceholderCA`, and against a faked API server the
-  CA comes from the ClusterTrustBundle even with `allowPlaceholderCA`.
-  It also renders the step models (`testdata/step-models.yaml`), existing ModelConfigs
-  (`testdata/existing-models.yaml`), AgentTemplate bindings, `acceptanceTesterHarness`,
-  `tooling.allowedImages` and the network policies with [`values.example.yaml`](values.example.yaml),
-  runs `scripts/install.sh` against faked `helm` and `kubectl`, and renders the
-  [platform chart](../kfactory-platform/README.md) with its example values and without a CA.
-  It does not check the environment variables against the Go code itself.
-- Each Go package keeps its unit tests next to its code; `go test ./...` from the top of the
-  repository runs them all. This README vouches only for `internal/charttest`.
-- `kfactory validate` is what a repository's CI runs to check its `.kfactory/` files. The chart test
-  does not build or run the image, and the demo repository's CI step that
-  runs it has not run on GitHub.
-- `helm lint` and `helm template` pass.
-
-Unverified points (from the code's comments, this chart and the runs above):
-
-- That both workloads start and run as user 10001 from a read-only root file system with no
-  writable volume, and that the controller reads the App keys (mode 0440) through `fsGroup`.
-- Whether an approval by the merger App counts toward the required one (not run).
-- That the repository's Actions jobs report under the names in the definition's
-  `checks.required`; the run above saw `ci` and `security-scan` succeed on the head.
-- The GitHub App permissions above: GitHub's REST pages do not list them per call. The reviewer
-  App needs Issues: read (see the prerequisites). Reading a GitHub Actions job and its log with
-  the author App's Actions: read is tested against the in-memory GitHub only.
-- Branch protection on a private repository needs a paid plan or an organization.
-- Bare policy patterns such as `Dockerfile` and `CODEOWNERS` match at the repository root only.
-- Recovery after `kfactory/decision` publication has been tested with fake services only. The controller
-  resumes a pending review request. An interrupted automatic merge on a still-open pull
-  request goes to a person. A stop after kagent accepted a turn and before the Agent says
-  `TurnSent` can still send that turn again.
-
 ## Limits
 
 - The repositories of one install share one owner and one set of tokens (see
@@ -906,8 +648,7 @@ Unverified points (from the code's comments, this chart and the runs above):
 - A Failed Agent sends the issue to a person (the definition's `needsHuman` label); nothing
   restarts it.
 - A retried author session in round 1 starts again from the default branch head; in round 2 and
-  later it starts from the head of the issue branch `kfactory/issue-<n>`. The round 2 retry path
-  has not run on a cluster.
+  later it starts from the head of the issue branch `kfactory/issue-<n>`.
 - One definition per repository, read from its default branch; there is no per-issue or
   per-branch definition.
 - [Network isolation](#network-isolation) is opt-in. The chart cannot establish whether the
