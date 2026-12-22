@@ -24,7 +24,7 @@ type tool struct {
 }
 
 var tools = []tool{
-	{"get_issue", "The issue this session checks: title, body, author, labels, the fields of the issue\n    template, and its comments (the newest 50, each capped). A sub-issue\n    also has parent; a parent built from its sub-issues has sub_issues.",
+	{"get_issue", "The issue this session checks: title, body, author, labels, the fields of the issue\n    template, and its comments (the newest 50, each capped). issue_spec is the repository's own rules for\n    issues (null when it has none) and issue_spec_commit the commit they were read at. A sub-issue\n    also has parent; a parent built from its sub-issues has sub_issues.",
 		`{"properties":{},"title":"get_issueArguments","type":"object"}`,
 		nil, (*Server).getIssue},
 	{"ask", "The issue cannot be implemented as written: post your questions to its author as one comment.\n    The issue gets the factory's needs-info label and the factory waits for a reply. Call ask or accept\n    once per turn: a second call is refused.",

@@ -34,6 +34,7 @@ const (
 	aBase          = "kfactory.dev/merge-base"
 	aRound         = "kfactory.dev/round"
 	aTurnFor       = "kfactory.dev/turn-for"
+	aQueued        = "kfactory.dev/turn-queued"
 	aFeature       = "kfactory.dev/feature"
 	aFeatureBranch = "kfactory.dev/base" // a sub-issue's feature branch, which its change goes into
 )
@@ -61,6 +62,9 @@ type entry struct {
 	Parent int
 	// Feature: the issue is a parent whose change was put together from its sub-issues.
 	Feature bool
+	// EditedAt is when the current turn was queued, for a gate turn that answers an edit of the
+	// issue; zero for any other turn.
+	EditedAt time.Time
 }
 
 func ref(value string) (string, int, bool) {
@@ -105,6 +109,9 @@ func (s *Server) sessionOf(agent map[string]any) (string, *entry, bool) {
 		if n, err := strconv.Atoi(m[1]); err == nil && n != issue {
 			e.Parent = n
 		}
+	}
+	if kind == "gate" && strings.HasPrefix(wp.Str(notes[aTurnFor]), "edit-") {
+		e.EditedAt, _ = time.Parse(time.RFC3339, wp.Str(notes[aQueued])) // zero when unreadable: no edit turn
 	}
 	if r := wp.Str(notes[aRound]); roundRE.MatchString(r) {
 		n, _ := strconv.Atoi(r)

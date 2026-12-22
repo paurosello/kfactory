@@ -15,6 +15,7 @@ type factoryDef struct {
 	Security              map[string]bool
 	ProtectedPaths        []string
 	Policy                *policy.Policy
+	IssueSpec             string // "" when the repository has none
 }
 
 // loadDefinition parses and validates one repository's definition from the ConfigMap (definition.Loads).
@@ -37,5 +38,6 @@ func loadDefinition(text string) (*factoryDef, error) {
 		Review:         append([]string{}, d.Stages.Review...),
 		ProtectedPaths: append([]string{}, p.ProtectedPaths...),
 		Policy:         &p,
+		IssueSpec:      d.IssueSpec,
 	}, nil
 }

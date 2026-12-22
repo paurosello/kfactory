@@ -357,7 +357,7 @@ func TestAsk(t *testing.T) {
 	if out := h.ok("ask", "spec-gate", map[string]any{"questions": "Which page?"}); out["status"] != "asked" {
 		t.Fatal(out)
 	}
-	if !strings.HasSuffix(lastIssueComment(h, testIssue), "Which page?") {
+	if !strings.HasPrefix(lastIssueComment(h, testIssue), questionsHeading+"\n\nWhich page?\n\nChecked against the issue spec") {
 		t.Fatal(lastIssueComment(h, testIssue))
 	}
 	if !reflect.DeepEqual(h.gh.IssueLabels[testIssue], []string{"kfactory:needs-info"}) {
@@ -428,7 +428,7 @@ func TestAskAfterAPersonsNewerCommentIsAllowed(t *testing.T) {
 	h.ok("ask", "spec-gate", map[string]any{"questions": "Which page?"})
 	personReplies(h, "Some page.")
 	h.ok("ask", "spec-gate", map[string]any{"questions": "Which one exactly?"})
-	if !strings.HasSuffix(lastIssueComment(h, testIssue), "Which one exactly?") {
+	if !strings.Contains(lastIssueComment(h, testIssue), "Which one exactly?") {
 		t.Fatal(lastIssueComment(h, testIssue))
 	}
 }

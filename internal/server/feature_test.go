@@ -1,11 +1,12 @@
 package server
 
-// The base branch and context of sub-issues and their parent.
+// Issue specs, edited issues, and the base branch and context of sub-issues and their parent.
 
 import (
 	"strings"
 	"testing"
 
+	"github.com/paurosello/kfactory/internal/definition"
 	wp "github.com/paurosello/kfactory/internal/writepath"
 	fg "github.com/paurosello/kfactory/internal/writepath/fakegithub"
 )
@@ -39,6 +40,60 @@ func (h *harness) asFeature() {
 	h.issueRoute("7/sub_issues?per_page=100", []any{map[string]any{"number": 20, "title": "Store export jobs", "state": "closed",
 		"body": strings.Repeat("y", maxSubIssueBody+5)}})
 	h.note("kfactory.dev/feature", "true")
+}
+
+func TestIssueSpecReachesTheGateAndItsComments(t *testing.T) {
+	h := newHarness(t)
+	h.use(variant(t, func(d *definition.Definition) {
+		d.IssueSpec = "# Say why"
+		d.Source.Sha = "29a8345" + strings.Repeat("0", 33)
+	}))
+	out := h.ok("get_issue", "spec-gate", nil)
+	if out["issue_spec"] != "# Say why" || !strings.HasPrefix(out["issue_spec_commit"].(string), "29a8345000") {
+		t.Fatal(out)
+	}
+	h.ok("accept", "spec-gate", map[string]any{"summary": "A guide.", "acceptance_criteria": "- guide exists"})
+	want := "## Acceptance criteria\n\n- guide exists\n\n## Summary\n\nA guide.\n\nChecked against the issue spec at 29a8345."
+	if got := lastIssueComment(h, testIssue); got != want {
+		t.Fatalf("%q", got)
+	}
+
+	h = newHarness(t)
+	h.use(variant(t, func(d *definition.Definition) { d.IssueSpec = "" }))
+	out = h.ok("get_issue", "spec-gate", nil)
+	if spec, has := out["issue_spec"]; !has || spec != nil || out["issue_spec_commit"] != nil {
+		t.Fatal(out)
+	}
+	h.ok("ask", "spec-gate", map[string]any{"questions": "Why?"})
+	if got := lastIssueComment(h, testIssue); got != questionsHeading+"\n\nWhy?" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestAnEditedIssueOpensOneMoreGateDecision(t *testing.T) {
+	const before, queued, after = "2026-01-02T10:00:00Z", "2026-01-02T11:00:00Z", "2026-01-02T11:00:09Z"
+	h := newHarness(t)
+	h.gh.IssueComments[testIssue] = []map[string]any{{"id": 1, "user": map[string]any{"login": "kfactory-author[bot]"},
+		"created_at": before, "body": questionsHeading + "\n\nWhy?"}}
+	accept := map[string]any{"summary": "A guide.", "acceptance_criteria": "- guide exists"}
+	h.refusedWith("already posted", "accept", "spec-gate", "", accept)
+
+	// The server held the Agent as it was before this turn: ask and accept read it again.
+	h.note("kfactory.dev/turn-for", "edit-0123456789ab")
+	h.note("kfactory.dev/turn-queued", queued)
+	h.ok("accept", "spec-gate", accept)
+
+	// The same turn again (a retry, for example) finds its own decision.
+	comments := h.gh.IssueComments[testIssue]
+	comments[len(comments)-1]["created_at"] = after
+	h.refusedWith("already posted .its acceptance criteria.*edits the issue", "accept", "spec-gate", "", accept)
+	comments[len(comments)-1]["created_at"] = queued
+	h.refusedWith("already posted", "ask", "spec-gate", "", map[string]any{"questions": "Why?"})
+
+	// A turn for a comment is not widened by an old decision's age.
+	comments[len(comments)-1]["created_at"] = before
+	h.note("kfactory.dev/turn-for", "812")
+	h.refusedWith("already posted", "ask", "spec-gate", "", map[string]any{"questions": "Why?"})
 }
 
 func TestSubIssueWorksAgainstTheFeatureBranch(t *testing.T) {

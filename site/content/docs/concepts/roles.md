@@ -27,15 +27,26 @@ stages, or [add your own](../../configuration/role-files#adding-a-reviewer).
 
 | Role | Kind | Model | What it does |
 | --- | --- | --- | --- |
-| `spec-gate` | gate | default | Decides whether one issue is clear enough to build, and asks or accepts. |
+| `spec-gate` | gate | default | Decides whether one issue is clear enough to build and follows the [issue spec](../../configuration/definition#the-issue-spec), and asks or accepts. |
 | `author` | author | default | Implements one accepted issue, round by round, submitting each round as one commit. |
 | `acceptance-tester` | reviewer | default | Writes and runs independent tests of one pull request head and reports reproducible evidence. |
 | `security` | reviewer | security | Reviews one pull request head for security problems. `security: true`: its inline comments count as security findings and trigger a revision even on a passing review, up to the round limit. It also [verifies dependency fixes](../routing#the-security-patch-check). |
 | `router` | router | security | Reads patches and proposes the class for each head within the policy limits. |
 
+## The spec gate
+
+The gate reads the issue, the code and the repository's issue spec. When the issue breaks the spec or
+could mean two things, it asks and names the requirement behind each question. Otherwise it posts
+the acceptance criteria, which the author, the acceptance tester and you all work from. It decides
+again when a person replies or edits the issue. The issue spec is the only text it takes rules from; the issue and its comments are data it judges.
+
+For a sub-issue it judges that part with the parent as context. For a parent it judges the overall
+result, not the size of the work.
+
 ## The author
 
-The author never calls GitHub. It works in a checkout at `/data/workspace`, commits with
+The author builds what the acceptance criteria say. Where the issue's text differs, the criteria win,
+and implementation ideas in the issue are hints. It never calls GitHub. It works in a checkout at `/data/workspace`, commits with
 `git`, and runs a helper served by the MCP server:
 
 ```sh
