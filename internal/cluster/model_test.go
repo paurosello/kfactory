@@ -1,4 +1,4 @@
-package tui
+package cluster
 
 import (
 	"os"
@@ -10,7 +10,7 @@ import (
 // The tests in this file check the JSON-to-model code, against the
 // made-up fixture.
 
-func findAgent(t *testing.T, c Cluster, name string) Agent {
+func findAgent(t *testing.T, c State, name string) Agent {
 	t.Helper()
 	for _, a := range c.Agents {
 		if a.Name == name {
@@ -31,11 +31,11 @@ func TestAgentsGroupUnderTheRepositoryTheirAnnotationsName(t *testing.T) {
 		t.Fatalf("repos %v", names)
 	}
 	shop := c.Repos[0]
-	if !reflect.DeepEqual(shop.Installs, []string{"kfactory"}) || len(shop.Agents) != 6 {
+	if !reflect.DeepEqual(shop.installs, []string{"kfactory"}) || len(shop.Agents) != 6 {
 		t.Fatalf("shop %+v", shop)
 	}
 	// An install with no Agents yet is still a repository.
-	if len(c.Repos[1].Agents) != 0 || !reflect.DeepEqual(c.Repos[1].Installs, []string{"kfactory-site"}) {
+	if len(c.Repos[1].Agents) != 0 || !reflect.DeepEqual(c.Repos[1].installs, []string{"kfactory-site"}) {
 		t.Fatalf("site %+v", c.Repos[1])
 	}
 }
@@ -43,7 +43,7 @@ func TestAgentsGroupUnderTheRepositoryTheirAnnotationsName(t *testing.T) {
 func TestAnAgentWithOnlyARepoKeyTakesTheNameAnotherAgentGivesThatKey(t *testing.T) {
 	c := fixtureCluster()
 	bare := findAgent(t, c, "acceptance-tester-shop-16-8526fea")
-	if bare.Repo != "acme/shop" || bare.SessionID != "" {
+	if bare.Repo != "" || bare.SessionID != "" {
 		t.Fatalf("bare %+v", bare)
 	}
 	found := false
@@ -57,7 +57,7 @@ func TestAnAgentWithOnlyARepoKeyTakesTheNameAnotherAgentGivesThatKey(t *testing.
 
 func TestLabelsAndAnnotationsAreAllOptional(t *testing.T) {
 	a := parseAgent(obj{"metadata": obj{"name": "x", "namespace": "n"}})
-	if a.Name != "x" || a.Namespace != "n" || a.Kind != "" || a.Issue != nil || a.Ready != nil || a.Phase != "" {
+	if a.Name != "x" || a.Namespace != "n" || a.Kind != "" || a.Issue != nil || a.ModelConfig != "" || a.Phase != "" {
 		t.Fatalf("agent %+v", a)
 	}
 	c := build([]obj{{"metadata": obj{"name": "x", "namespace": "n"}}}, nil, nil)
@@ -66,44 +66,27 @@ func TestLabelsAndAnnotationsAreAllOptional(t *testing.T) {
 	}
 }
 
-func TestAnAgentReadsItsPhaseReadyConditionAndReferences(t *testing.T) {
+func TestAnAgentReadsItsPhaseErrorAndModel(t *testing.T) {
 	a := findAgent(t, fixtureCluster(), "author-shop-6")
 	if a.Issue == nil || *a.Issue != 6 || a.PR == nil || *a.PR != 7 {
 		t.Fatalf("issue %v pr %v", a.Issue, a.PR)
 	}
-	if a.Ready == nil || *a.Ready {
-		t.Fatalf("ready %v", a.Ready)
-	}
 	if a.Phase != "Failed" || !strings.Contains(a.LastError, "turn timed out") {
 		t.Fatalf("phase %q error %q", a.Phase, a.LastError)
 	}
-	if a.ModelConfig != "kfactory-model" || !reflect.DeepEqual(a.MCPServers, []string{"kfactory-author"}) {
-		t.Fatalf("model %q servers %v", a.ModelConfig, a.MCPServers)
+	if a.ModelConfig != "kfactory-model" {
+		t.Fatalf("model %q", a.ModelConfig)
 	}
 }
 
 func TestTheDefinitionComesFromTheInstallsNamespace(t *testing.T) {
 	c := fixtureCluster()
-	rd := c.Repos[0].Definition
-	if rd == nil || rd.Namespace != "kfactory" || rd.Definition == nil {
-		t.Fatalf("definition %+v", rd)
-	}
-	d := rd.Definition
-	if d.SourceKind != "repository" || d.Gate != "spec-gate" || d.Route != "router" {
-		t.Fatalf("source %q gate %q", d.SourceKind, d.Gate)
+	d := c.Repos[0].Definition
+	if d == nil || d.Gate != "spec-gate" || d.Author != "author" || d.Route != "router" {
+		t.Fatalf("definition %+v", d)
 	}
 	if !reflect.DeepEqual(d.Review, []string{"acceptance-tester", "security"}) {
 		t.Fatalf("review %v", d.Review)
-	}
-	if !d.Roles["security"].Security || d.Policy.Low.MaxLines == nil || *d.Policy.Low.MaxLines != 80 {
-		t.Fatalf("roles %+v low %+v", d.Roles["security"], d.Policy.Low)
-	}
-	if !reflect.DeepEqual(d.ChecksRequired, []string{"ci", "security-scan"}) {
-		t.Fatalf("checks %v", d.ChecksRequired)
-	}
-	// Labels come in key order.
-	if d.Labels[0].Key != "needsHuman" || d.Labels[len(d.Labels)-1].Key != "trigger" {
-		t.Fatalf("labels %v", d.Labels)
 	}
 	// No ConfigMap in the second install's namespace.
 	if c.Repos[1].Definition != nil {
@@ -111,11 +94,13 @@ func TestTheDefinitionComesFromTheInstallsNamespace(t *testing.T) {
 	}
 }
 
-func TestADefinitionThatIsNotJSONIsReportedNotDropped(t *testing.T) {
-	c := build(nil, fixtureDeployments(), []namespacedText{{"kfactory", "acme/shop", "nope"}})
-	for _, r := range c.Repos {
+func TestADefinitionThatIsNotJSONIsLeftOut(t *testing.T) {
+	if _, err := parseDefinition("nope"); err == nil || !strings.Contains(err.Error(), "not JSON") {
+		t.Fatalf("err %v", err)
+	}
+	for _, r := range build(nil, fixtureDeployments(), []namespacedText{{"kfactory", "acme/shop", "nope"}}).Repos {
 		if r.Name == "acme/shop" {
-			if r.Definition == nil || r.Definition.Definition != nil || !strings.Contains(r.Definition.Err, "not JSON") {
+			if r.Definition != nil {
 				t.Fatalf("definition %+v", r.Definition)
 			}
 			return
@@ -131,15 +116,12 @@ func TestADefinitionThatIsNotAnObjectIsReported(t *testing.T) {
 }
 
 func TestValuesOfTheWrongTypeCountAsAbsent(t *testing.T) {
-	d, err := parseDefinition(`{"stages": {"gate": 5, "review": ["a", 1]}, "labels": {"x": 1, "y": "z"}, "limits": {"rounds": 2.5}, "roles": {"r": {"security": "yes"}}}`)
+	d, err := parseDefinition(`{"stages": {"gate": 5, "review": ["a", 1]}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Gate != "" || !reflect.DeepEqual(d.Review, []string{"a"}) || len(d.Labels) != 1 || d.Rounds != nil || d.Roles["r"].Security {
+	if d.Gate != "" || !reflect.DeepEqual(d.Review, []string{"a"}) {
 		t.Fatalf("definition %+v", d)
-	}
-	if d.SourceKind != "unknown" {
-		t.Fatalf("source %q", d.SourceKind)
 	}
 }
 
@@ -152,7 +134,7 @@ func TestTheStarterDefinitionReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Author == "" || len(d.Roles) == 0 || d.Rounds == nil || d.Roles[d.Author].Prompt == "" {
+	if d.Gate == "" || d.Author == "" || d.Route == "" || len(d.Review) == 0 {
 		t.Fatalf("definition %+v", d)
 	}
 }
@@ -168,39 +150,6 @@ func TestAnAgentWithNoAnnotationTakesTheOneInstallInItsNamespace(t *testing.T) {
 	t.Fatalf("repos %+v", c.Repos)
 }
 
-func TestTimestampsAndAges(t *testing.T) {
-	if v, ok := parseTime("1970-01-01T00:00:00Z"); !ok || v != 0 {
-		t.Fatal(v, ok)
-	}
-	if v, ok := parseTime("2026-12-14T17:14:09Z"); !ok || v != 1_797_268_449 {
-		t.Fatal(v, ok)
-	}
-	if _, ok := parseTime("yesterday"); ok {
-		t.Fatal("parsed yesterday")
-	}
-	now := int64(1_797_268_449)
-	for in, want := range map[string]string{
-		"2026-12-14T17:13:09Z": "60s",
-		"2026-12-14T16:14:09Z": "60m",
-		"2026-12-12T17:14:09Z": "2d",
-		"":                     "-",
-	} {
-		if got := age(in, now); got != want {
-			t.Errorf("age(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
-func TestPlatformReferences(t *testing.T) {
-	a := parseAgent(map[string]any{"spec": map[string]any{
-		"template":   map[string]any{"ref": map[string]any{"name": "shared-author"}},
-		"harnessRef": map[string]any{"name": "platform-runtime"},
-	}})
-	if a.TemplateRef != "shared-author" || a.HarnessRef != "platform-runtime" || a.ModelConfig != "" {
-		t.Fatal(a)
-	}
-}
-
 func TestOneInstallWatchingTwoRepositories(t *testing.T) {
 	deployment := obj{
 		"metadata": obj{"namespace": "kfactory", "name": "kfactory-controller"},
@@ -213,11 +162,11 @@ func TestOneInstallWatchingTwoRepositories(t *testing.T) {
 		t.Fatalf("%+v", c.Repos)
 	}
 	for _, r := range c.Repos {
-		if !reflect.DeepEqual(r.Installs, []string{"kfactory"}) || r.Definition == nil {
+		if !reflect.DeepEqual(r.installs, []string{"kfactory"}) {
 			t.Fatalf("%s: %+v", r.Name, r)
 		}
 	}
-	if c.Repos[0].Definition.Err != "" || !strings.Contains(c.Repos[1].Definition.Err, "not JSON") {
+	if c.Repos[0].Definition == nil || c.Repos[1].Definition != nil {
 		t.Fatalf("%+v %+v", c.Repos[0].Definition, c.Repos[1].Definition)
 	}
 }

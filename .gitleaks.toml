@@ -2,7 +2,7 @@
 useDefault = true
 
 [[allowlists]]
-description = "Invented repository label in the TUI fixture"
+description = "Invented repository label in the e2e fixture"
 condition = "AND"
 paths = ['''^testdata/e2e/20-agents\.yaml$''']
 regexes = ['''^5e1d0c9a4b7f$''']

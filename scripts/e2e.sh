@@ -1,14 +1,15 @@
 #!/bin/bash
 # End-to-end check of the built binary, for the two commands that need no kagent, GitHub or
-# model: `kfactory validate` against the sample definition in internal/testdata/demo-repo/ and copies of it, and `kfactory tui --once`
-# against a real API server. For the TUI it starts kube-apiserver and etcd with kwokctl (no
+# model: `kfactory validate` against the sample definition in internal/testdata/demo-repo/ and copies of it, and `kfactory web`
+# against a real API server. For the dashboard it starts kube-apiserver and etcd with kwokctl (no
 # nodes, no containers), applies testdata/e2e/ (a stand-in Agent CRD, two installs, a published
-# definition and a few Agents), runs the TUI once per view and checks the frames.
+# definition and a few Agents), runs the dashboard on a port of 127.0.0.1 and checks the state it
+# sends on /events.
 # The controller run test uses the real KFactoryRun API with GitHub and kagent fakes.
 #
 #   scripts/e2e.sh
 #
-# Needs kwokctl, kubectl and go. kwokctl downloads etcd and kube-apiserver into ~/.kwok/cache
+# Needs kwokctl, kubectl, go, curl and jq. kwokctl downloads etcd and kube-apiserver into ~/.kwok/cache
 # the first time. The cluster has a kubeconfig of its own in a temporary folder, so the one in
 # use and its current context are never touched. The cluster is deleted at the end; set
 # KEEP_CLUSTER=1 to keep it.
@@ -21,7 +22,15 @@ REPO=example-org/storefront
 
 cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
+web_pid=""
+stop_web() {
+  [ -n "$web_pid" ] || return 0
+  kill "$web_pid" 2>/dev/null || true
+  wait "$web_pid" 2>/dev/null || true
+  web_pid=""
+}
 cleanup() {
+  stop_web
   if [ -n "${KEEP_CLUSTER:-}" ]; then
     echo "kept: cluster $CLUSTER, kubeconfig $work/kubeconfig (context $CONTEXT), outputs in $work"
     return
@@ -81,14 +90,61 @@ exits "validate fails on a folder without .kfactory/" empty 1
 check "and says to run kfactory init" "$work/empty.err" \
   '^\.kfactory/factory\.yaml: missing; run kfactory init to create the definition$'
 
-# tui: a cluster of its own, with a kubeconfig of its own. kwokctl would otherwise switch, and
+# web: a cluster of its own, with a kubeconfig of its own. kwokctl would otherwise switch, and
 # on deletion unset, the current context of the kubeconfig in use; kubectl's discovery cache
 # goes to the temporary folder too.
 export KUBECONFIG="$work/kubeconfig"
 export KUBECACHEDIR="$work/kube-cache"
-export NO_COLOR=1
 k() { kubectl --context "$CONTEXT" "$@"; }
-tui() { kfactory tui --once --kubeconfig "$KUBECONFIG" --context "$CONTEXT" "$@"; }
+# start_web <namespace>: replaces the running dashboard with one for the namespace, on a free
+# port, and sets web_url. It tries another port when the dashboard does not start.
+start_web() {
+  local attempt=0 tries port
+  stop_web
+  while [ "$attempt" -lt 5 ]; do
+    attempt=$((attempt + 1))
+    port=$((20000 + RANDOM % 20000))
+    # The binary itself, not the kfactory function, so that $! is the dashboard's process.
+    "$work/kfactory" web --kubeconfig "$KUBECONFIG" --context "$CONTEXT" --namespace "$1" \
+      --port "$port" >"$work/web.log" 2>&1 &
+    web_pid=$!
+    tries=0
+    # It prints its address once it listens, so nothing else on the port is ever asked.
+    while kill -0 "$web_pid" 2>/dev/null && [ "$tries" -lt 30 ]; do
+      if grep -q '^kfactory web: http://' "$work/web.log"; then
+        web_url="http://127.0.0.1:$port"
+        return
+      fi
+      tries=$((tries + 1))
+      sleep 1
+    done
+    stop_web
+  done
+  cat "$work/web.log" >&2
+  fail "kfactory web did not start for namespace $1"
+}
+# state <name> <jq filter>: reads the dashboard's state from /events until the filter holds, and
+# keeps it in $work/<name>.json. The stream does not end, so curl always stops at --max-time.
+state() {
+  local tries=0
+  while [ "$tries" -lt 30 ]; do
+    run "$1" curl -sN --noproxy '*' --max-time 2 "$web_url/events"
+    sed -n 's/^data: //p' "$work/$1.out" | tail -n 1 >"$work/$1.json"
+    # -s first: jq 1.6 succeeds on an empty file.
+    if [ -s "$work/$1.json" ] && jq -e "$2" "$work/$1.json" >/dev/null 2>&1; then
+      return
+    fi
+    tries=$((tries + 1))
+    sleep 1
+  done
+  cat "$work/web.log" "$work/$1.json" >&2
+  fail "no state from /events where $2"
+}
+# holds <description> <name> <jq filter that is true for $work/<name>.json>
+holds() {
+  jq -e "$3" "$work/$2.json" >/dev/null || { cat "$work/$2.json" >&2; fail "$1 (not true: $3)"; }
+  echo "ok: $1"
+}
 
 # Only the API server: nothing here schedules or runs a pod.
 kwokctl create cluster --name "$CLUSTER" --runtime binary --components etcd,kube-apiserver
@@ -101,77 +157,51 @@ done
 k apply -f testdata/e2e/00-crd.yaml >/dev/null
 k wait --for=condition=Established crd/agents.api.kagent.dev --timeout=60s >/dev/null
 k apply -f testdata/e2e/ >/dev/null
-# The Ready conditions: status, which apply leaves out with a status subresource.
-ready() {
-  k -n "$NS" patch agent "$1" --subresource=status --type=merge \
-    -p "{\"status\":{\"conditions\":[{\"type\":\"Ready\",\"status\":\"$2\",\"reason\":\"E2E\",\"message\":\"$3\"}]}}" >/dev/null
-}
-ready spec-gate-storefront-21 True "Agent is ready"
-ready author-storefront-12 True "Agent is ready"
-ready acceptance-tester-storefront-13-a4c9e07 True "Agent is ready"
-ready security-storefront-13-a4c9e07 False "model config security not found"
-ready author-storefront-8 False "deployment has no available replicas"
 
-# Agents, on the busiest repository (no --repo).
-run agents tui --view agents
-exits "tui --once --view agents reads the cluster" agents 0
-f="$work/agents.out"
-check "picks the busiest repository and starts on Agents" "$f" "^$REPO  \[1 Agents\]  2 Configuration"
-check "names the context" "$f" "^$CONTEXT "
-check "counts the repository's Agents" "$f" '│ 5 agents · .*1 failed'
-check "lists the install without Agents" "$f" '^  example-org/handbook +│'
-check "groups issue 21 alone" "$f" '│ Issue #21$'
-check "groups issue 12 with its pull request and branch" "$f" '│ Issue #12  PR #13  kfactory/issue-12$'
-check "groups issue 8 with its pull request and branch" "$f" '│ Issue #8  PR #9  kfactory/issue-8$'
-check "shows the gate, Idle and Ready" "$f" '● spec-gate-storefront-21 +spec-gate +Idle +Ready +1 '
-check "shows the author, Idle and Ready" "$f" '● author-storefront-12 +author +Idle +Ready +1 '
-check "shows the acceptance tester, TurnSent (the long name and role are cut to their columns)" "$f" '● acceptance-tester-storefront-13-a4c[^ ]* +acceptance[^ ]* +TurnSent +Ready +1 '
-check "shows the security reviewer (no repository annotation), SessionOpen and not ready" "$f" \
-  '● security-storefront-13-a4c9e07 +security +SessionOpen +Not ready +2 '
-# Only the row: a --once frame of a cluster never opens an Agent's details, so its last error,
-# Ready message, head, session and task are not in the frame.
-check "shows the failed author, Failed and not ready" "$f" '● author-storefront-8 +author +Failed +Not ready +3 '
-if grep -q helpdesk-assistant "$f"; then fail "lists an Agent without the kfactory label"; fi
+# The namespace with an install and no Agents.
+start_web handbook-factory
+state handbook '.status == "live"'
+holds "lists the install without Agents" handbook \
+  '[.repos[] | [.name, (.issues | length)]] == [["example-org/handbook", 0]]'
+
+# The namespace with the Agents and the published definition, before the run CRD exists.
+start_web "$NS"
+state agents '.status == "live"'
+holds "names the context and the namespace" agents \
+  ".context == \"$CONTEXT\" and .namespace == \"$NS\""
+holds "lists the namespace's repository only" agents "[.repos[].name] == [\"$REPO\"]"
+holds "groups the Agents by issue, newest first, with their pull requests" agents \
+  '[.repos[0].issues[] | [.number, .pr]] == [[21, 0], [12, 13], [8, 9]]'
+holds "shows the authors' rounds" agents '[.repos[0].issues[] | .round] == ["", "2", "1"]'
+# Issue, role, kind, phase and attempt. The security reviewer has no repository annotation and is
+# found through its repo-key.
+holds "shows each Agent with its role, phase and attempt" agents \
+  '[.repos[0].issues[] | .number as $n | .agents[] | [$n, .name, .role, .kind, .phase, .attempt]] == [
+    [21, "spec-gate-storefront-21", "spec-gate", "gate", "Idle", "1"],
+    [12, "acceptance-tester-storefront-13-a4c9e07", "acceptance-tester", "reviewer", "TurnSent", "1"],
+    [12, "author-storefront-12", "author", "author", "Idle", "1"],
+    [12, "security-storefront-13-a4c9e07", "security", "reviewer", "SessionOpen", "2"],
+    [8, "author-storefront-8", "author", "author", "Failed", "3"]]'
+holds "shows the definition's roles, with no router" agents \
+  '[.repos[0].roles[] | [.role, .kind]] == [["spec-gate", "gate"], ["author", "author"],
+    ["acceptance-tester", "reviewer"], ["security", "reviewer"]]'
+if grep -q helpdesk-assistant "$work/agents.json"; then fail "lists an Agent without the kfactory label"; fi
 echo "ok: leaves out an Agent without the kfactory label"
-# Issue 21 is the newest, so its group comes first; issue 8 comes last.
-order="$(grep -Eo 'Issue #[0-9]+' "$f" | tr '\n' ' ')"
-[ "$order" = "Issue #21 Issue #12 Issue #8 " ] || fail "issue groups are not newest first: $order"
-echo "ok: issue groups are newest first"
+error="$(k -n "$NS" get agent author-storefront-8 -o 'jsonpath={.metadata.annotations.kfactory\.dev/last-error}')"
+[ -n "$error" ] || fail "the failed author has no error to withhold"
+if grep -qF -- "$error" "$work/agents.json"; then fail "sends an Agent's error to the browser"; fi
+echo "ok: keeps an Agent's error out of the feed"
+holds "says run history is unavailable without the CRD" agents \
+  '.runsUnavailable and ([.repos[].runs // [] | .[]] == [])'
 
-# Configuration, asked for by name.
-run config tui --view configuration --repo "$REPO"
-exits "tui --once --view configuration --repo reads the cluster" config 0
-f="$work/config.out"
-check "starts on Configuration" "$f" "^$REPO +1 Agents  \[2 Configuration\]"
-check "shows the definition's source and sha" "$f" 'Loaded from \.kfactory/ on the default branch at 3f2a9c1$'
-check "names the namespace that published it" "$f" 'As published by the controller in namespace storefront-factory$'
-stages="$(grep -Eo '╭─ [1-6] [A-Z][a-z]+( \(left out\))?' "$f" | sed 's/^╭─ //' | tr '\n' ',')"
-[ "$stages" = "1 Gate,2 Author,3 Route (left out),4 Checks,5 Review,6 Decide," ] || fail "the stages are not the six in order: $stages"
-echo "ok: shows the six stages in order, route left out"
-check "the gate stage runs spec-gate" "$f" '│ [> ] spec-gate +│'
-check "the author stage runs author, with its two Agents" "$f" 'model: default · 2 agents'
-check "the review stage runs acceptance-tester" "$f" '│ [> ] acceptance-tester +│'
-check "the review stage runs security, on its own model" "$f" '│ [> ] security +│'
-check "the security role's model and its Agent" "$f" 'model: security · security · 1 agent'
-check "shows the required checks" "$f" '│ ci, security-scan +│'
-
-# A repository with an install and no Agents yet, and one the cluster does not have.
-run handbook tui --repo example-org/handbook
-exits "tui --once --repo takes a repository with only an install" handbook 0
-check "and starts on it" "$work/handbook.out" '^example-org/handbook  \[1 Agents\]'
-run nowhere tui --repo example-org/nowhere
-exits "tui --once exits 1 on a repository the cluster does not have" nowhere 1
-check "and says why" "$work/nowhere.err" 'repository "example-org/nowhere" has no Agents and no install on this cluster'
-
-# Keep reads useful before CRD installation and after all Agents disappear.
-run noruns tui --view runs
-exits "runs explains an unavailable API" noruns 1
-check "missing CRD" "$work/noruns.err" "Run history unavailable"
+# Keep reads useful after all Agents disappear. The dashboard finds the new CRD when it next
+# lists, which is within half a minute.
 k apply -f chart/kfactory/crds/kfactoryruns.yaml >/dev/null
 k wait --for=condition=Established crd/kfactoryruns.kfactory.dev --timeout=60s >/dev/null
 go test -tags=e2e -count=1 -run '^TestRunAPI$' ./internal/controller
-run history tui --view runs --repo o/r
-exits "reads retained run after cleanup" history 0
-check "merged second round" "$work/history.out" 'Issue #[0-9]+ +PR #[0-9]+ +Merged .*round 2'
+state history '.status == "live" and (.runsUnavailable | not) and any(.repos[]; .name == "o/r")'
+holds "reads the retained merged run of the second round after cleanup" history \
+  '.repos[] | select(.name == "o/r") | .runs | length == 1 and
+    (.[0] | .phase == "Merged" and .round == 2 and .issue > 0 and .pullRequest > 0)'
 
 echo "PASS"

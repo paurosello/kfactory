@@ -94,5 +94,8 @@ The activity holds the latest 200 entries of the namespace in memory. Restarting
 clears it, and changes made while the watch was disconnected are missing from it. Check GitHub
 for CI results, reviews and the final decision.
 
-For all namespaces at once, or to read the definition's prompts, use the
-[terminal UI](../tui).
+The dashboard shows one namespace; for another, start it again with `--namespace`. It does not
+show prompts or Agent errors. Read prompts in the [role files](../../configuration/role-files)
+under `.kfactory/` on the default branch, or in the
+[AgentTemplate](../platform#shared-agenttemplates) when the role is bound to one. Read errors with
+[kubectl](../troubleshooting) or in the kagent UI.

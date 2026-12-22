@@ -23,8 +23,8 @@ Start with [How it works](../concepts/how-it-works). Report vulnerabilities
 | `internal/validate/` | `kfactory validate` |
 | `internal/onboard/` | `kfactory init`, `doctor`, `plan`, `explain` and `onboard` |
 | `internal/configcmd/` | `kfactory config resolve` |
+| `internal/cluster/` | The cluster reader and model behind `kfactory web` |
 | `internal/web/` | `kfactory web` |
-| `internal/tui/` | `kfactory tui` |
 | `internal/charttest/` | The tests of both Helm charts and `scripts/install.sh` |
 | `chart/kfactory/`, `chart/kfactory-platform/` | Helm charts |
 | `skills/` | A skill for agents writing a repository's `.kfactory/` |
@@ -46,8 +46,8 @@ go test -race ./...
 After changing the links in `llms.txt`, run `go generate .`; CI fails when
 `sources_gen.go` or `.dockerignore` is out of date.
 
-For changes to validation or to what the TUI reads from the cluster, also run
-`scripts/e2e.sh` (needs kwokctl, kubectl and Go). It starts a throwaway API server; it runs no
+For changes to validation or to what `kfactory web` reads from the cluster, also run
+`scripts/e2e.sh` (needs kwokctl, kubectl, Go, curl and jq). It starts a throwaway API server; it runs no
 models and contacts no GitHub App.
 
 ## Guidelines

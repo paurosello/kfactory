@@ -1,14 +1,13 @@
 # Agents of example-org/storefront, one per kind the definition in 15-definition.yaml uses (it has no route
 # stage, so no router) and in different phases, labelled and annotated
-# as the controller does. The Ready conditions are status, which the API server takes only through
-# the status subresource: scripts/e2e.sh sets them after applying this file.
+# as the controller does.
 #
 #   issue 21: the gate, Idle
 #   issue 12, PR 13: the author (Idle, round 2) and two reviewers
-#                    (acceptance-tester TurnSent; security SessionOpen and not ready, with no
+#                    (acceptance-tester TurnSent; security SessionOpen, with no
 #                    annotations naming the repository: it is found through its repo-key)
 #   issue 8, PR 9:   the author, Failed
-#   no app label:    an Agent the TUI must not list
+#   no app label:    an Agent `kfactory web` must not list
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent
 metadata:

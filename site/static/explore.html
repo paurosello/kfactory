@@ -474,16 +474,16 @@ function ops(){
    'Start on GitHub. You can follow the conversation and see check results without access to the cluster.',
    [
     ['Read the latest comment','Look for a question on the issue or a request for changes on the pull request. Check that the results apply to the newest commit.'],
-    ['Find the current step','Replace 123 with your issue number in the first command. It estimates the step from GitHub. With cluster access, the second command shows what each agent is doing.'],
+    ['Find the current step','Replace 123 with your issue number in the first command. It estimates the step from GitHub. With cluster access, the second command starts a dashboard; open the address it prints to see the phase of each agent.'],
     ['Check the outcome','The summary on the pull request brings together the changes, tests, reviews and merge decision. A passing review alone does not mean the change has merged.']
-   ],'kfactory explain 123\nkfactory tui --once']
+   ],'kfactory explain 123\nkfactory web']
  ]
  const cases=[
   ['I labelled an issue, but nothing started.','Check that the issue is open, the label matches the repository settings and the controller watches this repository. Check access for all three GitHub Apps. If the controller hits a temporary error, it waits before trying again, starting at one second and doubling up to five minutes.'],
   ['The agent asked a question. What should I do?','Reply on the GitHub issue with the missing details. Describe the result you expect and how someone could verify it. The agent reads the conversation again before work starts.'],
   ['A required check never appeared.','Compare the check names in the workflow with the results GitHub reports on the latest commit. Check that the automation runs on draft pull requests. If a required result never arrives, the factory asks a person for help after 30 minutes by default.'],
   ['Why is the author working on the same pull request again?','A failed check or review can send the change back for another attempt. The author updates the same branch and the new version goes through checks and review again. The default limit is three rounds, including the first draft.'],
-  ['An agent stopped responding.','Look at its latest error in the terminal dashboard. A failed turn can retry in a fresh session. By default there are three attempts with a starting delay of 60 seconds. These retries are separate from the author’s revision limit.'],
+  ['An agent stopped responding.','Read its latest error with kubectl, in the kfactory.dev/last-error annotation of the Agent. A failed turn can retry in a fresh session. By default there are three attempts with a starting delay of 60 seconds. These retries are separate from the author’s revision limit.'],
   ['The issue says kfactory:needs-human.','Read the issue comment to see why work stopped. The author may have declined, used all available rounds or been blocked by a missing check. For a missing check, fix the trigger or configuration, push a new commit and then remove the label to resume.']
  ]
  $('main').innerHTML=intro(4,'Running kfactory','Choose how your team works, connect a repository and follow an issue. If work stops, use the questions below to find the next step.','map','Back to map')+`

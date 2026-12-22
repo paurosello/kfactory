@@ -1,5 +1,5 @@
 # Two installs: a controller Deployment per namespace whose container sets KFACTORY_REPOS. With no
-# nodes they never run; the TUI only reads their spec. example-org/handbook has no Agents.
+# nodes they never run; `kfactory web` only reads their spec. example-org/handbook has no Agents.
 apiVersion: v1
 kind: Namespace
 metadata:

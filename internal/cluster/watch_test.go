@@ -1,4 +1,4 @@
-package tui
+package cluster
 
 import (
 	"context"
@@ -8,11 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
 
-func TestWatchCluster(t *testing.T) {
+func TestWatch(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		q := r.URL.Query()
@@ -70,7 +71,7 @@ contexts:
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	var got []string
-	WatchCluster(ctx, path, "", "shop", func(s Snapshot) {
+	Watch(ctx, path, "", "shop", func(s Snapshot) {
 		if s.Context != "test" || s.At == 0 {
 			t.Fatalf("bad snapshot %+v", s)
 		}
@@ -80,13 +81,49 @@ contexts:
 			cancel()
 		case s.RunsError == "":
 			t.Fatal("missing CRD not reported")
-		case len(s.Cluster.Agents) == 0:
+		case len(s.State.Agents) == 0:
 			got = append(got, "empty")
 		default:
-			got = append(got, s.Cluster.Agents[0].Phase)
+			got = append(got, s.State.Agents[0].Phase)
 		}
 	})
 	if !slices.Equal(got, []string{"empty", "step0", "step1", "empty", "interrupted"}) {
 		t.Fatalf("events: %v", got)
+	}
+}
+
+// The kubeconfig handling, without a reachable cluster: the wanted context wins over the current
+// one, and neither a misspelled context nor a missing current one falls back to another.
+func TestTheKubeconfigGivesTheContextToWatch(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config")
+	text := `apiVersion: v1
+kind: Config
+current-context: b
+clusters:
+- name: down
+  cluster:
+    server: https://127.0.0.1:1
+contexts:
+- name: b
+  context: {cluster: down, user: u}
+- name: a
+  context: {cluster: down, user: u}
+users:
+- name: u
+  user: {token: not-a-real-token}
+`
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for wanted, want := range map[string]string{"a": "a", "": "b"} {
+		if name, client, err := watchClient(path, wanted); err != nil || client == nil || name != want {
+			t.Fatalf("watchClient(%q) = %q, %v", wanted, name, err)
+		}
+	}
+	if err := os.WriteFile(path, []byte(strings.Replace(text, "current-context: b\n", "", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := watchClient(path, ""); err == nil {
+		t.Fatal("chose a context with no current one")
 	}
 }

@@ -56,7 +56,7 @@ duplicate deliveries.
 - two issues at once.
 
 The controller tests simulate GitHub, Kubernetes and kagent. A kwok-based end-to-end script
-checks validation and the TUI's output. Neither replaces a live run.
+checks `validate` and `web`. Neither replaces a live run.
 
 ## Live acceptance matrix
 

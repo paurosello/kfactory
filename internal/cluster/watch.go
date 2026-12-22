@@ -1,4 +1,4 @@
-package tui
+package cluster
 
 import (
 	"context"
@@ -18,9 +18,9 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 )
 
-// WatchCluster streams the initial state and subsequent Agent changes. Re-listing
+// Watch streams the initial state and subsequent Agent changes. Re-listing
 // after a disconnect also recovers from expired Kubernetes resource versions.
-func WatchCluster(ctx context.Context, kubeconfig, wanted, namespace string, emit func(Snapshot)) {
+func Watch(ctx context.Context, kubeconfig, wanted, namespace string, emit func(Snapshot)) {
 	var client dynamic.Interface
 	name := wanted
 	for ctx.Err() == nil {
@@ -131,7 +131,7 @@ func streamCluster(ctx context.Context, client dynamic.Interface, namespace stri
 		agents[item.GetNamespace()+"/"+item.GetName()] = item.Object
 	}
 	for {
-		snap := Snapshot{Cluster: build(slices.Collect(maps.Values(agents)), deployments, definitions), RunsError: warning}
+		snap := Snapshot{State: build(slices.Collect(maps.Values(agents)), deployments, definitions), RunsError: warning}
 		snap.setRuns(slices.Collect(maps.Values(history)))
 		emit(snap)
 		select {

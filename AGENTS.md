@@ -4,7 +4,7 @@ For user questions start with [llms.txt](llms.txt). For repository setup use [ON
 For installation, registration and upgrades use [OPERATE.md](OPERATE.md).
 
 kfactory is a proof-of-concept software factory on kagent OSS, built as one Go binary, `kfactory`,
-with the subcommands `controller`, `mcp-server`, `validate`, `tui`, `web`, `config resolve`,
+with the subcommands `controller`, `mcp-server`, `validate`, `web`, `config resolve`,
 `version`, `llm`, `init`, `doctor`, `plan`, `explain`, `onboard` and `blueprint`. Where each part lives:
 
 - `main.go`: the binary's entry point; it parses the subcommand and calls the package that runs it.
@@ -29,7 +29,8 @@ with the subcommands `controller`, `mcp-server`, `validate`, `tui`, `web`, `conf
   `onboard --json` report for coding agents and its schemas.
 - `internal/blueprint/`: `kfactory blueprint`, which shows a file of planned issues on a local page
   and creates them with the user's own `gh`; the page is embedded from `static/`.
-- `internal/tui/`: `kfactory tui`, the read-only terminal UI (see its `README.md`).
+- `internal/cluster/`: the cluster model `kfactory web` shows: reading and watching Agents,
+  installs, published definitions and KFactoryRuns, and parsing them into a snapshot.
 - `internal/web/`: `kfactory web`, the read-only browser dashboard (see its `README.md`); the page
   it serves is embedded from `static/`.
 - `internal/charttest/`: the chart tests of both charts (`helm template` and `helm lint`).
@@ -52,7 +53,7 @@ with the subcommands `controller`, `mcp-server`, `validate`, `tui`, `web`, `conf
 
 `docs/CONTRACT.md` is the contract for names and interfaces. Keep it in step with any change to
 behaviour, names or interfaces, in the same commit, and the same for the READMEs (the root one,
-the chart's, `internal/tui/README.md`, `internal/web/README.md`, `skills/`),
+the chart's, `internal/web/README.md`, `skills/`),
 the CLI reference `docs/cli.md` (a test requires a section for every subcommand) and the pages of `site/`
 that describe it (Helm values, environment variables, the definition format, the CLI). `CHANGELOG.md` is written
 by release-please from the commit messages: never edit it by hand, write the commit message instead.
@@ -82,7 +83,7 @@ gofmt -l .         # must print nothing
 go vet ./...
 go test ./...      # unit tests against in-memory fakes; nothing runs against a cluster
 scripts/e2e.sh     # starts a throwaway API server with kwokctl and runs the built binary's
-                   # validate and tui --once against it
+                   # validate and web against it (needs kwokctl, kubectl, go, jq and curl)
 ```
 
 Run the first three before every commit. After changing the links in `llms.txt`, run
@@ -92,7 +93,7 @@ the chart test (`internal/charttest`) needs `helm` on the path, and the `submit.
 (`internal/server`) need a POSIX shell, `git`, `tar`, and `curl` or `wget`. A skipped test checked
 nothing, so install the tools when the change touches the chart or `submit.sh`.
 
-Run `scripts/e2e.sh` as well when the change touches what the TUI reads from the cluster, or
+Run `scripts/e2e.sh` as well when the change touches what `kfactory web` reads from the cluster, or
 `validate`.
 
 ## Rules

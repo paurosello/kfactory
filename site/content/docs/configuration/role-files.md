@@ -31,7 +31,7 @@ role that no stage names is ignored; a stage that names a role without a file is
 | Key | Rule |
 | --- | --- |
 | `kind` | Required. `gate`, `author`, `router` or `reviewer`. Must match the stage that names it. |
-| `description` | One line, shown in the terminal UI. |
+| `description` | One line. The controller sets it as the description of the role's kagent Agent. Not used when the role is bound to an [AgentTemplate](../../operations/platform#shared-agenttemplates). |
 | `model` | `default` (when left out) or `security`: which of the install's two ModelConfigs to use. The install's [`stepModels`](../helm-values#a-model-per-step) can override it per step. |
 | `security` | Only on a reviewer; `false` when left out. `true` makes its inline comments count as security findings, and the automatic route needs at least one such reviewer. |
 | `prompt` | Required. The whole prompt. |

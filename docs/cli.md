@@ -21,7 +21,6 @@ uncommitted changes included; the controller reads the default branch on GitHub.
 | [`onboard`](#onboard) | Preview repository setup and optionally create labels |
 | [`blueprint`](#blueprint) | Preview planned issues in the browser and create them on GitHub |
 | [`web`](#web) | Watch live Agent activity in a read-only browser dashboard |
-| [`tui`](#tui) | Read-only terminal UI for a cluster |
 | [`controller`](#controller-and-mcp-server) | Run the reconciler |
 | [`mcp-server`](#controller-and-mcp-server) | Run the agents' MCP server and write path |
 | `version` | Print the version |
@@ -159,7 +158,7 @@ kfactory explain [--repo OWNER/REPO] ISSUE [root]
 
 Estimates the issue's current stage from its labels and GitHub checks, with or without an open
 pull request. The estimate can lag a new commit and does not verify who produced a check. Use
-the [TUI](../../operations/tui) for actual Agent phases.
+[`kfactory web`](#web) for actual Agent phases.
 
 ## onboard
 
@@ -365,18 +364,6 @@ A disconnected watch can miss intermediate changes. Restarting
 the server clears this history. Check GitHub for CI results, reviews and the final decision.
 
 See [Web dashboard](../../operations/dashboard) for the views and the requests the server accepts.
-
-## tui
-
-```
-kfactory tui [--context C] [--repo OWNER/NAME] [--view agents|configuration|runs] [--once] ...
-```
-
-Press `3` for retained runs, or use `kfactory tui --view runs --once`. This view requires
-cluster-wide list permission for `kfactoryruns.kfactory.dev`. The other views still work
-without it.
-
-See [Terminal UI](../../operations/tui) for all flags and keys.
 
 ## controller and mcp-server
 

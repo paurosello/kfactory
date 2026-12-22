@@ -7,7 +7,7 @@ weight: 10
 
 kfactory has two moving parts in the cluster, the **controller** and the **MCP server**, and
 uses GitHub and kagent Agents to decide what to do next. The controller also publishes
-a read-only summary per execution as a KFactoryRun. The optional dashboard and TUI can
+a read-only summary per execution as a KFactoryRun. The optional dashboard can
 show retained runs after Agent cleanup. There is no separate database.
 
 ```mermaid
