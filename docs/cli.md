@@ -41,7 +41,12 @@ kfactory validate [--hints] [root]
 Loads `<root>/.kfactory/` with the controller's own loader. Prints `valid: .kfactory/`, or one
 line naming the file and key that is wrong. Without `factory.yaml` it fails and points to
 `kfactory init`. Tooling images must be pinned by digest. `--hints` adds a summary of the loaded
-definition and advice: CI workflows and files the definition refers to.
+definition and advice: CI workflows and files the definition refers to. It warns when
+
+- `.kfactory/issue-spec.md` exists but the gate's prompt does not mention `issue_spec`, or there is no gate
+- `features` is set and a workflow that holds a required check has a `branches` or
+  `branches-ignore` filter that leaves out feature branches (`kfactory/issue-<n>`). The check would
+  never report on a sub-issue's pull request
 
 Exit codes: 0 valid, 1 invalid or missing `factory.yaml`, 2 bad arguments.
 
@@ -83,7 +88,7 @@ kfactory doctor [--local] [--github] [--cluster] [--repo OWNER/REPO] [--namespac
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `--local` | on when no mode is given | Inspect the checkout |
+| `--local` | on when no mode is given | Inspect the checkout, with the advice of `validate --hints` |
 | `--github` | off | Inspect labels, default branch protection and checks on a recent pull request, through `gh` |
 | `--cluster` | off | Inspect replicas, platform references, App IDs, step ModelConfigs and Harnesses, the definition ConfigMap, gateway and MCP bindings, through `kubectl` |
 | `--repo` | from the checkout | GitHub repository |
@@ -92,6 +97,10 @@ kfactory doctor [--local] [--github] [--cluster] [--repo OWNER/REPO] [--namespac
 
 GitHub checks need an authenticated `gh`; cluster checks use kubectl's current context. Each
 external command has a 30 second limit. Exit code 1 on errors, 0 on warnings alone.
+
+With `features` set, `--github` also warns about rulesets and branch protection rules that cover
+feature branches (`kfactory/issue-<n>`), because GitHub may then refuse to create the branch or to
+merge a sub-issue into it.
 
 ## plan
 

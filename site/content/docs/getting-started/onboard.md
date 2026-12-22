@@ -47,7 +47,8 @@ kfactory onboard
 ```
 
 The last command checks GitHub through `gh`. Only `onboard --apply` creates missing
-labels. See [onboarding](../../reference/cli#onboard) and [the repository definition](../../configuration/definition) for details.
+labels. If the definition sets `features`, `validate --hints` also warns when a required check's
+workflow does not run for feature branches. See [onboarding](../../reference/cli#onboard) and [the repository definition](../../configuration/definition) for details.
 The controller reads the default branch, so merge reviewed configuration there.
 
 Confirm the operator has registered the repository, installed the Apps and provided offline

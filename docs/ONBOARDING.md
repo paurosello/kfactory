@@ -47,6 +47,11 @@ exceeds the required-check limit, the starter's required checks stay. The router
 Leave path and manifest lists unset unless the project requires an unconditional rule. See
 [the definition files](CONTRACT.md#13-the-definition-in-the-repository).
 
+If the definition sets `features`, sub-issues open pull requests into a feature branch
+`kfactory/issue-<n>`. Every required check must run there too: `validate --hints` warns about
+workflow branch filters that leave these branches out, and `doctor --github` about rulesets and
+branch protection rules that cover them.
+
 Plan uses the policy classifier to estimate the minimum class.
 A router can escalate it, and merge decisions require live
 evidence and install settings. Use comma-separated relative paths for a
@@ -69,8 +74,8 @@ kfactory onboard --repo example/shop --apply
 ```
 
 Doctor defaults to local hints. Select one or more modes explicitly for additional
-checks. GitHub checks inspect labels, default branch protection and checks on a
-recent PR. Cluster checks inspect available controller and MCP replicas, platform
+checks. GitHub checks inspect labels, default branch protection, checks on a
+recent PR and, with `features` set, branch rules that cover feature branches. Cluster checks inspect available controller and MCP replicas, platform
 resource references, App IDs, definition ConfigMap, gateway and MCP bindings.
 Resource presence cannot verify GitHub App permissions, model access or network
 connectivity. JSON output is an array of level and message pairs. Errors return

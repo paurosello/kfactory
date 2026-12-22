@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/paurosello/kfactory/internal/definition"
+	"github.com/paurosello/kfactory/internal/policy"
 	"github.com/paurosello/kfactory/internal/validate"
 )
 
@@ -98,6 +99,9 @@ func (o options) githubFindings(d *definition.Definition, missing []string, labe
 	} else {
 		add("ok", "Default branch protected, verify required contexts separately")
 	}
+	if d.Features != nil {
+		rows = append(rows, o.featureBranchRules()...)
+	}
 	prs, err := o.pulls("")
 	if err != nil {
 		add("error", err.Error())
@@ -114,6 +118,49 @@ func (o options) githubFindings(d *definition.Definition, missing []string, labe
 				add("ok", "Observed "+name)
 			}
 		}
+	}
+	return rows
+}
+
+// harmlessRules cannot stop the factory from making a feature branch or squash-merging into it.
+var harmlessRules = []string{"deletion", "non_fast_forward", "required_linear_history"}
+
+// featureBranchRules reports the rulesets and branch protection rules that also cover feature
+// branches: the factory creates those itself and merges each sub-issue into them.
+func (o options) featureBranchRules() []finding {
+	const branch = "kfactory/issue-1"
+	var rows []finding
+	warn := func(format string, args ...any) {
+		rows = append(rows, finding{"warning", fmt.Sprintf(format, args...)})
+	}
+	data, err := o.command("gh", "api", "--paginate", "repos/{owner}/{repo}/rules/branches/"+url.PathEscape(branch)+"?per_page=100", "--jq", ".[].type")
+	if err != nil {
+		warn("Cannot inspect rulesets for feature branches: %v", err)
+	} else {
+		var types []string
+		for _, t := range strings.Fields(string(data)) {
+			if !slices.Contains(harmlessRules, t) && !slices.Contains(types, t) {
+				types = append(types, t)
+			}
+		}
+		if len(types) > 0 {
+			warn("A ruleset covers feature branches (kfactory/issue-<n>) with %s: GitHub may refuse to create the branch or to merge a sub-issue into it. Exclude kfactory/** from the ruleset or let the Apps bypass it", strings.Join(types, ", "))
+		}
+	}
+	data, err = o.command("gh", "api", "graphql", "-F", "owner={owner}", "-F", "name={repo}", "-f",
+		"query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { branchProtectionRules(first: 100) { nodes { pattern } } } }",
+		"--jq", ".data.repository.branchProtectionRules.nodes[].pattern")
+	if err != nil {
+		warn("Cannot inspect branch protection patterns for feature branches: %v", err)
+	} else {
+		for _, pattern := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+			if pattern != "" && policy.MatchPath(pattern, branch) {
+				warn("The branch protection rule %q also covers feature branches (kfactory/issue-<n>): GitHub may refuse to merge a sub-issue into one", pattern)
+			}
+		}
+	}
+	if len(rows) == 0 {
+		rows = append(rows, finding{"ok", "No branch rule covers feature branches"})
 	}
 	return rows
 }
