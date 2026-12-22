@@ -24,7 +24,7 @@ type tool struct {
 }
 
 var tools = []tool{
-	{"get_issue", "The issue this session checks: title, body, author, labels, the fields of the issue\n    template, and its comments (the newest 50, each capped).",
+	{"get_issue", "The issue this session checks: title, body, author, labels, the fields of the issue\n    template, and its comments (the newest 50, each capped). A sub-issue\n    also has parent; a parent built from its sub-issues has sub_issues.",
 		`{"properties":{},"title":"get_issueArguments","type":"object"}`,
 		nil, (*Server).getIssue},
 	{"ask", "The issue cannot be implemented as written: post your questions to its author as one comment.\n    The issue gets the factory's needs-info label and the factory waits for a reply. Call ask or accept\n    once per turn: a second call is refused.",
@@ -33,7 +33,7 @@ var tools = []tool{
 	{"accept", "The issue is clear: post the acceptance criteria the change will be checked against, with a\n    short summary of what will be built. The issue gets the factory's ready label. Call ask or accept\n    once per turn: a second call is refused.",
 		`{"properties":{"summary":{"title":"Summary","type":"string"},"acceptance_criteria":{"title":"Acceptance Criteria","type":"string"}},"required":["summary","acceptance_criteria"],"title":"acceptArguments","type":"object"}`,
 		[]field{{"summary", kindStr}, {"acceptance_criteria", kindStr}}, (*Server).accept},
-	{"get_task", "What to build: the issue, its accepted acceptance criteria, the branch your change goes to,\n    the base branch, which round this is, the pull request (null before round 1 is submitted), the\n    protected paths, how to submit, and when to decline a round instead.",
+	{"get_task", "What to build: the issue, its accepted acceptance criteria, the branch your change goes to,\n    the base branch, which round this is, the pull request (null before round 1 is submitted), the\n    protected paths, how to submit, and when to decline a round instead. A sub-issue also has parent, as\n    context: build only the sub-issue.",
 		`{"properties":{},"title":"get_taskArguments","type":"object"}`,
 		nil, (*Server).getTask},
 	{"get_feedback", "Why the last round was sent back, for the pull request's current head: each failed check (name,\n    summary or failed steps, the tail of its output or log) and each review (profile, verdict, body, inline\n    comments). In a conflict round, use base_conflicts.files with resolve_base or decline. Otherwise, either change the code and submit, or, when nothing should change,\n    call decline.",
@@ -45,7 +45,7 @@ var tools = []tool{
 	{"decline", "Round 2 and later only: answer this round without a change. Use it when, after reading\n    get_feedback, you conclude nothing should change (for example you disagree with a review point);\n    reason says why, in at most 2000 characters. It is posted on the pull request, no further round is\n    started, and a person decides. Once per round; do not call it after submitting a change.",
 		`{"properties":{"reason":{"title":"Reason","type":"string"}},"required":["reason"],"title":"declineArguments","type":"object"}`,
 		[]field{{"reason", kindStr}}, (*Server).decline},
-	{"get_pr", "The pull request this session works on: title, description, base branch, head commit, the\n    merge base (diff the head against it in your workspace; null for the router, which has none),\n    the changed files with the line ranges that can take a comment, your profile, the issue and its\n    accepted acceptance criteria, this profile's last reviewed commit, the review scope and its\n    earlier inline comments. For the router: patches, previous paths and the policy floor,\n    including patch completeness and security-patch eligibility.",
+	{"get_pr", "The pull request this session works on: title, description, base branch, head commit, the\n    merge base (diff the head against it in your workspace; null for the router, which has none),\n    the changed files with the line ranges that can take a comment, your profile, the issue and its\n    accepted acceptance criteria, this profile's last reviewed commit, the review scope and its\n    earlier inline comments. For the router: patches, previous paths and the policy floor,\n    including patch completeness and security-patch eligibility. For a sub-issue: its parent. For\n    a parent built from its sub-issues: sub_issues.",
 		`{"properties":{},"title":"get_prArguments","type":"object"}`,
 		nil, (*Server).getPR},
 	{"set_route", "Set the route of this pull request head, once: route_class is one of low, security-patch,\n    normal, sensitive; reasons explains why.\n    You may only tighten the policy floor (see get_pr): a looser class\n    is not accepted, and the floor is recorded instead. An eligible low floor also allows security-patch. Only one route per head.",

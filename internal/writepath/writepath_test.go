@@ -578,6 +578,37 @@ func TestChangeAlreadyOnDefaultBranchMakesNoBranch(t *testing.T) {
 	}
 }
 
+// A sub-issue's change goes into its parent's branch, which is ahead of the default branch.
+func TestBaseOtherThanTheDefaultBranch(t *testing.T) {
+	const feature = "kfactory/issue-3"
+	h := newHarness(t)
+	h.gh.Refs[feature] = h.mainHead
+	base := h.gh.CommitOn(feature, map[string][]byte{"store.txt": []byte("store\n")}, "Store (#20)\n\nKfactory-Round: 3")
+	apply := func(round *int, file, content string) (writepath.Obj, error) {
+		return writepath.Apply(h.gh.GitHub(), repo, issue, branch, feature, round,
+			fg.MakeTar(fg.TarSpec{Files: []fg.File{fg.F(file, content)}}), h.limits(nil))
+	}
+	_, err := apply(nil, "store.txt", "store\n")
+	var we *writepath.WriteError
+	if !errors.As(err, &we) || we.Status != 409 && we.Status != 400 {
+		t.Fatalf("a change the base already holds: %v", err)
+	}
+	ans, err := apply(nil, "csv.txt", "a,b\n")
+	if err != nil || get(ans, "round") != 1 { // the base's own trailer is not this branch's round
+		t.Fatal(ans, err)
+	}
+	pr := h.gh.Pulls[0]
+	if writepath.Get(pr["base"], "ref") != feature || h.gh.Commits[h.gh.Refs[branch]].Parents[0] != base {
+		t.Fatal(pr["base"])
+	}
+	if _, next, err := writepath.BranchState(h.gh.GitHub(), repo, branch, feature); err != nil || next != 2 {
+		t.Fatal(next, err)
+	}
+	if ans, err = apply(rnd(2), "csv.txt", "a,b\n"); err != nil || get(ans, "changed") != false {
+		t.Fatal(ans, err)
+	}
+}
+
 func TestLayoutConsistency(t *testing.T) {
 	h := newHarness(t)
 	h.refused(fg.MakeTar(fg.TarSpec{Files: []fg.File{fg.F("a.txt", "x")}, Deleted: []string{"a.txt"}, Base: []fg.File{fg.B("a.txt", []byte("q"))}}), 400, nil, nil)

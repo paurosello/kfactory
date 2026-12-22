@@ -260,11 +260,15 @@ func branchLastRound(gh GitHub, repo, baseBranch, head, since string) (int, erro
 	if err != nil {
 		return 0, err
 	}
-	data, err = ok(status, data, "comparing the branch with the default branch")
+	data, err = ok(status, data, "comparing the branch with its base")
 	if err != nil {
 		return 0, err
 	}
-	return lastComparedRound(data, since), nil
+	last := lastComparedRound(data, since)
+	if since != "" {
+		last = max(last, 1) // a feature branch's pull request is round 1 as its sub-issues left it
+	}
+	return last, nil
 }
 
 func lastComparedRound(data any, since string) int {

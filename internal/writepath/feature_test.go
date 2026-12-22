@@ -32,7 +32,7 @@ func featureHarness(t *testing.T) *harness {
 
 func TestFeatureRoundsCountFromTheMarker(t *testing.T) {
 	h := featureHarness(t)
-	if _, next, err := writepath.BranchState(h.gh.GitHub(), repo, branch, "main"); err != nil || next != 1 {
+	if _, next, err := writepath.BranchState(h.gh.GitHub(), repo, branch, "main"); err != nil || next != 2 { // as opened it is round 1
 		t.Errorf("next round %d, %v", next, err)
 	}
 	change := func(text string) []byte {

@@ -24,15 +24,18 @@ import (
 // repository) is read just before each list. The server keeps no other state, so any number of replicas can run.
 
 const (
-	lName    = "app.kubernetes.io/name"
-	lRole    = "kfactory.dev/role"
-	lKind    = "kfactory.dev/kind"
-	lSession = "kfactory.dev/session-id"
-	lHead    = "kfactory.dev/head"
-	aIssue   = "kfactory.dev/issue-ref"
-	aPR      = "kfactory.dev/pull-request"
-	aBase    = "kfactory.dev/merge-base"
-	aRound   = "kfactory.dev/round"
+	lName          = "app.kubernetes.io/name"
+	lRole          = "kfactory.dev/role"
+	lKind          = "kfactory.dev/kind"
+	lSession       = "kfactory.dev/session-id"
+	lHead          = "kfactory.dev/head"
+	aIssue         = "kfactory.dev/issue-ref"
+	aPR            = "kfactory.dev/pull-request"
+	aBase          = "kfactory.dev/merge-base"
+	aRound         = "kfactory.dev/round"
+	aTurnFor       = "kfactory.dev/turn-for"
+	aFeature       = "kfactory.dev/feature"
+	aFeatureBranch = "kfactory.dev/base" // a sub-issue's feature branch, which its change goes into
 )
 
 var (
@@ -41,6 +44,7 @@ var (
 	roundRE    = regexp.MustCompile(`^[1-9][0-9]{0,3}$`)
 	sha40RE    = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	subjectRE  = regexp.MustCompile(`^actor/([^/]+)/session-([A-Za-z0-9][A-Za-z0-9._-]{0,62})$`)
+	featureRE  = regexp.MustCompile(`^kfactory/issue-([1-9][0-9]{0,9})$`)
 	roleKinds  = map[string]bool{"gate": true, "author": true, "router": true, "reviewer": true}
 )
 
@@ -53,6 +57,10 @@ type entry struct {
 	Head, MergeBase         string
 	Round                   *int
 	Resolution              *wp.BaseMerge
+	// Parent is the parent of a sub-issue (0: none), whose branch is the base of this issue's change.
+	Parent int
+	// Feature: the issue is a parent whose change was put together from its sub-issues.
+	Feature bool
 }
 
 func ref(value string) (string, int, bool) {
@@ -92,12 +100,17 @@ func (s *Server) sessionOf(agent map[string]any) (string, *entry, bool) {
 	if !found || !slices.Contains(s.cfg.Repos, repo) {
 		return "", nil, false
 	}
-	e := &entry{Agent: wp.Str(md["name"]), Role: role, Kind: kind, Repo: repo, Issue: issue}
+	e := &entry{Agent: wp.Str(md["name"]), Role: role, Kind: kind, Repo: repo, Issue: issue, Feature: notes[aFeature] == "true"}
+	if m := featureRE.FindStringSubmatch(wp.Str(notes[aFeatureBranch])); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil && n != issue {
+			e.Parent = n
+		}
+	}
 	if r := wp.Str(notes[aRound]); roundRE.MatchString(r) {
 		n, _ := strconv.Atoi(r)
 		e.Round = &n
 		if kind == "author" && n >= 2 {
-			parts := strings.Split(wp.Str(notes["kfactory.dev/turn-for"]), "-")
+			parts := strings.Split(wp.Str(notes[aTurnFor]), "-")
 			if len(parts) == 4 && parts[0] == "resolve" && parts[1] == r && sha40RE.MatchString(parts[2]) && sha40RE.MatchString(parts[3]) {
 				e.Resolution = &wp.BaseMerge{Repo: repo, Branch: branchOf(issue), Round: n, Head: parts[2], Base: parts[3]}
 			}

@@ -29,6 +29,10 @@ func (s *Server) getIssue(h http.Header, _ toolArgs) (wp.Obj, error) {
 	if err != nil {
 		return nil, err
 	}
+	family, err := s.family(c)
+	if err != nil {
+		return nil, err
+	}
 	s.log.info("get_issue sub=%s repo=%s issue=%d comments=%d", c.sub, c.e.Repo, c.e.Issue, len(comments))
 	view, err := issueView(issue)
 	if err != nil {
@@ -36,6 +40,7 @@ func (s *Server) getIssue(h http.Header, _ toolArgs) (wp.Obj, error) {
 	}
 	view = append(view, wp.KV{K: "template_fields", V: templateFields(wp.Str(wp.Get(issue, "body")))},
 		wp.KV{K: "comments_total", V: len(comments)})
+	view = append(view, family...)
 	shown := []wp.Obj{}
 	start := max(0, len(comments)-maxIssueComments)
 	for _, cm := range comments[start:] {
@@ -223,7 +228,7 @@ func (s *Server) getTask(h http.Header, _ toolArgs) (wp.Obj, error) {
 	if err != nil {
 		return nil, err
 	}
-	base, err := s.defaultBranch(c.token, c.e.Repo)
+	base, err := s.baseBranch(c)
 	if err != nil {
 		return nil, err
 	}
@@ -249,12 +254,16 @@ func (s *Server) getTask(h http.Header, _ toolArgs) (wp.Obj, error) {
 		prLog = asText(number)
 		prView = wp.Obj{{"number", number}, {"url", pr["html_url"]}, {"draft", pr["draft"]}, {"head", head}}
 	}
+	family, err := s.family(c)
+	if err != nil {
+		return nil, err
+	}
 	submit := s.submitHelp()
 	if c.e.Resolution != nil {
 		submit = "Use resolve_base with the merged text for each base_conflicts file from get_feedback, or decline if unsafe. Do not use submit.sh."
 	}
 	s.log.info("get_task sub=%s repo=%s issue=%d round=%d pr=%s", c.sub, c.e.Repo, n, rnd, prLog)
-	return wp.Obj{
+	return append(wp.Obj{
 		{"issue", issue},
 		{"acceptance_criteria", criteria},
 		{"branch", branchOf(n)},
@@ -264,7 +273,7 @@ func (s *Server) getTask(h http.Header, _ toolArgs) (wp.Obj, error) {
 		{"protected_paths", append([]string{}, c.d.ProtectedPaths...)},
 		{"how_to_submit", submit},
 		{"how_to_decline", declineHelp()},
-	}, nil
+	}, family...), nil
 }
 
 func (s *Server) getFeedback(h http.Header, _ toolArgs) (wp.Obj, error) {
@@ -275,7 +284,7 @@ func (s *Server) getFeedback(h http.Header, _ toolArgs) (wp.Obj, error) {
 	if err != nil {
 		return nil, err
 	}
-	base, err := s.defaultBranch(c.token, c.e.Repo)
+	base, err := s.baseBranch(c)
 	if err != nil {
 		return nil, err
 	}
@@ -393,8 +402,7 @@ func (s *Server) resolveBase(h http.Header, a toolArgs) (wp.Obj, error) {
 		return nil, errors.New("resolve_base requires a conflict resolution turn")
 	}
 	merge := *c.e.Resolution
-	merge.BaseBranch, err = s.defaultBranch(c.token, c.e.Repo)
-	if err != nil {
+	if merge.BaseBranch, err = s.baseBranch(c); err != nil {
 		return nil, err
 	}
 	return merge.Resolve(s.writeGitHub(c.token), s.writeLimits, a.resolutions)
@@ -476,7 +484,7 @@ func (s *Server) decline(h http.Header, a toolArgs) (wp.Obj, error) {
 	if err := checkText("the reason", reason, maxDecline); err != nil {
 		return nil, err
 	}
-	base, err := s.defaultBranch(c.token, c.e.Repo)
+	base, err := s.baseBranch(c)
 	if err != nil {
 		return nil, err
 	}
@@ -635,6 +643,10 @@ func (s *Server) getPR(h http.Header, _ toolArgs) (wp.Obj, error) {
 		}
 		issueError = wp.Runes(err.Error(), 300)
 	}
+	family, err := s.family(c)
+	if err != nil {
+		return nil, err
+	}
 	reviews := []any{}
 	if kind != "router" {
 		if reviews, err = s.botReviews(c.token, c.e.Repo, number, []string{role}); err != nil {
@@ -746,6 +758,7 @@ func (s *Server) getPR(h http.Header, _ toolArgs) (wp.Obj, error) {
 		{"previous_comments", previous},
 		{"changed_files", changed},
 	}
+	out = append(out, family...)
 	if issueError != "" {
 		out = append(out, wp.KV{K: "issue_error", V: issueError})
 	}
