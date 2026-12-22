@@ -17,7 +17,7 @@ go test -race ./...
 Expect no output from the formatter. After changing the links in `llms.txt`, run
 `go generate .` and commit the regenerated `sources_gen.go` and `.dockerignore`.
 For changes to validation or cluster data read by
-the TUI, also run `scripts/e2e.sh` with kwokctl and kubectl installed. It creates a
+`kfactory web`, also run `scripts/e2e.sh` with kwokctl, kubectl, jq and curl installed. It creates a
 temporary API server and etcd. It does not run models or contact GitHub Apps.
 
 Keep changes focused. Add a regression test with invented fixtures, update the

@@ -55,8 +55,8 @@ was written from are not part of this repository. What has run on a cluster is i
   `web.githubTokenSecret` settings have been removed.
 - [Run history](CONTROLLER.md#run-history) uses namespaced `kfactory.dev/v1alpha1`
   `KFactoryRun` objects. Install the shared CRD before upgrading a release. Helm enables
-  publication independently of the web pod. Consumers can inspect `kubectl get kfactoryruns`,
-  the dashboard Runs tab or `kfactory tui --view runs`. The controller alone writes status.
+  publication independently of the web pod. Consumers can inspect `kubectl get kfactoryruns`
+  or the dashboard Runs tab. The controller alone writes status.
   These summaries cannot authorize actions, and deleting them does not cancel or restart work.
 - [Watched repositories](CONTROLLER.md#watched-repositories): one install watches one or more
   repositories of one owner (`github.repositories`, `KFACTORY_REPOS`, `owner/name` separated by
@@ -65,8 +65,7 @@ was written from are not part of this repository. What has run on a cluster is i
   Secrets cover the repositories that pass all three App checks. The MCP server serves an Agent only when its issue and
   pull request are in one listed repository, and every call it makes is for that repository.
 - [Controller scheduling](CONTROLLER.md) allows 1 to 16 issue workers per pass
-  (`controller.issueWorkers`, `KFACTORY_ISSUE_WORKERS`, default 1). TUI Agent details
-  read the Harness and AgentTemplate reference names directly from the Agent.
+  (`controller.issueWorkers`, `KFACTORY_ISSUE_WORKERS`, default 1).
 
 ## 1. Build or reuse
 
@@ -93,7 +92,7 @@ watches one or more GitHub repositories (`owner/name`) of one owner.
 ## 3. Files and who owns them
 
 ```
-main.go                              CLI dispatch for workloads, repository tools, tui, web, llm and version
+main.go                              CLI dispatch for workloads, repository tools, web, llm and version
 guide.go, sources_gen.go             kfactory llm and the embedded documents it serves (go generate .)
 internal/controller/                 the reconciler (kfactory controller)
 internal/merge/                      the merge step
@@ -108,7 +107,7 @@ internal/onboard/                    kfactory init, doctor, plan, explain and on
 internal/catalog/                    the llms.txt index reader; generate/ writes sources_gen.go
 internal/runs/                       shared KFactoryRun API and paged reads
 internal/web/                        read-only browser dashboard (kfactory web)
-internal/tui/                        the terminal UI (kfactory tui); see its README.md
+internal/cluster/                    reads and watches the cluster and parses it into the model kfactory web shows
 internal/charttest/                  the chart test (helm template and helm lint)
 internal/testdata/                   fixtures several packages share: golden/, and demo-repo/.kfactory/, the
                                      definition of the demo repository (a separate repository)

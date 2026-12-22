@@ -18,7 +18,6 @@ Links track main. Substitute the corresponding tag or commit for version-specifi
 - [Trust boundaries and permissions](https://raw.githubusercontent.com/paurosello/kfactory/main/SECURITY.md)
 - [Scheduling and recovery](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/CONTROLLER.md)
 - [Interfaces and names](https://raw.githubusercontent.com/paurosello/kfactory/main/docs/CONTRACT.md)
-- [Terminal dashboard](https://raw.githubusercontent.com/paurosello/kfactory/main/internal/tui/README.md)
 - [Browser dashboard](https://raw.githubusercontent.com/paurosello/kfactory/main/internal/web/README.md)
 - [Offline acceptance tester dependencies](https://raw.githubusercontent.com/paurosello/kfactory/main/tooling/README.md)
 - [Overview and first issue](https://raw.githubusercontent.com/paurosello/kfactory/main/README.md)

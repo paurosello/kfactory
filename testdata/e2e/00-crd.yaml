@@ -1,6 +1,6 @@
 # A stand-in for the Agent CRD: the group, names, version and a status subresource, and nothing
 # else. Every field is kept as written; the API server checks no schema. Enough for the list
-# calls the TUI makes.
+# and watch calls `kfactory web` makes.
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:

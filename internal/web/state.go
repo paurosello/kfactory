@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/paurosello/kfactory/internal/cluster"
 	"github.com/paurosello/kfactory/internal/runs"
-	"github.com/paurosello/kfactory/internal/tui"
 )
 
 // Only expose the fields used for display. In particular, keep prompts, errors,
@@ -79,13 +79,12 @@ var (
 	sessionID  = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 )
 
-func project(r tui.Repo, cluster tui.Cluster, base string, history []runSummary) repository {
+func project(r cluster.Repo, state cluster.State, base string, history []runSummary) repository {
 	out := repository{Name: r.Name, Runs: history, Roles: []role{}, Issues: []*issue{}}
 	if repoPath.MatchString(r.Name) {
 		out.URL = "https://github.com/" + r.Name
 	}
-	if r.Definition != nil && r.Definition.Definition != nil {
-		d := r.Definition.Definition
+	if d := r.Definition; d != nil {
 		for _, s := range []role{{d.Gate, "gate"}, {d.Author, "author"}, {d.Route, "router"}} {
 			if s.Role != "" {
 				out.Roles = append(out.Roles, s)
@@ -97,7 +96,7 @@ func project(r tui.Repo, cluster tui.Cluster, base string, history []runSummary)
 	}
 	groups := map[int]*issue{}
 	for _, idx := range r.Agents {
-		a := cluster.Agents[idx]
+		a := state.Agents[idx]
 		n := 0
 		if a.Issue != nil {
 			n = *a.Issue
@@ -176,7 +175,7 @@ type observation struct {
 	Issue int
 }
 
-func (d *dashboard) update(s tui.Snapshot, base string) {
+func (d *dashboard) update(s cluster.Snapshot, base string) {
 	if s.Err != "" {
 		d.Status = "stale"
 		return
@@ -207,8 +206,8 @@ func (d *dashboard) update(s tui.Snapshot, base string) {
 			return cmp.Or(cmp.Compare(b.LastTransitionAt, a.LastTransitionAt), cmp.Compare(b.ID, a.ID))
 		})
 	}
-	for _, repo := range s.Cluster.Repos {
-		r := project(repo, s.Cluster, base, grouped[repo.Name])
+	for _, repo := range s.State.Repos {
+		r := project(repo, s.State, base, grouped[repo.Name])
 		delete(grouped, repo.Name)
 		d.Repos = append(d.Repos, r)
 		for _, i := range r.Issues {
@@ -242,7 +241,7 @@ func (d *dashboard) update(s tui.Snapshot, base string) {
 	}
 	// Keep retained records visible even when the installation has gone away.
 	for _, name := range slices.Sorted(maps.Keys(grouped)) {
-		d.Repos = append(d.Repos, project(tui.Repo{Name: name}, s.Cluster, base, grouped[name]))
+		d.Repos = append(d.Repos, project(cluster.Repo{Name: name}, s.State, base, grouped[name]))
 	}
 	for _, o := range before {
 		changes = append(changes, event{s.At, o.Repo, o.Issue, o.Agent.Role, "Agent removed", "Removed", ""})

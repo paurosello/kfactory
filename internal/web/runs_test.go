@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/paurosello/kfactory/internal/cluster"
 	"github.com/paurosello/kfactory/internal/runs"
-	"github.com/paurosello/kfactory/internal/tui"
 )
 
 func TestRunProjection(t *testing.T) {
@@ -19,9 +19,9 @@ func TestRunProjection(t *testing.T) {
 	archived := merged
 	archived.Name = "old-merged"
 	archived.Spec.Repository = "example/old"
-	s := tui.Snapshot{Runs: []runs.Run{merged, active, archived}, Cluster: tui.Cluster{
-		Repos:  []tui.Repo{{Name: repo, Agents: []int{0}}},
-		Agents: []tui.Agent{{Issue: &active.Spec.Issue, Name: "old-reviewer", Head: "1234567"}},
+	s := cluster.Snapshot{Runs: []runs.Run{merged, active, archived}, State: cluster.State{
+		Repos:  []cluster.Repo{{Name: repo, Agents: []int{0}}},
+		Agents: []cluster.Agent{{Issue: &active.Spec.Issue, Name: "old-reviewer", Head: "1234567"}},
 	}}
 	d := dashboard{}
 	d.update(s, "")
@@ -40,14 +40,14 @@ func TestRunProjection(t *testing.T) {
 	if err != nil || strings.Contains(string(data), "private-annotation") {
 		t.Fatal("unexpected dashboard data", err)
 	}
-	s.Cluster = tui.Cluster{}
+	s.State = cluster.State{}
 	d.update(s, "")
 	if len(d.Repos) != 2 || len(d.Repos[1].Issues) != 1 || d.Repos[1].Issues[0].RunID != active.Name {
 		t.Fatal("lost active run without Agent")
 	}
 	s.Runs = nil
 	s.RunsError = "private-error"
-	s.Cluster.Repos = []tui.Repo{{Name: repo}}
+	s.State.Repos = []cluster.Repo{{Name: repo}}
 	d.update(s, "")
 	data, _ = json.Marshal(d)
 	if d.Status != "live" || !d.RunsUnavailable || strings.Contains(string(data), "private-error") {

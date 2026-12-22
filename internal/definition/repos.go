@@ -8,7 +8,7 @@ import (
 )
 
 // ConfigMap is the ConfigMap the controller publishes each watched repository's definition in,
-// for the MCP server and the TUI to read; one key per repository (Key).
+// for the MCP server and the web dashboard to read; one key per repository (Key).
 const ConfigMap = "kfactory-definition"
 
 var repoNameRE = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`)

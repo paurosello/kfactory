@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/paurosello/kfactory/internal/tui"
+	"github.com/paurosello/kfactory/internal/cluster"
 )
 
 func TestTimeline(t *testing.T) {
 	n, pr := 42, 57
-	a := tui.Agent{Name: "agent", Role: "author", Kind: "author", Issue: &n, PR: &pr, SessionID: "session-1", TaskID: "omit-this", LastError: "omit-this", Phase: "Idle", PhaseSince: "2025-01-02T03:04:05Z", Round: "2", Head: "1234567"}
-	r := tui.Repo{Name: "example/shop", Agents: []int{0}, Definition: &tui.RepoDefinition{Definition: &tui.Definition{Author: "author", Review: []string{"security"}}}}
-	s := tui.Snapshot{At: 1800000000, Cluster: tui.Cluster{Repos: []tui.Repo{r}, Agents: []tui.Agent{a}}}
+	a := cluster.Agent{Name: "agent", Role: "author", Kind: "author", Issue: &n, PR: &pr, SessionID: "session-1", TaskID: "omit-this", LastError: "omit-this", Phase: "Idle", PhaseSince: "2025-01-02T03:04:05Z", Round: "2", Head: "1234567"}
+	r := cluster.Repo{Name: "example/shop", Agents: []int{0}, Definition: &cluster.Definition{Author: "author", Review: []string{"security"}}}
+	s := cluster.Snapshot{At: 1800000000, State: cluster.State{Repos: []cluster.Repo{r}, Agents: []cluster.Agent{a}}}
 	const base = "https://example.test/ui"
 	d := dashboard{}
 	d.update(s, base)
@@ -28,7 +28,7 @@ func TestTimeline(t *testing.T) {
 	if strings.Contains(string(data), "omit-this") {
 		t.Fatal("sensitive agent details leaked")
 	}
-	d.update(tui.Snapshot{Err: "connection lost"}, base)
+	d.update(cluster.Snapshot{Err: "connection lost"}, base)
 	if d.Status != "stale" || len(d.Repos) != 1 {
 		t.Fatal("lost last good data")
 	}
@@ -38,13 +38,13 @@ func TestTimeline(t *testing.T) {
 	}
 	for range eventLimit + 1 {
 		s.At++
-		s.Cluster.Agents[0].PhaseSince = time.Unix(s.At, 0).UTC().Format(time.RFC3339)
+		s.State.Agents[0].PhaseSince = time.Unix(s.At, 0).UTC().Format(time.RFC3339)
 		d.update(s, base)
 	}
 	if len(d.Events) != eventLimit || d.Events[0].At != s.At {
 		t.Fatal("activity buffer is not bounded or ordered")
 	}
-	s.Cluster.Repos[0].Agents = nil
+	s.State.Repos[0].Agents = nil
 	d.update(s, base)
 	if d.Events[0].Phase != "Removed" || len(d.Repos[0].Issues) != 0 {
 		t.Fatal("stale agent after removal")

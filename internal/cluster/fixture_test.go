@@ -1,4 +1,4 @@
-package tui
+package cluster
 
 // Made-up cluster contents for the unit tests, which must not depend on a cluster. The shapes follow what the controller writes.
 
@@ -8,12 +8,6 @@ import (
 
 	"github.com/paurosello/kfactory/internal/definition"
 )
-
-// fixtureNow is the time the fixture's ages are measured from.
-const fixtureNow = "2026-12-14T17:30:00Z"
-
-// fixtureContexts are the made-up kubeconfig contexts.
-var fixtureContexts = []string{"kind-demo", "staging"}
 
 type obj = map[string]any
 
@@ -138,6 +132,6 @@ func fixtureDefinition() string {
 	return definition.Dumps(d)
 }
 
-func fixtureCluster() Cluster {
+func fixtureCluster() State {
 	return build(fixtureAgents(), fixtureDeployments(), []namespacedText{{"kfactory", "acme/shop", fixtureDefinition()}})
 }

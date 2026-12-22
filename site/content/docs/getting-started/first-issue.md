@@ -36,15 +36,14 @@ whose body ends with `Closes #<number>`. Watch the agents live:
 
 ```sh
 kfactory web            # open http://127.0.0.1:8080/
-kfactory tui            # interactive
-kfactory tui --once     # one snapshot
 kfactory explain <number>
 ```
 
 For direct session links, supply your kagent UI base URL to
 [`kfactory web --kagent-url`](../../reference/cli#web). If the conversation belongs to the
 controller and kagent shows `Session not found`, try the Agent link instead.
-Select **Runs** or use `kfactory tui --view runs --once` to see status after Agent cleanup.
+Select **Runs** in the dashboard, or run `kubectl -n kfactory get kfactoryruns -o wide`, to see
+status after Agent cleanup.
 Both read Kubernetes only. The controller records new runs when
 [run tracking](../../configuration/helm-values#run-history) is enabled.
 
