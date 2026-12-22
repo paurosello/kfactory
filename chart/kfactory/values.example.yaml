@@ -19,6 +19,8 @@ substrate:
   snapshotLocation: s3://example-bucket/kfactory
 merge:
   autoClasses: []
+features:
+  enabled: false   # see README.md, Feature branches
 # Verify pod labels and network dependencies first. See README.md, Network isolation.
 networkPolicy:
   enabled: false

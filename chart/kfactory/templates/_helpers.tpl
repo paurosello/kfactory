@@ -204,6 +204,7 @@ jwtAuthentication:
 {{- range (.Values.merge.autoClasses | default list) }}
 {{- if not (has . (list "low" "security-patch")) }}{{ fail (printf "merge.autoClasses: %q cannot merge automatically; only low and security-patch can" .) }}{{ end }}
 {{- end }}
+{{- if not (kindIs "bool" .Values.features.enabled) }}{{ fail "features.enabled must be a boolean" }}{{ end }}
 {{- if not (and (kindIs "bool" .Values.runs.enabled) (kindIs "bool" .Values.runs.includeTitles)) }}{{ fail "runs.enabled and runs.includeTitles must be booleans" }}{{ end }}
 {{- if or (not (regexMatch "^[1-9][0-9]{0,3}$" (toString .Values.runs.retentionDays))) (gt (int .Values.runs.retentionDays) 3650) }}{{ fail "runs.retentionDays must be an integer from 1 to 3650" }}{{ end }}
 {{- $hook := .Values.controller.webhook }}

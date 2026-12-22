@@ -162,6 +162,8 @@ cluster over HTTPS; if it cannot, stay with polling.
    | Issues | A label changed, the issue was edited or closed |
    | Sub-issues, Issue dependencies | With feature branches: the plan of a parent changed |
    | Issue comments | A person answered the gate; the author declined a round |
+   | Sub issues | With [feature branches](../../studio/plan-a-feature): a sub-issue was added or removed |
+   | Issue dependencies | With feature branches: a "blocked by" relation was added or removed |
    | Pull requests | Opened, new head, label changed, merged or closed |
    | Pull request reviews | A reviewer posted its review |
    | Pushes | The default branch moved: reload the definition |

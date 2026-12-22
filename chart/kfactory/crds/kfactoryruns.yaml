@@ -53,6 +53,8 @@ spec:
                 reason: {type: string, maxLength: 128}
                 deadline: {type: string, format: date-time}
                 title: {type: string, maxLength: 512}
+                parent: {type: integer, minimum: 1}
+                waitsFor: {type: array, maxItems: 100, items: {type: integer, minimum: 1}}
                 pullRequest: {type: integer, minimum: 1}
                 round: {type: integer, minimum: 0}
                 head: {type: string, maxLength: 64}

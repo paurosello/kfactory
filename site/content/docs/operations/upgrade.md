@@ -28,6 +28,9 @@ kubectl apply -f chart/kfactory/crds/kfactoryruns.yaml
 kubectl wait --for=condition=Established crd/kfactoryruns.kfactory.dev
 ```
 
+An older CRD drops the fields it does not know. Until the current one is applied, runs lack
+their parent issue and the issues they wait for, and the dashboard cannot group or explain them.
+
 Helm uninstall leaves the CRD and any run history in a retained namespace. Deleting
 the CRD erases run history in every namespace.
 
@@ -51,6 +54,28 @@ kubectl -n kfactory rollout restart deploy/kfactory-mcp-server
 
 With `substrate.caBundle` set, as every [Argo CD](../platform#substrates-ca) install needs, `helm
 upgrade` alone does not refresh the CA: put the new PEM in the values first.
+
+## Feature branches and issue specs in existing repositories
+
+`kfactory init` writes the prompts of a new repository. An existing repository owns its role files,
+so an upgrade does not touch them: until you copy the new lines, its agents work as before and do
+not know about the issue spec or the feature a sub-issue belongs to.
+
+1. Compare your files under `.kfactory/roles/` with the
+   [starter role files](https://github.com/paurosello/kfactory/tree/main/internal/definition/starter/roles)
+   of the release you upgrade to, and copy the lines about the issue spec into the gate and the
+   lines about the parent issue into the gate, the author and the reviewers. Keep your own rules.
+2. If you want an issue spec, add `.kfactory/issue-spec.md`. The gate checks an issue against it,
+   and [the Studio](../../studio) shows it while a person plans.
+3. For [feature branches](../../studio/plan-a-feature), add `features: {parallel: 1}` to
+   `.kfactory/factory.yaml` and check that CI also runs on pull requests that do not target the
+   default branch.
+4. Run `kfactory validate --hints`, then merge the change to the default branch.
+
+The operator then sets `features.enabled: true` and, in webhook mode, adds the events
+[Sub issues and Issue dependencies](../controller#webhook-mode) to each repository's webhook. The
+GitHub Apps need no new permission; this was read from GitHub's API description and not tested on
+GitHub.
 
 ## Uninstall
 

@@ -30,7 +30,8 @@ For local repository changes only, follow [ONBOARD.md](ONBOARD.md).
   Secret references, labels, branch protection and offline acceptance tester tooling.
   Report missing dependencies and their owners. Keep untrusted work off the cluster until isolated.
 - Start from [example values](chart/kfactory/values.example.yaml). Set the repository,
-  App metadata, models and matching image. Keep `merge.autoClasses: []`.
+  App metadata, models and matching image. Keep `merge.autoClasses: []`
+  and `features.enabled: false`.
   For a published install use the [OCI commands](README.md#install-on-kubernetes)
   with the exact chart version and matching image tag. Render and server-dry-run that
   chart with the intended values before installing. Use explicit Helm `--kube-context`.
@@ -45,7 +46,8 @@ For local repository changes only, follow [ONBOARD.md](ONBOARD.md).
 - Confirm the full owner/name, the definition on the default branch (a repository without
   `.kfactory/factory.yaml` is not run; its owner writes one with `kfactory init`), required checks, labels,
   branch protection and access for author, reviewer and merger Apps. Check the
-  per-repo webhook if enabled. Report any missing repo setup separately.
+  per-repo webhook if enabled; with [feature branches](chart/kfactory/README.md#feature-branches)
+  it also needs the events Sub issues and Issue dependencies, else changes wait for the resync. Report any missing repo setup separately.
 - **Shared Helm release.** Confirm the same owner and permission to share credentials.
   Otherwise propose an isolated install. Append once to `github.repositories` in the
   existing values. Preserve every other entry and setting. Render and dry-run the [same chart version](chart/kfactory/README.md#several-repositories-in-one-install)

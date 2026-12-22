@@ -190,8 +190,16 @@ controller:
 merge:
   # Classes the controller merges by itself (low, security-patch). Empty: every pull request is
   # merged by a person, and kfactory/decision records "automatic (shadow)" where it would have
-  # merged. This is the only switch for the automatic route.
+  # merged. This is the only switch for automatic merges into the default branch.
   autoClasses: []
+
+features:
+  # Let one labelled issue run its sub-issues on a feature branch, merged as one pull request. It
+  # also needs `features` with `parallel` in the repository's .kfactory/factory.yaml; without both,
+  # a labelled issue runs on its own as before. When on, the controller merges each sub-issue's
+  # pull request into the feature branch by itself, whatever its class. The final pull request
+  # follows merge.autoClasses.
+  enabled: false
 
 mcpServer:
   # The server keeps no state (the Agents are its session table), so it can run more than one replica.
