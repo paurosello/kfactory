@@ -69,24 +69,25 @@ func (m BaseMerge) snapshot(gh GitHub, commit string) (snapshot, error) {
 	return out, nil
 }
 
-func (m BaseMerge) current(gh GitHub) error {
+// current is the open pull request, as long as it, its branch and its base are the pinned ones.
+func (m BaseMerge) current(gh GitHub) (map[string]any, error) {
 	pr, _, err := pullRequest(gh, m.Repo, m.Branch)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if pr == nil || Get(pr["head"], "sha") != m.Head || Get(pr["base"], "ref") != m.BaseBranch || Get(pr["base"], "sha") != m.Base {
-		return errors.New("open pull request or base changed, stop this resolution")
+		return nil, errors.New("open pull request or base changed, stop this resolution")
 	}
 	for branch, want := range map[string]string{m.Branch: m.Head, m.BaseBranch: m.Base} {
 		sha, exists, err := refSHA(gh, m.Repo, branch)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if !exists || sha != want {
-			return errors.New("branch moved, stop this resolution")
+			return nil, errors.New("branch moved, stop this resolution")
 		}
 	}
-	return nil
+	return pr, nil
 }
 
 // Resolve returns the three versions for inspection when resolutions is nil.
@@ -96,7 +97,8 @@ func (m BaseMerge) Resolve(gh GitHub, lim Limits, resolutions map[string]string)
 	if m.Round < 2 || !shaRE.MatchString(m.Head) || !shaRE.MatchString(m.Base) || m.Branch == m.BaseBranch {
 		return nil, errors.New("invalid resolution turn")
 	}
-	if err := m.current(gh); err != nil {
+	pr, err := m.current(gh)
+	if err != nil {
 		return nil, err
 	}
 	cmp, err := m.request(gh, "GET", "/compare/"+m.Base+"..."+m.Head, nil)
@@ -107,7 +109,9 @@ func (m BaseMerge) Resolve(gh GitHub, lim Limits, resolutions map[string]string)
 	if !shaRE.MatchString(ancestor) || ancestor == m.Base || ancestor == m.Head {
 		return nil, errors.New("expected divergent branches")
 	}
-	if lastComparedRound(cmp)+1 != m.Round {
+	// A pull request without a round is at round 1, as the controller counts it: the first commit of
+	// a feature branch's pull request is a sub-issue's.
+	if max(lastComparedRound(cmp, featureHead(pr)), 1)+1 != m.Round {
 		return nil, errors.New("stale resolution round")
 	}
 	old, err := m.snapshot(gh, ancestor)
@@ -227,7 +231,7 @@ func (m BaseMerge) publish(gh GitHub, baseTree string, changes []map[string]any)
 	if !shaRE.MatchString(sha) {
 		return nil, errors.New("missing merge commit")
 	}
-	if err := m.current(gh); err != nil {
+	if _, err := m.current(gh); err != nil {
 		return nil, err
 	}
 	_, err = m.request(gh, "PATCH", "/git/refs/heads/"+q(m.Branch), map[string]any{"sha": sha, "force": false})
