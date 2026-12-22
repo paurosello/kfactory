@@ -7,6 +7,9 @@ Onboard this repository to kfactory using https://raw.githubusercontent.com/paur
 Prepare a local change, validate it, and tell me what still needs an operator. Leave GitHub and the cluster unchanged.
 ```
 
+To turn ideas into issues for a factory, install the
+[kfactory Studio plugin](../plugins/kfactory-studio/README.md) instead.
+
 The [standalone guide](../ONBOARD.md) also works without the CLI. For repeated use,
 install the skill below.
 

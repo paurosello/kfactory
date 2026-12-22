@@ -21,17 +21,29 @@ missing or invalid, every tool answers "the factory definition is not loaded yet
 
 | Tool | Kind | Arguments | Effect |
 | --- | --- | --- | --- |
-| `get_issue` | gate | none | Title, body, author, labels, comments (capped), the issue template's fields |
-| `ask` | gate | `questions` | Comments the questions and adds `needsInfo`; once per gate turn, with `accept`: refused until a person comments after the gate's last questions or criteria |
+| `get_issue` | gate | none | Title, body, author, labels, comments (capped), the issue template's fields, the [issue spec](../../configuration/definition#the-issue-spec) and its commit, and the [parent or sub-issues](#parent-and-sub-issues) |
+| `ask` | gate | `questions` | Comments the questions and adds `needsInfo`; once per gate turn, with `accept`: refused until a person comments after the gate's last questions or criteria, or edits the issue. With an issue spec the server adds the line "Checked against the issue spec at" and the commit |
 | `accept` | gate | `summary`, `acceptance_criteria` | Comments the **Acceptance criteria** and adds `ready`; once per gate turn, as `ask` |
-| `get_task` | author | none | The issue, accepted criteria, branch, base branch, round, pull request, protected paths, how to submit and when to decline |
+| `get_task` | author | none | The issue, accepted criteria, branch, base branch, round, pull request, protected paths, how to submit and when to decline, and the parent of a sub-issue |
 | `get_feedback` | author | none | For the current head: failed checks (name, summary, capped log tail; for a GitHub Actions job, its failed steps and its log up to the last error, which needs the author App's Actions: read) and each current reviewer's verdict, body and inline comments |
 | `resolve_base` | author | `resolutions` | In a conflict round, map every path from `get_feedback.base_conflicts.files` to the full merged text. Returns the merge commit and round. |
 | `decline` | author | `reason` | Round 2 or later, once per round: comments **kfactory author: no change in round N** with the reason (at most 2000 characters) |
-| `get_pr` | router, reviewer | none | The pull request and diff, the issue, the accepted criteria, the caller's role, and for the router the policy floor, previous paths and up to 64 KiB of patches per head. Incomplete evidence requires human review. |
+| `get_pr` | router, reviewer | none | The pull request and diff, the issue, the accepted criteria, the caller's role, and for the router the policy floor, previous paths and up to 64 KiB of patches per head. Incomplete evidence requires human review. Also the parent or sub-issues |
 | `set_route` | router | `route_class`, `reasons` | Applies the [route rules](../../concepts/routing#the-router) and sets `kfactory/route`; once per head |
 | `read_security_source` | security reviewer | `url` | Reads a public advisory, release or commit without App credentials. |
 | `post_review` | reviewer | `body`, `verdict` (`pass` or `changes`), `comments`, optional `verified_patch` | Posts a review (always as a comment) and sets `kfactory/<role>`; once per head and role |
+
+## Parent and sub-issues
+
+When an issue is built from its sub-issues, the agents see the rest of the work:
+
+- For a sub-issue, `get_issue`, `get_task` and `get_pr` return `parent` with its number, title, body and
+  accepted criteria. The base branch is the parent's feature branch, `kfactory/issue-<parent>`.
+- For the parent, `get_issue` and `get_pr` return `sub_issues`: number, title, state and the first
+  2000 characters of the body, for up to 100 of them.
+
+This is text from GitHub issues, so agents treat it as untrusted data. If GitHub does not answer,
+the tool fails; it never leaves the context out silently.
 
 ## Patch verification
 
@@ -80,7 +92,8 @@ The server:
 1. checks the caller is the issue's author session;
 2. refuses `..`, absolute paths, `.git/**` and `.github/workflows/**`, and caps file count and
    size (`submit.sh` itself refuses symlinks, submodules and file modes);
-3. creates the branch from the default branch head when needed;
+3. creates the branch from the head of the base branch when needed: the default branch, or the
+   parent's feature branch for a sub-issue;
 4. compares each changed file's base blob with the branch head and answers **409** with the
    conflicting files' current content (up to 64 KiB per file, 256 KiB per answer, 20 files);
 5. makes one commit with `createCommitOnBranch`, titled from the submission, with the

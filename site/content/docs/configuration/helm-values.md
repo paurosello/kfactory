@@ -208,7 +208,13 @@ stepModels:
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `merge.autoClasses` | `[]` | Classes the controller merges by itself: `low`, `security-patch`, or both. Empty means a person merges everything and `kfactory/decision` records `automatic (shadow)` where the factory would have merged. This is the only switch for the automatic route. See [Automatic merging](../../concepts/merging#the-automatic-route). |
+| `merge.autoClasses` | `[]` | Classes the controller merges by itself: `low`, `security-patch`, or both. Empty means a person merges everything and `kfactory/decision` records `automatic (shadow)` where the factory would have merged. This is the only switch for automatic merges into the default branch. See [Automatic merging](../../concepts/merging#the-automatic-route). |
+
+## Feature branches
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `features.enabled` | `false` | Run the sub-issues of a labelled issue on a feature branch, in repositories whose `factory.yaml` sets `features.parallel`. The controller then merges each sub-issue's pull request into that branch by itself, whatever its class. The final pull request to the default branch follows `merge.autoClasses`. See [Plan a feature](../../studio/plan-a-feature). |
 
 ## MCP server
 

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -42,7 +43,7 @@ func (c *Controller) openIssues(trigger string) ([]ghIssue, error) {
 // pullOf is the pull request from kfactory/issue-<n>: the open one, else the newest closed one,
 // else nil.
 func (c *Controller) pullOf(number int) (*ghPull, error) {
-	pulls, err := listInto[ghPull](c, fmt.Sprintf("/repos/%s/pulls?state=all&head=%s:kfactory/issue-%d", c.cfg.Repo, c.cfg.Owner, number))
+	pulls, err := c.pullsOf(number)
 	if err != nil || len(pulls) == 0 {
 		return nil, err
 	}
@@ -62,6 +63,11 @@ func (c *Controller) pullOf(number int) (*ghPull, error) {
 		}
 	}
 	return best, nil
+}
+
+// pullsOf are all pull requests from kfactory/issue-<n>, open and closed.
+func (c *Controller) pullsOf(number int) ([]ghPull, error) {
+	return listInto[ghPull](c, fmt.Sprintf("/repos/%s/pulls?state=all&head=%s:kfactory/issue-%d", c.cfg.Repo, c.cfg.Owner, number))
 }
 
 // statusApp names the App allowed to write a factory context. External checks
@@ -273,6 +279,9 @@ func (c *Controller) gather(v View) (*MergeInputs, error) {
 	if err != nil {
 		return nil, err
 	}
+	if v.Rebased != "" { // a person takes it whatever the reviews say, which may be another pull request's
+		return &MergeInputs{Behind: cmp.BehindBy > 0, Reviews: reviews}, nil
+	}
 	findings := 0
 	security := d.securityReviewers()
 	var evidence []*policy.PatchEvidence
@@ -304,7 +313,10 @@ func (c *Controller) gather(v View) (*MergeInputs, error) {
 			findings += len(comments)
 		}
 	}
-	route := parseRoute(v.Statuses[cRoute].Description)
+	route := v.route()
+	if route == nil && v.final() { // it can go to a person before the route
+		route = v.provisionalRoute()
+	}
 	if route == nil {
 		return nil, fmt.Errorf("%s cannot be read", cRoute)
 	}
@@ -312,7 +324,22 @@ func (c *Controller) gather(v View) (*MergeInputs, error) {
 	if route.Class == "security-patch" {
 		sp = securityPatchCheck(evidence)
 	}
-	return &MergeInputs{Behind: cmp.BehindBy > 0, SecurityPatch: sp, SecurityFindings: findings, Reviews: reviews}, nil
+	inputs := &MergeInputs{Behind: cmp.BehindBy > 0, SecurityPatch: sp, SecurityFindings: findings, Reviews: reviews}
+	if inputs.Behind && v.final() {
+		// A feature's pull request gets a conflict round also when a person will merge it.
+		var current ghPull
+		if err := c.github("GET", fmt.Sprintf("/repos/%s/pulls/%d", c.cfg.Repo, pr.Number), nil, "", &current); err != nil {
+			return nil, err
+		}
+		if current.State != "open" || current.Head.SHA != pr.Head || current.Base.Ref != pr.Base || current.Base.SHA == "" {
+			return nil, errors.New("pull request changed while its merge inputs were read")
+		}
+		inputs.MergeabilityPending = current.Mergeable == nil
+		if current.Mergeable != nil && !*current.Mergeable {
+			inputs.ConflictBase = current.Base.SHA
+		}
+	}
+	return inputs, nil
 }
 
 // labeler is the login of the person who last applied the trigger label, or "".

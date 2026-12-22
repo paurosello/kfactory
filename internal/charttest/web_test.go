@@ -85,7 +85,8 @@ func TestRunTracking(t *testing.T) {
 	}
 	docs := documents(out)
 	crd := find(t, docs, "CustomResourceDefinition", "kfactoryruns.kfactory.dev")
-	for _, text := range []string{"group: kfactory.dev", "scope: Namespaced", "kind: KFactoryRun", "name: v1alpha1", "status: {}", "jsonPath: .status.phase", "rule: self == oldSelf"} {
+	for _, text := range []string{"group: kfactory.dev", "scope: Namespaced", "kind: KFactoryRun", "name: v1alpha1", "status: {}", "jsonPath: .status.phase", "rule: self == oldSelf",
+		"parent: {type: integer, minimum: 1}", "waitsFor: {type: array, maxItems: 100, items: {type: integer, minimum: 1}}"} {
 		contains(t, crd, text, "run API")
 	}
 	ctl := find(t, docs, "Deployment", "kfactory-controller")

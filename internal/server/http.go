@@ -162,7 +162,7 @@ func (s *Server) submit(c *caller, body []byte) (int, wp.Obj, bool) {
 		s.log.warning("change failed sub=%s repo=%s issue=%d error=%s", c.sub, c.e.Repo, c.e.Issue, wp.Runes(err.Error(), 200))
 		return 500, nil, true
 	}
-	base, err := s.defaultBranch(c.token, c.e.Repo)
+	base, err := s.baseBranch(c)
 	if err != nil {
 		return fail(err)
 	}

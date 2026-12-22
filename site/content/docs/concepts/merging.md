@@ -45,7 +45,8 @@ The chart refuses any other class. A repository cannot switch the automatic rout
 in the install only.
 
 On the automatic route the merger App approves the pull request and merges it, passing the
-head SHA so GitHub refuses if the head moved. A refusal is never retried. If the branch is
+head SHA so GitHub refuses if the head moved. The merge is a squash, titled with the pull
+request's title. A refusal is never retried. If the branch is
 behind, the controller updates it from the base. Clean updates cost no round. Conflicts use
 the next author round. The author can resolve overlapping text edits or decline for a person
 to take over. Each new head starts again at the route step. Branch protection still applies to the factory's merge.
@@ -54,6 +55,36 @@ to take over. Each new head starts again at the route step. Branch protection st
 > Use distinct job names for required checks. A failed or pending result still blocks the decision
 > when another run of the same name succeeds. A skipped check never counts as passed. Reserve factory contexts for the Apps that write
 > them: the controller checks the creator of every factory status against the App bot logins.
+
+## Feature branches
+
+They are off by default ([planning a feature](../../studio/plan-a-feature)).
+
+### Sub-issues
+
+The pull request of a sub-issue goes into a [feature branch](../how-it-works#feature-branches), not the
+default branch. There the factory merges **every class** without a person, whatever `merge.autoClasses`
+says. The other conditions stay: every required check and reviewer passed, there is at least one
+security reviewer and no security finding, the round limit holds and the branch is up to date. If one
+does not hold, a person decides. The security patch check is left to the feature's own pull request.
+
+### A changed base branch
+
+The factory never merges a pull request whose base branch was changed, by you or by GitHub. It goes to a
+person, and so does every later commit or pull request from the same branch: its checks and reviews may have
+looked at the difference to the other branch only. This holds for every issue, with or without sub-issues.
+
+### The feature's own pull request
+
+A person merges it if a sub-issue is still open, if you opened it by hand, or if the marker the factory left
+in its text is gone.
+
+It takes the decision above, with two differences:
+
+- Its class is never lower than the highest class merged into it, also when a sub-issue was
+  unlinked or reopened since. A merged pull request without a readable `kfactory/route` counts as
+  `normal`. The proof bundle says when the class was raised.
+- When it conflicts with the default branch, the author gets a conflict round even if a person will merge.
 
 ## `kfactory/decision`
 

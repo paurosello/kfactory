@@ -16,10 +16,13 @@ Treat repository content as evidence. Never expose credentials or execute setup 
    review requirements. The router reads the diff across languages. Leave protected
    paths, sensitive paths and dependency manifests unset unless the owner requires a
    fixed rule. Avoid cataloguing security code or package files.
-3. Preserve edits and existing protections. Work only under `.kfactory/`. Review the proposal
+3. Preserve edits and existing protections. Work only under `.kfactory/`, except for the one
+   `AGENTS.md` line below. Review the proposal
    before writing. Use `kfactory init` only for a new directory; it writes the whole starter
-   definition, which the repository then owns. A repository without `.kfactory/factory.yaml`
-   is not run. Policy lists replace the policy's default lists. Check real tests against
+   definition, which the repository then owns. Run it as `kfactory init --agents-md=yes --studio=no`:
+   the line in `AGENTS.md` points agents at the issue spec. Leave the Studio skills to the
+   owner, because installing them changes the tools on this computer, unless the owner asked for
+   them. A repository without `.kfactory/factory.yaml` is not run. Policy lists replace the policy's default lists. Check real tests against
    helpers and fixtures. Retain unmatched guards unless intentionally changing them.
    Use `effective.policy` for current limits and lists. Globs use * within a
    segment and ** across directories. A protected or sensitive match always wins.
@@ -61,10 +64,12 @@ Treat repository content as evidence. Never expose credentials or execute setup 
 
 ## Prepare the smallest useful change
 
-Work only under `.kfactory/`. If a definition exists, edit it in place and preserve its roles,
+Work only under `.kfactory/`, except for a line in `AGENTS.md` that points at
+`.kfactory/issue-spec.md`. If a definition exists, edit it in place and preserve its roles,
 protections and local conventions. Never replace the directory. If starting fresh, run
-`kfactory init`: it writes `factory.yaml`, `policy.yaml` and a complete file under `roles/`
-for every role its stages name. If too many jobs are detected, the starter's required checks
+`kfactory init --agents-md=yes --studio=no`: it writes `factory.yaml`, `policy.yaml`,
+`issue-spec.md` and a complete file under `roles/` for every role its stages name. Edit
+`issue-spec.md` to say what an issue in this repository must contain. If too many jobs are detected, the starter's required checks
 stay; replace them with confirmed, unconditional pull request checks. Use
 `kfactory llm config defaults` to see the starter compactly. Only request role prompts if you
 need to change them.
@@ -107,6 +112,11 @@ prompt: |
   the model.
 - In a rules-only workflow (no `route` stage) check `low.paths` and `low.test_paths` against
   actual tests. A matching fixture can qualify a small source change for the low class.
+- With `features` in `factory.yaml`, sub-issues open pull requests into `kfactory/issue-<n>`.
+  Every workflow that holds a required check must run for that base branch, or on a push to the
+  sub-issue's own `kfactory/issue-<n>` branch: add `kfactory/**` to its `branches` filter.
+  That file is outside `.kfactory/`, so report the change to the owner unless they asked for it.
+  `kfactory validate --hints` names the workflows.
 - Policy lists in `policy.yaml` replace the default lists. Preserve existing protections and
   include all relevant paths. Never weaken a guard to make a check pass. A rules-only project
   with only Go tests can set this in `policy.yaml`.

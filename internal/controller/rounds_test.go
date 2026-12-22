@@ -317,7 +317,8 @@ func TestSecurityPatch(t *testing.T) {
 		n := setupSecurityPatch(w)
 		runToEnd(h, n)
 		pr := w.prForIssue(n)
-		if len(w.merges) != 1 || !reflect.DeepEqual(w.merges[0], map[string]any{"sha": pr.Head.SHA, "merge_method": "squash"}) {
+		if len(w.merges) != 1 || !reflect.DeepEqual(w.merges[0], map[string]any{"sha": pr.Head.SHA, "merge_method": "squash",
+			"commit_title": fmt.Sprintf("%s (#%d)", pr.Title, pr.Number), "commit_message": fmt.Sprintf("Issue: #%d", n)}) {
 			t.Error(w.merges)
 		}
 		if !strings.Contains(w.bundle(pr.Number), "All security reviewers verified") {

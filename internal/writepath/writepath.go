@@ -29,15 +29,18 @@
 //     or a base entry for a path that is neither added nor deleted is refused (400).
 //  3. Caps from the limits: file count (additions plus deletions), total content bytes, title
 //     length, description length; the title must be one non-empty line (400 or 413). Title and
-//     description must not contain any of the forbidden strings (400).
+//     description must not contain any of the forbidden strings or one of the controller's markers
+//     (400).
 //  4. Finds the branch head (GET git/ref/heads/<branch>); when the branch does not exist, the
-//     default branch head is the base the change is compared with, and the branch is created
+//     base branch head is what the change is compared with, and the branch is created
 //     from it later.
 //  5. Round. The server passes the round the controller wrote on the author Agent
 //     (kfactory.dev/round), or nil. The last round already on the branch is the newest
-//     "Kfactory-Round: <n>" trailer among the commits the branch has beyond the default branch
+//     "Kfactory-Round: <n>" trailer among the commits the branch has beyond the base branch
 //     (compare API), not only the head: the controller's update-branch puts a merge commit
-//     without a trailer on the head. When the branch does not exist the last round is 0. A nil
+//     without a trailer on the head. In the pull request of a feature branch only the commits
+//     after the one its "kfactory:feature-head" marker names count: the ones before are the
+//     sub-issues'. When the branch does not exist the last round is 0. A nil
 //     round means last + 1. A round lower than the last one is refused (409: the turn is
 //     stale). The same round twice is accepted (a retry, or a second submit in one turn).
 //  6. Per-file comparison with the branch head, using the head's tree (recursive; per-path
@@ -52,7 +55,7 @@
 //     Conflict* variables). StatusInBody renders it for the submit helper. When the branch does
 //     not exist and nothing is left to change, 400: no empty branch is made.
 //  7. A pull request for the branch that exists but is closed: 409, nothing is written.
-//  8. Creates the branch from the default branch head when it did not exist (POST git/refs).
+//  8. Creates the branch from the base branch head when it did not exist (POST git/refs).
 //  9. When something is left to change: one commit with the GraphQL mutation
 //     createCommitOnBranch, expectedHeadOid = the head compared in step 6, message headline =
 //     the title, body = "Kfactory-Round: <n>". A moved head answers 409 (submit again). When
@@ -303,7 +306,7 @@ func BranchState(gh GitHub, repo, branch, baseBranch string) (pr map[string]any,
 	if !exists {
 		return pr, 1, nil
 	}
-	last, err := branchLastRound(gh, repo, baseBranch, head)
+	last, err := branchLastRound(gh, repo, baseBranch, head, featureHead(pr))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -331,12 +334,16 @@ func Apply(gh GitHub, repo string, issue int, branch, baseBranch string, round *
 			return nil, err
 		}
 		if !found {
-			return nil, &WriteError{Status: 502, Message: fmt.Sprintf("the default branch %s cannot be read", baseBranch)}
+			return nil, &WriteError{Status: 502, Message: fmt.Sprintf("the base branch %s cannot be read", baseBranch)}
 		}
+	}
+	pr, closed, err := pullRequest(gh, repo, branch)
+	if err != nil {
+		return nil, err
 	}
 	last := 0
 	if exists {
-		if last, err = branchLastRound(gh, repo, baseBranch, head); err != nil {
+		if last, err = branchLastRound(gh, repo, baseBranch, head, featureHead(pr)); err != nil {
 			return nil, err
 		}
 	}
@@ -413,11 +420,7 @@ func Apply(gh GitHub, repo string, issue int, branch, baseBranch string, round *
 
 	hasChange := len(additions) > 0 || len(deletions) > 0
 	if !exists && !hasChange {
-		return nil, &WriteError{Status: 400, Message: "the change is already on the default branch; there is nothing to commit"}
-	}
-	pr, closed, err := pullRequest(gh, repo, branch)
-	if err != nil {
-		return nil, err
+		return nil, &WriteError{Status: 400, Message: "the change is already on the base branch; there is nothing to commit"}
 	}
 	if pr == nil && closed {
 		return nil, &WriteError{Status: 409, Message: fmt.Sprintf("the pull request from %s was closed; nothing was committed", branch)}

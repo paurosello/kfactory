@@ -20,7 +20,16 @@ type IssueView struct {
 	Title   string
 	Body    string
 	HTMLURL string
+	// UpdatedAt is when anything of the issue last changed, seconds; 0 when unknown.
+	UpdatedAt float64
 }
+
+// issueHash is what an edit of the issue changes: its title and body.
+func issueHash(title, body string) string { return sha256Hex(title + "\x00" + body) }
+
+// editTurn starts the turn-for of a gate turn that answers an edit of the issue. The MCP server
+// reads it: in such a turn a decision made before the turn was queued does not count.
+const editTurn = "edit-"
 
 // PRView is the issue's pull request.
 type PRView struct {
@@ -35,6 +44,11 @@ type PRView struct {
 	Labels             []string
 	NodeID             string
 	HTMLURL            string
+	Title              string
+	// FeatureHead is the head the feature branch had when this, its own pull request, was opened.
+	FeatureHead string
+	// Opener is the login of who opened it.
+	Opener string
 }
 
 // StatusView is the latest commit status (or check run) of one context on the head.
@@ -56,6 +70,8 @@ type AgentSummary struct {
 	Round   int
 	Head    string
 	Error   string
+	// IssueHash is the issue's hash as its gate last saw it, "" on an Agent of an older release.
+	IssueHash string
 }
 
 // Declined is the author's decline comment for its current round.
@@ -77,17 +93,19 @@ type RoleReview struct {
 
 // MergeInputs are what next_step asks to be gathered before the decision.
 type MergeInputs struct {
-	ConflictBase     string // exact base commit when GitHub reports a conflict
-	Behind           bool
-	SecurityPatch    *policy.SecurityCheck
-	SecurityFindings int
-	Reviews          []RoleReview
+	ConflictBase string // exact base commit when GitHub reports a conflict
+	Behind       bool
+	// MergeabilityPending: GitHub has not said yet whether a feature's pull request conflicts.
+	MergeabilityPending bool
+	SecurityPatch       *policy.SecurityCheck
+	SecurityFindings    int
+	Reviews             []RoleReview
 }
 
 // View is everything nextStep reads:
 //
 //	Now           seconds
-//	Reply         id of the newest person comment newer than every comment of the author App, or ""
+//	Reply         id of the newest person comment newer than the gate's last questions or criteria, or ""
 //	ReplyAt       when that comment was made, seconds
 //	PR            nil or the pull request from kfactory/issue-<n>
 //	Round         round of the pull request (newest Kfactory-Round trailer), 0 without one
@@ -103,23 +121,35 @@ type MergeInputs struct {
 //	              turn was queued
 //	MergeInputs   nil until gathered
 //	AgentCount    how many Agents the issue has, at any head
+//	FeaturesOn    feature branches are on in the install and in the definition
+//	FeatureStarted  it was started as the parent of a feature. Read only where an author would start
+//	Rebased       why what was checked may be about another base branch than the pull request's, or ""
+//	ByPerson      why only a person may merge the pull request, or ""
+//	Parent        the plan and the branch of a labelled issue with sub-issues, nil for any other
+//	Sub           a sub-issue's place in its feature, nil for any other issue
 type View struct {
-	Now          float64
-	Issue        IssueView
-	Reply        string
-	ReplyAt      float64
-	PR           *PRView
-	Round        int
-	Statuses     map[string]StatusView
-	Agents       map[string]AgentSummary
-	GateLeft     *AgentSummary
-	Commits      []Commit
-	Definition   *Def
-	DefinitionOK bool
-	Declined     *Declined
-	AutoClasses  []string
-	MergeInputs  *MergeInputs
-	AgentCount   int
+	Now            float64
+	Issue          IssueView
+	Reply          string
+	ReplyAt        float64
+	PR             *PRView
+	Round          int
+	Statuses       map[string]StatusView
+	Agents         map[string]AgentSummary
+	GateLeft       *AgentSummary
+	Commits        []Commit
+	Definition     *Def
+	DefinitionOK   bool
+	Declined       *Declined
+	AutoClasses    []string
+	MergeInputs    *MergeInputs
+	AgentCount     int
+	FeaturesOn     bool
+	FeatureStarted bool
+	Rebased        string
+	ByPerson       string
+	Parent         *ParentView
+	Sub            *SubView
 }
 
 type Action string
@@ -127,9 +157,14 @@ type Action string
 const (
 	actionAuthorTurn     Action = "author_turn"
 	actionCleanup        Action = "cleanup"
+	actionCloseSub       Action = "close_sub_issue"
+	actionCreateBranch   Action = "create_branch"
 	actionFinish         Action = "finish"
 	actionGather         Action = "gather"
 	actionGiveUp         Action = "give_up"
+	actionHandOff        Action = "hand_off"
+	actionNoteSubs       Action = "note_sub_issues"
+	actionOpenFinal      Action = "open_feature_pull"
 	actionResumeDelivery Action = "resume_delivery"
 	actionSetRoute       Action = "set_route"
 	actionSpecTurn       Action = "spec_turn"
@@ -140,7 +175,8 @@ const (
 )
 
 // Step is next_step's answer. Action is one of wait, cleanup, give_up, spec_turn, author_turn,
-// start_router, set_route, start_reviewers, gather, update_branch, finish;
+// start_router, set_route, start_reviewers, gather, update_branch, finish, and for feature branches
+// create_branch, close_sub_issue, note_sub_issues, open_feature_pull and hand_off;
 // the other fields are set as each action needs them.
 type Step struct {
 	Action Action
@@ -162,6 +198,7 @@ type Step struct {
 	Handoff         string
 	Declined        *Declined
 	Route           *Route
+	WaitsFor        []int // the issues a wait is for
 }
 
 func waitAt(stage, code, reason string) Step {
@@ -178,6 +215,10 @@ func nextStep(v View) Step {
 	}
 	labels := issue.Labels
 
+	// A sub-issue whose pull request is in the feature branch: nothing on GitHub closes it.
+	if issue.State == "open" && v.Sub != nil && v.Sub.Merged && pr != nil {
+		return Step{Action: actionCloseSub, Reason: fmt.Sprintf("#%d merged into %s", pr.Number, pr.Base)}
+	}
 	// 8. done
 	if issue.State != "open" || (pr != nil && pr.State != "open") {
 		reason := "pull request closed"
@@ -191,7 +232,13 @@ func nextStep(v View) Step {
 		}
 		return Step{Action: actionCleanup, Reason: reason}
 	}
-	route := parseRoute(v.Statuses[cRoute].Description)
+	route := v.route()
+	if pr != nil && v.Sub == nil && pr.Base != issueBranch(issue.Number) {
+		if m := featureBranchRE.FindStringSubmatch(pr.Base); m != nil {
+			// Its pull request belongs to a feature that is paused or already has its own pull request.
+			return waitAt("", "TriggerRemoved", fmt.Sprintf("paused with its parent #%s: the pull request goes into %s", m[1], pr.Base))
+		}
+	}
 	// A published decision can still need delivery, even after the hand-off label
 	// was added. Never resume approval or merge from a status.
 	if pr != nil && slices.Contains(labels, names.Trigger) {
@@ -204,6 +251,13 @@ func nextStep(v View) Step {
 	}
 	if !slices.Contains(labels, names.Trigger) {
 		return waitAt("", "TriggerRemoved", fmt.Sprintf("no %s label", names.Trigger))
+	}
+	if pr != nil && v.Sub != nil && !v.Sub.into(pr) && featureBranchRE.MatchString(pr.Base) {
+		// The sub-issue was moved to another parent after its pull request was opened.
+		return Step{Action: actionHandOff, Reason: fmt.Sprintf("it is a sub-issue of #%d now, but its pull request goes into %s instead of %s", v.Sub.Parent, pr.Base, v.Sub.Base)}
+	}
+	if v.Parent != nil && pr == nil && v.Parent.Plan.Invalid != "" {
+		return Step{Action: actionHandOff, Reason: v.Parent.Plan.Invalid}
 	}
 	// In flight: the issue has an Agent or a pull request. Anything else would be a new start.
 	if !v.DefinitionOK && pr == nil && v.AgentCount == 0 {
@@ -228,6 +282,10 @@ func nextStep(v View) Step {
 
 	// 1. gate (left out: the labelled issue goes straight to the author)
 	gate := deref(d.Stages.Gate)
+	if v.Sub != nil && v.Sub.Invalid && pr == nil && !busy(gate) && !busy(d.Stages.Author) {
+		s, _ := subStep(v)
+		return s
+	}
 	if gate == "" && v.GateLeft != nil && isActive(v.GateLeft.Phase) {
 		// The gate stage was removed while the issue's gate Agent was in a turn: the author starts
 		// only once that turn is over (the controller then deletes the Agent).
@@ -235,6 +293,7 @@ func nextStep(v View) Step {
 	}
 	if gate != "" && !slices.Contains(labels, names.Ready) && pr == nil {
 		spec, hasSpec := agents[gate]
+		hash := issueHash(issue.Title, issue.Body)
 		if failed(gate) {
 			return giveUp(gate)
 		}
@@ -260,13 +319,23 @@ func nextStep(v View) Step {
 				}
 				return Step{Action: actionSpecTurn, Role: gate, TurnFor: reply, RemoveNeedsInfo: true}
 			}
+			if s, ok := editedIssue(v, gate, spec, hash); ok {
+				s.RemoveNeedsInfo = s.Action == actionSpecTurn
+				return s
+			}
 			return waitAt("gate", "AwaitingReply", fmt.Sprintf("waiting for a reply to the %s questions", gate))
 		}
 		key := reply
 		if key == "" {
 			key = "issue"
 		}
-		if hasSpec && spec.TurnFor == key {
+		if hasSpec && reply == "" {
+			// The controller stopped between removing needsInfo and queueing the turn.
+			if s, ok := editedIssue(v, gate, spec, hash); ok {
+				return s
+			}
+		}
+		if hasSpec && (spec.TurnFor == key || reply == "" && strings.HasPrefix(spec.TurnFor, editTurn)) {
 			return waitAt("gate", "AwaitingGate", gate+" answered this already")
 		}
 		if reply != "" {
@@ -286,6 +355,20 @@ func nextStep(v View) Step {
 		return waitAt("author", "AgentRunning", author+" turn running")
 	}
 	if pr == nil {
+		if v.Parent != nil {
+			return featureStep(v)
+		}
+		if v.FeatureStarted && v.FeaturesOn {
+			return Step{Action: actionHandOff, Reason: "its sub-issues are gone, after " + issueBranch(issue.Number) + " was started for them"}
+		}
+		if v.FeatureStarted {
+			return waitAt("author", "WaitingForSubIssues", "built from its sub-issues, and feature branches are switched off")
+		}
+		if _, started := agents[author]; v.Sub != nil && !started {
+			if s, ok := subStep(v); !ok {
+				return s
+			}
+		}
 		return authorTurn(v, 1, "implement the issue")
 	}
 
@@ -300,9 +383,23 @@ func nextStep(v View) Step {
 		return waitAt("decide", "DecisionPublished", "decision set on this head: "+s.Description)
 	}
 
+	if v.Rebased != "" {
+		return finish(v, rnd, route, nil, v.Rebased+": what was checked may not hold there", nil)
+	}
+
 	// 3. route (left out: the controller sets the rule floor itself)
 	if route == nil {
 		router := d.Stages.Route
+		// The default branch comes into a feature branch before anyone looks at the head.
+		if _, routing := agents[deref(router)]; v.final() && v.Parent.Behind && !routing {
+			if dc := declinedRound(v, rnd); dc != nil {
+				return finish(v, rnd, nil, nil, fmt.Sprintf("the author declined round %d", dc.Round), dc)
+			}
+			if v.Parent.ConflictBase != "" {
+				return conflictRound(v, rnd, nil, nil, v.Parent.ConflictBase)
+			}
+			return Step{Action: actionUpdateBranch, Head: pr.Head, Reason: "the default branch moved on"}
+		}
 		if router == nil {
 			return Step{Action: actionSetRoute, Head: pr.Head}
 		}
@@ -324,12 +421,8 @@ func nextStep(v View) Step {
 		return waitAt("route", "AgentRunning", *router+" running")
 	}
 
-	// The author answered its round with the decline tool: author and reviewer disagree, which
-	// is a person's call. No further round.
-	if dc := v.Declined; dc != nil && dc.Round > rnd {
-		if a, ok := agents[author]; ok && authorRound(a.TurnFor, dc.Round) {
-			return finish(v, rnd, route, nil, fmt.Sprintf("the author declined round %d", dc.Round), dc)
-		}
+	if dc := declinedRound(v, rnd); dc != nil {
+		return finish(v, rnd, route, nil, fmt.Sprintf("the author declined round %d", dc.Round), dc)
 	}
 
 	// 4. checks
@@ -375,6 +468,22 @@ func nextStep(v View) Step {
 
 	// 7. every review pass
 	return finish(v, rnd, route, verdicts, "", nil)
+}
+
+// editedIssue is the gate turn for an issue whose title or body changed since the gate last read
+// it, or the wait until limits.replyWaitSeconds after its last change, so that the person can
+// finish editing. ok is false when it did not change.
+func editedIssue(v View, gate string, spec AgentSummary, hash string) (Step, bool) {
+	if spec.IssueHash == "" || spec.IssueHash == hash {
+		return Step{}, false
+	}
+	wait := v.Definition.Limits.ReplyWaitSeconds
+	if end := v.Issue.UpdatedAt + float64(wait); v.Now < end {
+		s := waitAt("gate", "ReplyDelay", fmt.Sprintf("giving the person %ds to finish editing the issue", wait))
+		s.Until = end + 1
+		return s, true
+	}
+	return Step{Action: actionSpecTurn, Role: gate, TurnFor: editTurn + hash[:12], Reason: "the issue was edited"}, true
 }
 
 // awaitChecks waits for the required checks to succeed, counting the checks time limit from the
@@ -444,6 +553,18 @@ func authorRound(key string, n int) bool {
 	return key == fmt.Sprintf("round-%d", n) || strings.HasPrefix(key, fmt.Sprintf("resolve-%d-", n))
 }
 
+// declinedRound is the author's answer to the round after rnd when it used the decline tool: author
+// and reviewer disagree, or the conflict is not safe to resolve, which is a person's call. No
+// further round.
+func declinedRound(v View, rnd int) *Declined {
+	if dc := v.Declined; dc != nil && dc.Round > rnd {
+		if a, ok := v.Agents[v.Definition.Stages.Author]; ok && authorRound(a.TurnFor, dc.Round) {
+			return dc
+		}
+	}
+	return nil
+}
+
 func authorTurn(v View, n int, reason string) Step {
 	key := fmt.Sprintf("round-%d", n)
 	if a, ok := v.Agents[v.Definition.Stages.Author]; ok && authorRound(a.TurnFor, n) {
@@ -460,6 +581,15 @@ func nextRound(v View, rnd int, route *Route, verdicts merge.Verdicts, reason st
 	return authorTurn(v, rnd+1, reason)
 }
 
+// conflictRound asks the author to merge the base branch at commit base into the head.
+func conflictRound(v View, rnd int, route *Route, verdicts merge.Verdicts, base string) Step {
+	step := nextRound(v, rnd, route, verdicts, "merge conflicts with the base branch")
+	if step.Action == actionAuthorTurn {
+		step.TurnFor = fmt.Sprintf("resolve-%d-%s-%s", step.Round, v.PR.Head, base)
+	}
+	return step
+}
+
 // finish: handoff is why a person takes the issue (needsHuman), or "".
 func finish(v View, rnd int, route *Route, verdicts merge.Verdicts, handoff string, declined *Declined) Step {
 	inputs := v.MergeInputs
@@ -467,6 +597,9 @@ func finish(v View, rnd int, route *Route, verdicts merge.Verdicts, handoff stri
 		return Step{Action: actionGather}
 	}
 	d := v.Definition
+	if route == nil { // it goes to a person before it was routed
+		route = v.provisionalRoute()
+	}
 	if verdicts == nil {
 		verdicts = merge.Verdicts{}
 		for _, r := range d.Stages.Review {
@@ -482,7 +615,17 @@ func finish(v View, rnd int, route *Route, verdicts merge.Verdicts, handoff stri
 		Rounds: rnd, MaxRounds: d.Limits.Rounds, Behind: inputs.Behind, SecurityPatch: inputs.SecurityPatch,
 		SecurityFindings: inputs.SecurityFindings}
 	auto := v.AutoClasses
-	decision := merge.Decide(mview, auto)
+	decide := func(m merge.View) merge.Decision {
+		decision := merge.Decide(m, auto)
+		if v.ByPerson != "" {
+			decision.Route, decision.Reasons = merge.RouteHuman, append(decision.Reasons, v.ByPerson)
+		}
+		return decision
+	}
+	if v.Sub.into(v.PR) {
+		decide = merge.DecideFeature
+	}
+	decision := decide(mview)
 	if handoff != "" {
 		decision = merge.Decision{Route: "human", Ready: false, Reasons: append([]string{handoff}, decision.Reasons...)}
 	} else if inputs.SecurityFindings > 0 {
@@ -490,14 +633,16 @@ func finish(v View, rnd int, route *Route, verdicts merge.Verdicts, handoff stri
 	} else if mview.Behind {
 		ahead := mview
 		ahead.Behind = false
-		if merge.Decide(ahead, auto).Route == "automatic" {
-			if inputs.ConflictBase != "" {
-				step := nextRound(v, rnd, route, verdicts, "merge conflicts with the base branch")
-				if step.Action == actionAuthorTurn {
-					step.TurnFor = fmt.Sprintf("resolve-%d-%s-%s", step.Round, v.PR.Head, inputs.ConflictBase)
-				}
-				return step
-			}
+		automatic := decide(ahead).Route == "automatic"
+		if inputs.ConflictBase != "" && (automatic || v.final()) {
+			return conflictRound(v, rnd, route, verdicts, inputs.ConflictBase)
+		}
+		if inputs.MergeabilityPending {
+			s := waitAt("decide", "MergeabilityPending", "waiting for GitHub to calculate mergeability")
+			s.Until = v.Now + 10
+			return s
+		}
+		if automatic {
 			return Step{Action: actionUpdateBranch, Head: v.PR.Head}
 		}
 	}

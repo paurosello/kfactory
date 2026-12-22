@@ -43,6 +43,11 @@ duplicate deliveries.
 
 ## Not yet run with the Go implementation
 
+- **[kfactory Studio](../studio)**: nothing has been sent to GitHub with `kfactory blueprint`. The unit
+  tests use a stand-in for `gh`;
+- **[feature branches](../studio/plan-a-feature)**: no parent with sub-issues has run on a cluster or
+  against GitHub, and the webhook events for them have not been received from GitHub;
+- the gate with an issue spec, and an edited issue as a reply;
 - the gate's questions (`needsInfo`) and a reply;
 - a declined round, the conflict answer, the retry from the issue branch;
 - any step on the `kfactory-codex` Harness, and tooling images for the `claude` and `codex`
@@ -68,9 +73,11 @@ an isolated cluster:
 | Concurrent issues | Separate branches, sessions, reviews and proof bundles. |
 | Webhook | Signed events wake reconciliation, duplicates do not repeat work, resync recovers a lost delivery. |
 | Security patch | Every security reviewer verifies an eligible dependency fix and cites evidence for the same advisory; a plain pass or missing evidence goes to a person. |
+| Studio | A blueprint sent from a computer creates its issues once, links them and labels the parent last. |
+| Feature branch | Sub-issues are built in dependency order and merged into the feature branch, and one final pull request with the highest class goes to a person. |
 | Automatic merge | Branch protection, App approval and merge of the reviewed head; a moved head or refusal prevents it. |
 
-Keep webhook mode, security patch automation and automatic merges experimental until
+Keep feature branches, webhook mode, security patch automation and automatic merges experimental until
 they are verified.
 
 ## Limits

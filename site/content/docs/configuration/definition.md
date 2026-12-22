@@ -11,7 +11,7 @@ limits and routing rules) is read from the `.kfactory/` directory in that reposi
 models) stays in the [install](../helm-values).
 
 Every repository owns its whole definition. `kfactory init` writes a starter definition once:
-`factory.yaml`, `policy.yaml` and one file per role. From then on the files are yours to edit
+`factory.yaml`, `policy.yaml`, `issue-spec.md` and one file per role. From then on the files are yours to edit
 and maintain; a newer kfactory release never changes them, and kfactory ships no profile or
 preset for them to extend.
 
@@ -56,6 +56,7 @@ To tell the author how the repository is built and tested, edit its prompt in
 .kfactory/factory.yaml        required: version, stages, and the factory's settings
 .kfactory/roles/<role>.yaml   required for every role a stage names: the complete role
 .kfactory/policy.yaml         optional: the route policy
+.kfactory/issue-spec.md       optional: what an issue must and must not contain
 ```
 
 - The controller reads `.kfactory/` at the head of the **default branch** once per pass,
@@ -101,6 +102,9 @@ stages:                          # required: the whole pipeline, in order
 tooling:                         # images with the project's tools, see Tooling images
   images:
     claude: ghcr.io/example-org/demo-tools-claude@sha256:<64 hex digits>
+
+features:
+  parallel: 1                    # sub-issues of one parent built at the same time
 ```
 
 Unknown keys are errors everywhere, so a typo cannot silently fall back to a default.
@@ -195,6 +199,35 @@ The route policy, in `.kfactory/policy.yaml`: which paths are protected or sensi
 dependency manifests, and what may take the `low` class. The file is optional,
 keys you leave out keep their defaults, and a list you give replaces the default list. See
 [Route policy](../policy).
+
+## The issue spec
+
+`.kfactory/issue-spec.md` says what an issue must contain, what it must not, and what the gate should
+do when it breaks a rule. It is plain Markdown for people and for the gate, at most 16 KiB. The
+starter asks for a problem, the desired behaviour and acceptance criteria, and keeps technical
+decisions, root-cause theories and estimates out.
+
+- The gate checks every issue against it and names the requirement behind each question. It asks
+  when a rule is broken, also when the behaviour could be guessed.
+- The gate's comment ends with "Checked against the issue spec at" and a short commit, so you can see
+  which version applied.
+- Like the rest of `.kfactory/`, it is read from the default branch, and a change to it always goes to
+  a person.
+- The file is optional. Without it the gate judges only whether an issue is clear enough to build.
+  An empty file is an error.
+
+A repository set up before the issue spec existed needs the file and
+[a newer spec gate prompt](../role-files#updating-an-existing-repository).
+
+## `features`
+
+| Key | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| `parallel` | `1` | 1 to 5 | How many sub-issues of one parent issue are built at the same time. |
+
+It has an effect only where the operator has turned on building an issue from its sub-issues
+(`features.enabled` in the Helm values). With more than one at a time, sub-issues that touch the same
+files are more likely to conflict; say in GitHub which one is blocked by which.
 
 ## `tooling`
 

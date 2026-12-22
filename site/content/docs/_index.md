@@ -22,7 +22,7 @@ the factory merges by itself for the change classes an operator switches on.
 
 ## How it works
 
-[Explore the interactive system map](../#map) to trace an issue through review, try the merge rules and inspect how agents reach GitHub.
+[Explore the inside of the factory](../#map) to trace an issue through review, try the merge rules and inspect how agents reach GitHub.
 
 {{< issue-flow >}}
 
@@ -31,6 +31,11 @@ Each labelled issue moves through a fixed sequence of **stages**: `gate`, `autho
 kagent Agent playing a **role**. The controller keeps no database: on every pass it reads the
 issue, its pull request, the commit statuses and its own Agents, and takes at most one step
 per issue.
+
+An issue can be written by hand or with [kfactory Studio](studio), a plugin for your coding assistant
+that turns an idea into clear issues before the factory sees them. For work that is too big for one
+issue, [feature branches](studio/plan-a-feature) (off by default) build a parent's sub-issues in order
+and end in one pull request.
 
 If CI fails or a reviewer asks for changes, the author gets another **round** (three by
 default). When the round limit is reached, or the author declines to change anything, the
@@ -42,7 +47,8 @@ issue goes to a person with the `kfactory:needs-human` label and a comment sayin
 | --- | --- |
 | `kfactory controller` | The reconciler. Reads the definition, creates Agents, sets commit statuses, writes the proof bundle and runs the merge step. |
 | `kfactory mcp-server` | The agents' tools and the author's write path. Verifies each session's identity and holds it to one issue. |
-| `kfactory` CLI | `validate`, `init`, `doctor`, `plan`, `explain`, `onboard`, `config resolve`, `llm` and a read-only web dashboard (`web`). |
+| kfactory Studio | A Claude Code and Codex plugin on your computer that writes the issues with you. Optional. |
+| `kfactory` CLI | `validate`, `init`, `doctor`, `plan`, `explain`, `onboard`, `blueprint`, `config resolve`, `llm` and a read-only web dashboard (`web`). |
 | Helm chart `kfactory` | Installs one factory for one or more repositories into one namespace. |
 | Helm chart `kfactory-platform` | Registers many repositories as Argo CD Applications. |
 
@@ -56,6 +62,11 @@ All of it ships as one Go binary in one image.
   - [Onboard a repository with your AI or the CLI](getting-started/onboard)
   - [Install on Kubernetes](getting-started/install)
   - [Run your first issue](getting-started/first-issue)
+
+- ### Draw a blueprint
+  - [Install the Studio](studio/install)
+  - [Your first blueprint](studio/first-blueprint)
+  - [Plan a feature](studio/plan-a-feature)
 
 - ### Configure
   - [The repository definition](configuration/definition)

@@ -357,7 +357,7 @@ func TestAsk(t *testing.T) {
 	if out := h.ok("ask", "spec-gate", map[string]any{"questions": "Which page?"}); out["status"] != "asked" {
 		t.Fatal(out)
 	}
-	if !strings.HasSuffix(lastIssueComment(h, testIssue), "Which page?") {
+	if !strings.HasPrefix(lastIssueComment(h, testIssue), questionsHeading+"\n\nWhich page?\n\nChecked against the issue spec") {
 		t.Fatal(lastIssueComment(h, testIssue))
 	}
 	if !reflect.DeepEqual(h.gh.IssueLabels[testIssue], []string{"kfactory:needs-info"}) {
@@ -423,12 +423,28 @@ func TestSecondAskInATurnIsRefusedAndPostsNothing(t *testing.T) {
 	}
 }
 
+// The controller comments with the same App. Its hand-off neither reopens a decided turn nor closes
+// the one a reply opened: the controller reads the comments the same way.
+func TestAHandOffCommentLeavesTheGatesDecisionAlone(t *testing.T) {
+	h := newHarness(t)
+	handOff := func() {
+		h.gh.IssueComments[testIssue] = append(h.gh.IssueComments[testIssue], map[string]any{"id": 300,
+			"user": map[string]any{"login": "kfactory-author[bot]", "type": "Bot"}, "body": "**kfactory: with a person**\n\nwhy"})
+	}
+	h.ok("ask", "spec-gate", map[string]any{"questions": "Which page?"})
+	handOff()
+	h.refusedWith("already posted .its questions", "ask", "spec-gate", "", map[string]any{"questions": "Which page?"})
+	personReplies(h, "The setup page.")
+	handOff()
+	h.ok("accept", "spec-gate", map[string]any{"summary": "A guide.", "acceptance_criteria": "- setup page exists"})
+}
+
 func TestAskAfterAPersonsNewerCommentIsAllowed(t *testing.T) {
 	h := newHarness(t)
 	h.ok("ask", "spec-gate", map[string]any{"questions": "Which page?"})
 	personReplies(h, "Some page.")
 	h.ok("ask", "spec-gate", map[string]any{"questions": "Which one exactly?"})
-	if !strings.HasSuffix(lastIssueComment(h, testIssue), "Which one exactly?") {
+	if !strings.Contains(lastIssueComment(h, testIssue), "Which one exactly?") {
 		t.Fatal(lastIssueComment(h, testIssue))
 	}
 }

@@ -292,6 +292,9 @@ func checkLimits(sub *Submission, lim Limits) error {
 	if size > lim.MaxBytes {
 		return &WriteError{Status: 413, Message: fmt.Sprintf("%d bytes of file content; the limit is %d", size, lim.MaxBytes)}
 	}
+	if strings.Contains(sub.Description, markerStart) {
+		return &WriteError{Status: 400, Message: "the description contains a marker of the factory's (" + markerStart + "); leave it out"}
+	}
 	if leaked := Forbidden(title+"\n"+sub.Description, lim.Forbidden); len(leaked) > 0 {
 		return &WriteError{Status: 400, Message: "the title or description mentions details of the factory's environment (" +
 			strings.Join(leaked, ", ") + "); write only about the change"}

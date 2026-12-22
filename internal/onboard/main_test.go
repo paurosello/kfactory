@@ -202,7 +202,7 @@ func TestOnboardLocal(t *testing.T) {
 	}
 	preview := invoke(t, 0, "onboard", "--local", root)
 	for _, want := range []string{"go.mod (Go", "Pull request jobs: Unit", "No .kfactory/factory.yaml", "Proposed .kfactory/factory.yaml",
-		"kfactory init also writes .kfactory/policy.yaml, .kfactory/roles/acceptance-tester.yaml", "Readiness", "Next steps",
+		"kfactory init also writes .kfactory/issue-spec.md, .kfactory/policy.yaml, .kfactory/roles/acceptance-tester.yaml", "Readiness", "Next steps",
 		"GitHub skipped", "write it with kfactory init", "kfactory validate --hints", "The acceptance tester is enabled"} {
 		if !strings.Contains(preview, want) {
 			t.Errorf("missing %q in %s", want, preview)

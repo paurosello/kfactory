@@ -31,7 +31,19 @@ type ghIssue struct {
 	Body        string          `json:"body"`
 	HTMLURL     string          `json:"html_url"`
 	Labels      []ghLabel       `json:"labels"`
+	UpdatedAt   string          `json:"updated_at"`
 	PullRequest json.RawMessage `json:"pull_request"`
+
+	// Sub-issues and dependencies, for feature branches.
+	StateReason   string `json:"state_reason"`
+	RepositoryURL string `json:"repository_url"`
+	ParentURL     string `json:"parent_issue_url"`
+	SubIssues     struct {
+		Total int `json:"total"`
+	} `json:"sub_issues_summary"`
+	Dependencies struct {
+		TotalBlockedBy int `json:"total_blocked_by"`
+	} `json:"issue_dependencies_summary"`
 }
 
 type ghRef struct {
@@ -43,7 +55,10 @@ type ghPull struct {
 	Mergeable          *bool     `json:"mergeable"`
 	RequestedReviewers []ghUser  `json:"requested_reviewers"`
 	Number             int       `json:"number"`
+	Title              string    `json:"title"`
+	Body               string    `json:"body"`
 	State              string    `json:"state"`
+	User               *ghUser   `json:"user"`
 	MergeSHA           string    `json:"merge_commit_sha"`
 	MergedAt           *string   `json:"merged_at"`
 	Draft              bool      `json:"draft"`
@@ -80,9 +95,10 @@ type ghReview struct {
 }
 
 type ghEvent struct {
-	Event string   `json:"event"`
-	Label *ghLabel `json:"label"`
-	Actor *ghUser  `json:"actor"`
+	Event     string   `json:"event"`
+	Label     *ghLabel `json:"label"`
+	Actor     *ghUser  `json:"actor"`
+	CreatedAt string   `json:"created_at"`
 }
 
 type ghCheckRun struct {
@@ -120,8 +136,19 @@ func (c *Controller) ghHeaders(token string) map[string]string {
 }
 
 func ghError(method, p string, resp response) error {
-	return transientIf(transientStatus(resp.Status) || rateLimited(resp),
-		errors.New(strings.TrimSpace(fmt.Sprintf("GitHub %s %s: %d %s", method, p, resp.Status, message(resp.Body)))))
+	err := errors.New(strings.TrimSpace(fmt.Sprintf("GitHub %s %s: %d %s", method, p, resp.Status, message(resp.Body))))
+	if resp.Status == 404 {
+		return notFoundError{err}
+	}
+	return transientIf(transientStatus(resp.Status) || rateLimited(resp), err)
+}
+
+// notFoundError marks a 404 of GitHub's, for the few reads where it is an answer.
+type notFoundError struct{ error }
+
+func isNotFound(err error) bool {
+	var n notFoundError
+	return errors.As(err, &n)
 }
 
 func (c *Controller) token(t string) string {

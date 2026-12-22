@@ -20,10 +20,14 @@ type Controller struct {
 	cacheBytes int
 	saidMu     sync.Mutex
 	retry      map[int]retryState
-	cfg        *Config
-	kube       Kube
-	kagent     *Kagent
-	client     *http.Client
+	// Feature branches: when a parent whose sub-issues could not be read is read again.
+	featureRetry map[int]retryState
+	feats        *features  // what this pass read, nil with the setting off
+	mergeMu      sync.Mutex // one merge into a feature branch at a time
+	cfg          *Config
+	kube         Kube
+	kagent       *Kagent
+	client       *http.Client
 
 	// now is the one clock the phases and the checks timeout are timed with (the tests move it).
 	now func() float64
@@ -79,9 +83,9 @@ func (c *Controller) addPeer(repo string) *Controller {
 func New(cfg *Config, kube Kube, client *http.Client) *Controller {
 	c := &Controller{
 		ctx:   context.Background(),
-		retry: make(map[int]retryState),
-		cfg:   cfg,
-		kube:  kube,
+		retry: make(map[int]retryState), featureRetry: map[int]retryState{},
+		cfg:  cfg,
+		kube: kube,
 		kagent: &Kagent{URL: cfg.KagentURL, Namespace: cfg.Namespace, TokenFile: cfg.KagentTokenFile,
 			Client: client},
 		client:     client,

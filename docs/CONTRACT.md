@@ -103,6 +103,8 @@ internal/server/                     the MCP server and the /author/change endpo
 internal/writepath/                  turns a submitted change into a commit through GitHub's API
 internal/validate/                   the check of a repository's .kfactory/ files (kfactory validate [--hints] [root])
 internal/configcmd/                  kfactory config resolve [root]
+internal/blueprint/                  kfactory blueprint: the file of issues to create, its local preview page
+                                     and its sending to GitHub with the user's own gh
 internal/onboard/                    kfactory init, doctor, plan, explain and onboard
 internal/catalog/                    the llms.txt index reader; generate/ writes sources_gen.go
 internal/runs/                       shared KFactoryRun API and paged reads
@@ -187,9 +189,12 @@ Annotations: `kfactory.dev/issue-ref` (`owner/name#n`), `kfactory.dev/pull-reque
 `kfactory.dev/attempt`, `kfactory.dev/task-id`, `kfactory.dev/phase-since`,
 `kfactory.dev/retry-after`, `kfactory.dev/last-error`, `kfactory.dev/round` (author: the round
 its current or last turn belongs to), `kfactory.dev/turn-for` (kinds `gate` and `author`: what
-the current turn answers: `issue`, a comment id, `round-<n>` or `resolve-<n>-<headSHA>-<baseSHA>`; lets a restarted controller see
-the turn was sent), `kfactory.dev/turn-queued` (when that turn was recorded; a decline comment
-counts only if made after it), `kfactory.dev/definition` (the default branch sha of the
+the current turn answers: `issue`, a comment id, `edit-<hash>`, `round-<n>` or
+`resolve-<n>-<headSHA>-<baseSHA>`; lets a restarted controller see the turn was sent), `kfactory.dev/turn-queued` (when that turn was recorded; a decline comment
+counts only if made after it), `kfactory.dev/issue-hash` (kind `gate`: the SHA-256 of the issue's
+title, a NUL and its body, as they were when the turn was queued), `kfactory.dev/base` (every Agent
+of a sub-issue: its feature branch, `kfactory/issue-<parent>`), `kfactory.dev/feature` (`true` on every
+Agent of a parent built from its sub-issues), `kfactory.dev/definition` (the default branch sha of the
 definition the Agent was made from, or `unknown`).
 
 Per-Agent phases, as kreview: `Pending`, `Ready`, `SessionOpen`, `TurnSent`, then `Idle` for the
@@ -208,7 +213,15 @@ labels are not used.
 
 Branch: `kfactory/issue-<n>`. Pull request: draft, body ends with `Closes #<n>`.
 
-Commit message trailer on every commit the server makes: `Kfactory-Round: <n>`.
+Commit message trailer on every commit the server makes: `Kfactory-Round: <n>`. The round of a pull
+request is the newest trailer among its commits.
+
+A feature branch (section 7) is `kfactory/issue-<parent>`. The pull requests of the sub-issues have it as
+their base. Its own pull request is titled as the parent, lists the sub-issues as plain links, carries the
+marker `<!-- kfactory:feature-head <sha> -->` on a line of its own and ends with `Closes #<parent>`.
+`<sha>` is the branch's head when it was opened: only later commits count for the round, as
+one that a person merged by hand can carry a sub-issue's trailer. The write path refuses a
+description that contains `<!-- kfactory:`.
 
 Commit status contexts on the pull request head, except `kfactory/definition` (state `success`
 or `failure`; `pending` while running):
@@ -243,7 +256,10 @@ Two more comments carry state: the author's decline, on the
 pull request, `**kfactory author: no change in round <N>**`, a blank line and the reason (server,
 author token); and on each hand-off to a person, on the pull request when one is open, else on
 the issue, `**kfactory: with a person**`, a blank line and the reason, once per hand-off
-(controller, author token).
+(controller, author token). On the parent of a feature,
+`**kfactory: a sub-issue is with a person**` names a sub-issue that went to a person and what waits for
+it, once per hand-off (controller, author token). `**kfactory: built from its sub-issues**` marks a parent
+before its feature branch is made (controller, author token).
 
 ## 7. The issue-level flow the controller derives
 
@@ -257,12 +273,17 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
 
 1. `gate` stage present, issue open, `trigger` label, no `ready`, no pull request: gate turn
    (once per issue and once per newer comment by a person). With `needsInfo` and a comment by
-   a person newer than the author App's last comment: gate turn (the controller removes
-   `needsInfo` first). Comments by other bots are ignored: they are no reply and do not hide one
-   (if GitHub gives no `app_slug` for the author App, any bot's comment counts as that App's). A turn
+   a person newer than the gate's last questions or acceptance criteria: gate turn (the
+   controller removes `needsInfo` first). Every other comment of an App is ignored, the author
+   App's own hand-offs included: it is no reply and does not hide one (if GitHub gives no
+   `app_slug` for the author App, questions or criteria by any bot count). A turn
    for a comment waits until that comment is `limits.replyWaitSeconds` old (by its
    `created_at`), so that the person can add further comments; a newer comment restarts the
-   wait. No `gate` stage: go to 2 with the `trigger` label alone.
+   wait. An edit answers too: with `needsInfo`, no newer reply, and a title or body whose hash
+   is not the gate Agent's `kfactory.dev/issue-hash`, the gate gets a turn `edit-<first 12 of
+   the hash>` once the issue's `updated_at` is `limits.replyWaitSeconds` old. A reply goes
+   first. An Agent without the annotation (an older release) never gets that turn, and after
+   `ready` an edit starts nothing. No `gate` stage: go to 2 with the `trigger` label alone.
 2. `ready` (or no `gate` stage), no pull request: author turn, round 1.
 3. Pull request head without `kfactory/route`: the `route` stage's router Agent for that head; no
    `route` stage: the controller sets `kfactory/route` to the rule floor of `policy.classify`.
@@ -330,6 +351,78 @@ after a second time limit. `Pending` has only its own limit, the Agent's Ready t
 The automatic route is off unless the class is listed in `KFACTORY_AUTO_CLASSES` (default
 empty). When a class would merge automatically but is not listed, the `kfactory/decision` description says
 `automatic (shadow)` and a person merges.
+
+### Feature branches
+
+Active only with `KFACTORY_FEATURES_ENABLED` and `features` in the definition. Without either, no
+sub-issue is read and nothing below applies. Tested against an in-memory GitHub only.
+
+A person labels the parent. A labelled issue with sub-issues is a feature when a sub-issue is open
+or `kfactory/issue-<parent>` was started or merged into. It is an ordinary issue when its own author
+turn or pull request came first, or when every sub-issue was closed or unlinked before that. The
+open sub-issues are handled as if they were labelled, so removing the parent's label pauses all of
+them. A sub-issue labelled itself is ordinary while its parent is not, unless its open pull request
+goes into a feature branch: then it waits. A feature that cannot be read is left out of the pass
+with its sub-issues and tried again after 1 second, doubling up to 5 minutes; other issues go on.
+
+`planFeature` (pure, beside `nextStep`) evaluates the sub-issues on each pass:
+
+- **Done**: the pull request is merged into the feature branch, by the controller or a person, or
+  the issue was closed as completed. **Left out**: closed as not planned or as a duplicate.
+- **Blocked**: an issue it is blocked by is not done. An issue outside the plan counts as done once
+  closed.
+- **In work**: it has an author Agent or an open pull request, and is not with a person. At most
+  `features.parallel` are; free places go by issue number.
+- **Invalid**, to a person with the reason, and no further turn of a gate or first turn of an author
+  starts: a cycle, a sub-issue with sub-issues, a sub-issue or a blocking issue in another
+  repository, one blocked by its parent, or one blocked by an issue that was left out.
+
+The gates of the parent and of every sub-issue run at once. Steps 1 to 8 then apply, with these
+differences:
+
+1. The parent, once ready, gets the branch at the default branch's head and no author turn. It waits
+   (`WaitingForSubIssues`) until no sub-issue remains. Then the controller opens the feature
+   branch's draft pull request, which goes through steps 3 to 8. If nothing was merged, or the
+   branch has no commit of its own, a person takes the parent. A sub-issue added later is
+   not built, and a person merges.
+2. A sub-issue's first author turn waits for the parent and the branch (`WaitingForParent`), for the
+   issues it is blocked by (`WaitingForDependencies`) and for a free place (`WaitingForSlot`). Its
+   gate and author start from the feature branch's head, or the default branch's while there is
+   none.
+3. A sub-issue is merged by `merge.decide_feature` (section 9). GitHub closes issues only from the
+   default branch, so the controller closes it as completed and deletes its Agents.
+4. A sub-issue moved to another parent while its pull request is open goes to a person: the pull request
+   still goes into the first parent's branch. A sub-issue with a person stops only what is blocked by it. The parent gets one comment. Reviews
+   are requested from the person who labelled the parent.
+5. Before the route of each head of the feature's pull request, the default branch is merged in when
+   the head is behind it, or a conflict round starts. After the reviews a conflict starts a round
+   also when a person will merge; a branch that is only behind is then left alone.
+6. The class of the feature's pull request is the stricter of its route and the highest class among
+   the pull requests merged into the feature branch, by their `kfactory/route` (by the factory's
+   Apps; without a readable one, normal). Unlinking or reopening a sub-issue does not change it.
+   For one that was itself a feature's, what was merged into its branch counts too.
+   `low` and `security-patch` rank the same, and there the route's own class stays.
+
+Two rules hold for every pull request from `kfactory/issue-<n>`, with the setting off too. They are read
+from GitHub's pull requests, events and comments, not from links, labels, Agents or the pull request's text:
+
+- **One base.** A status names a commit and a review a pull request, not the base it was made against. So a
+  pull request goes to a person when its base was ever changed (the issue events `base_ref_changed` and
+  `automatic_base_change_succeeded`), or when an earlier one from the same branch had another base or a
+  changed one. A new commit does not lift this. The base is read again right before every merge.
+- **All that is in it.** If pull requests from other `kfactory/issue-<n>` branches were merged into the
+  branch, or the issue carries the comment below, it is a feature's pull request and has the class of difference 6. A person merges it when the
+  factory did not open it or a linked sub-issue is not done. The factory opened it when its creator is
+  the author App and its text has the marker: the marker alone can be written by anyone.
+
+If one of these cannot be read, the step fails and is tried again.
+
+The comment `**kfactory: built from its sub-issues**` is posted before the branch is made and makes a
+parent a feature for good. If all its sub-issues are unlinked before its pull request is open, it goes
+to a person. If the setting is switched off, it waits. Neither makes it an ordinary issue. With no `gate` stage the
+parent's acceptance criteria are posted at the same time.
+
+When a parent is closed, the Agents of its sub-issues are deleted.
 
 ## 8. `internal/policy` (pure, no network, no files)
 
@@ -424,9 +517,15 @@ decide(view, auto_classes) -> {route: "human" | "automatic" | "automatic (shadow
     behind, no security finding, rounds <= max_rounds, and for security-patch the check ok. A
     class that qualifies but is not in auto_classes gives "automatic (shadow)".
 
-execute(github, repo, number, head) -> {merged: bool, status, message}
+decide_feature(view) -> as decide
+    For a sub-issue's pull request into its feature branch. Every class is automatic, whatever auto_classes
+    says, and there is no shadow route. ready, a security reviewer, not behind, no security
+    finding and rounds <= max_rounds are asked for as in decide; the security patch check is not.
+
+execute(github, repo, number, head, commit) -> {merged: bool, status, message}
     Approves the pull request and squash-merges it with the merger token, passing `sha=head` so
-    GitHub refuses if the head moved. github is a function (method, path, body) -> (status, JSON).
+    GitHub refuses if the head moved. The squash commit is `<pull request title> (#<n>)` and
+    `Issue: #<n>`, without the round trailers GitHub's own message would quote. github is a function (method, path, body) -> (status, JSON).
     Never retries a refusal.
 ```
 
@@ -434,7 +533,11 @@ When only base drift blocks automatic merge, the controller reads the current PR
 `mergeable` waits for GitHub. True calls `PUT /repos/{repo}/pulls/{n}/update-branch` with
 `expected_head_sha` without spending a round. False queues a conflict resolution turn
 within `limits.rounds`. A decline or exhausted budget hands off to a person. Both kinds of
-update restart at step 3 on the new head. Human and shadow routes leave updates to a person.
+update restart at step 3 on the new head. Human and shadow routes leave updates to a person,
+except that a feature's own pull request gets the conflict round on every route.
+
+Merges into feature branches happen one at a time. Right before one, the controller reads the pull
+request and the comparison again and merges nothing that moved or fell behind.
 
 ## 10. The MCP server
 
@@ -472,17 +575,45 @@ on HTTP); there are no built-in rules to fall back to.
 
 | Tool | Kind | Arguments | Effect |
 |---|---|---|---|
-| `get_issue` | gate | none | title, body, author, labels, comments (capped), the issue template's fields |
-| `ask` | gate | `questions: str` | comment headed `**kfactory spec gate: questions**`, label `labels.needsInfo`; once per gate turn: refused, posting nothing, while the author App's newest comment on the issue is a gate comment (questions or `Acceptance criteria`) with no comment by a person after it (its missing label is added then) |
-| `accept` | gate | `summary: str`, `acceptance_criteria: str` | comment headed `Acceptance criteria`, label `labels.ready`; once per gate turn, as `ask` (one of the two per turn) |
-| `get_task` | author | none | issue, accepted criteria (always from the author App's "Acceptance criteria" comment; null until it exists), `branch`, `base_branch`, `round`, `pull_request` or null, protected paths, how to submit, when to decline |
+| `get_issue` | gate | none | title, body, author, labels, comments (capped), the issue template's fields, `issue_spec` (the definition's issue spec, or null) and `issue_spec_commit` (the commit it was read at, or null), and `parent` or `sub_issues` (below) |
+| `ask` | gate | `questions: str` | comment headed `**kfactory spec gate: questions**`, label `labels.needsInfo`; once per gate turn: refused, posting nothing, while the author App's newest comment on the issue is a gate comment (questions or `Acceptance criteria`) with no comment by a person after it (its missing label is added then). In a turn for an edited issue (below) older gate comments do not count. With an issue spec the comment ends with `Checked against the issue spec at <sha7>.` |
+| `accept` | gate | `summary: str`, `acceptance_criteria: str` | comment headed `Acceptance criteria`, label `labels.ready`; once per gate turn, as `ask` (one of the two per turn), with the same last line |
+| `get_task` | author | none | issue, accepted criteria (always from the author App's "Acceptance criteria" comment; null until it exists), `branch`, `base_branch`, `round`, `pull_request` or null, protected paths, how to submit, when to decline, and `parent` for a sub-issue |
 | `get_feedback` | author | none | for the current head: failed checks (name, summary, log tail capped; for a GitHub Actions job whose check run has no output, the summary names its failed steps and the log tail is its log up to the last `##[error]` line, read with the author App's Actions read; refused or failed, the check keeps empty fields) and each review of a role in the current `review` stage (profile, verdict, body, inline comments) |
 | `resolve_base` | author | `resolutions: object` | Conflict rounds only. Map each path in `get_feedback.base_conflicts.files` to its full merged text. Returns `commit` and `round`. |
 | `decline` | author | `reason: str` | rounds 2 and later only: pull request comment `**kfactory author: no change in round <N>**`, a blank line, the reason (at most 2000 characters); once per round |
-| `get_pr` | router, reviewer | none | kreview's `get_pr` plus the issue, the accepted criteria, the caller's profile (its role name), and for the router the policy floor, patches and previous paths. Security reviewers receive `security_patch` for their head. |
+| `get_pr` | router, reviewer | none | kreview's `get_pr` plus the issue, the accepted criteria, the caller's profile (its role name), and for the router the policy floor, patches and previous paths. Security reviewers receive `security_patch` for their head. Adds `parent` or `sub_issues` (below). |
 | `set_route` | router | `route_class: str`, `reasons: str` | `policy.accept_route` with the definition's policy; sets `kfactory/route`; one per head |
 | `read_security_source` | current security reviewer | `url: str` | Anonymous HTTPS GET of a public record. Returns `url` and `untrusted_record`. |
 | `post_review` | reviewer | `body: str`, `verdict: "pass" \| "changes"`, `comments`, optional `verified_patch` | kreview's `post_review` (event forced to COMMENT) plus the status `kfactory/<role>`; one per head and role; refused for a role not in the current `review` stage |
+
+**The issue spec.** `issue_spec` is the only text in a tool result that holds rules. It comes from
+the definition (section 13), so from the default branch. The server, not the model, writes the
+line `Checked against the issue spec at <sha7>.`; it leaves out ` at <sha7>` when the
+definition names no commit.
+
+**A turn for an edited issue.** The controller queues it with a `kfactory.dev/turn-for` that starts
+with `edit-`. No person commented, so the server ignores gate comments created before that turn's
+`kfactory.dev/turn-queued`. A gate comment made since still counts, so a repeated turn posts
+nothing twice. `ask` and `accept` first read the Agents again (at most once a second), because
+the annotations change just before the turn starts.
+
+**The base branch and the family of an issue.** The base of the write path, `get_task`, `get_feedback`,
+`resolve_base` and `decline` is the default branch, unless the calling Agent has the annotation
+`kfactory.dev/base` with a value that matches `^kfactory/issue-[1-9][0-9]*$` and names another issue.
+Any other value is ignored. The Agent is then one of a sub-issue: the base is that feature branch,
+and the number in it is the parent. Its tools return `parent`: `{number, title, body,
+acceptance_criteria}`, with the criteria from the author App's comment on the parent, or null.
+An Agent annotated `kfactory.dev/feature: "true"` works on a parent: `get_issue` and `get_pr` return
+`sub_issues`, up to 100 of `{number, title, state, body}` with 2000 characters of each body. All of
+it is untrusted text. When GitHub does not answer for them the tool fails, so that an agent never
+mistakes a part for a whole issue.
+
+The body of a parent's pull request holds `<!-- kfactory:feature-head <sha> -->`, with the full sha of
+the feature branch when the controller opened it. The server counts `Kfactory-Round` trailers only
+in the commits after that sha, and takes the assembled pull request as round 1. The sub-issues'
+own rounds, which a manual merge can leave in the branch, are not rounds of the parent.
+The author cannot write the marker: a description that holds one of the factory's markers is refused.
 
 The server accepts public record URLs on `api.osv.dev/v1/vulns/ID`,
 `cveawg.mitre.org/api/cve/ID`, `api.github.com/advisories/GHSA-…` and
@@ -506,7 +637,7 @@ verification. For example, a reviewer might submit
 
 ### Base conflict resolution
 
-The controller pins the PR head and default branch commit in the author turn. During this
+The controller pins the PR head and base branch commit in the author turn. During this
 turn `POST /author/change` returns 409. `get_feedback` adds `base_conflicts` with `head`, `base`
 and `files`. Each overlapping edit has a path and the text at the common ancestor (null for
 two additions), PR head and base. The author resolves every overlapping edit, including
@@ -550,7 +681,7 @@ are not supported in this version: the helper refuses them.
 
 The server (`internal/writepath`) checks the caller is the issue's author session, then: refuses
 paths with `..`, absolute paths, `.git/**` and `.github/workflows/**`; caps file count and total
-size; creates the branch from the default branch head when it does not exist; for every entry
+size; creates the branch from the base branch head when it does not exist; for every entry
 in `base`, compares the blob sha with the file on the branch head and answers `409` naming the
 files that differ (someone else changed them: the author must not overwrite that; see below what
 the answer carries); makes one
@@ -563,7 +694,7 @@ holds every submitted file, no commit is made: the answer is still a success, na
 `submit: nothing changed; the branch already has this content` instead of `accepted`.
 
 That conflict `409` answers `{"error", "files": [paths], "branch", "head", "conflicts"}`: `head`
-is the commit compared (the default branch's head when the issue branch does not exist yet), and
+is the commit compared (the base branch's head when the issue branch does not exist yet), and
 `conflicts` has, per conflicting file only, `{"path", "state", "sha", "size"}` plus `"content"`
 (UTF-8 text) when `state` is `text`. The other states give no content: `deleted` (absent on the
 branch), `not-a-file` (a directory or submodule there), `binary` (a NUL byte or not UTF-8),
@@ -624,6 +755,7 @@ could otherwise rewrite its own reviewer. `.kfactory/**` is always a protected p
 .kfactory/factory.yaml        version, labels, checks, limits, stages, tooling
 .kfactory/policy.yaml         optional route policy
 .kfactory/roles/<role>.yaml   one complete file for each role a stage names
+.kfactory/issue-spec.md       optional issue spec, Markdown for the gate and for people
 ```
 
 There is one format, and every file is explicit. The only supported version is `version: 1`.
@@ -640,7 +772,7 @@ message, and `config resolve`, `doctor`, `plan`, `explain` and `onboard` report 
 `kfactory init`.
 
 **The starter.** The binary carries one starter definition (`internal/definition/starter/`):
-`factory.yaml`, `policy.yaml` and the roles `spec-gate`, `author`, `router`,
+`factory.yaml`, `policy.yaml`, `issue-spec.md` and the roles `spec-gate`, `author`, `router`,
 `acceptance-tester` and `security`. `kfactory init` copies all of it into a repository that has
 no `.kfactory/` yet, once. From then on the repository owns every file: the controller never
 reads the starter, and a newer kfactory binary never changes the repository's files. To adopt a
@@ -674,6 +806,9 @@ stages:
 tooling:
   images:
     claude: ghcr.io/example-org/demo-tools-claude@sha256:<64 hex digits>
+# optional: how many sub-issues of one parent are built at the same time
+features:
+  parallel: 1
 ```
 
 ```yaml
@@ -685,6 +820,15 @@ security: false           # reviewers only: its inline comments count as securit
 prompt: |
   ...
 ```
+
+**The issue spec** says what an issue must and must not contain. It is free Markdown, UTF-8, at most
+16 KiB; an empty file is an error. The gate receives it from `get_issue` and asks when an issue
+breaks it. Without the file the gate judges only whether the issue is clear enough to build.
+The spec states rules about issues only; it gives no agent a permission.
+
+**Features.** `features.parallel` (1 to 5, default 1) is the repository's part of building an issue
+from its sub-issues. Whether that happens at all is the install's choice (`features.enabled` in the
+chart, off by default).
 
 ### Stages
 
@@ -746,7 +890,7 @@ load(read) -> definition
 
 starter files -> {path: text}
     The starter that kfactory init writes, by path under the repository root
-    (".kfactory/factory.yaml", ".kfactory/policy.yaml", ".kfactory/roles/author.yaml", ...).
+    (".kfactory/factory.yaml", ".kfactory/policy.yaml", ".kfactory/issue-spec.md", ".kfactory/roles/author.yaml", ...).
     It is never used as a repository's definition at run time.
 
 dumps(definition) -> text    JSON, stable key order, for the ConfigMap

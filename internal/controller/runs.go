@@ -63,6 +63,7 @@ func terminal(s runs.Status) bool { return s.Phase == "Merged" || s.Phase == "Cl
 
 // Closing an issue (including by merge) removes it from the trigger list.
 // Revisit unfinished records even after a restart with no remaining Agents.
+// The records of a feature that could not be read this time stay as they are.
 func (c *Controller) finishRuns(issues map[int]ghIssue) {
 	p := c.runs
 	if p == nil {
@@ -74,6 +75,9 @@ func (c *Controller) finishRuns(issues map[int]ghIssue) {
 			continue
 		}
 		for _, r := range records {
+			if c.feats != nil && (c.feats.skip[n] || c.feats.skip[r.Status.Parent]) {
+				continue
+			}
 			p.report(guard(func() error { return p.detached(r) }))
 		}
 	}
@@ -105,7 +109,7 @@ func (p *runPass) detached(r runs.Run) error {
 		}
 	}
 	status := r.Status
-	status.Phase, status.Reason, status.Deadline = "Paused", "TriggerRemoved", ""
+	status.Phase, status.Reason, status.Deadline, status.WaitsFor = "Paused", "TriggerRemoved", "", nil
 	if issue.State == "closed" {
 		status.Reason = "IssueClosed"
 		if pr == nil {
@@ -221,6 +225,10 @@ func observedStatus(s runs.Status, v View, step Step) runs.Status {
 	s.DefinitionSHA = d.sourceSHA()
 	s.Round = max(v.Round, step.Round, v.Agents[d.Stages.Author].Round)
 	s.Deadline = ""
+	s.WaitsFor = step.WaitsFor
+	if v.Sub != nil {
+		s.Parent = v.Sub.Parent
+	}
 	if step.Until != 0 {
 		s.Deadline = iso(step.Until)
 	}
@@ -239,6 +247,10 @@ func observedStatus(s runs.Status, v View, step Step) runs.Status {
 		s.Stage = "review"
 	case actionUpdateBranch:
 		s.Stage = "decide"
+	case actionCreateBranch, actionOpenFinal, actionNoteSubs:
+		s.Stage = "author"
+	case actionHandOff:
+		s.Phase, s.Reason = "NeedsHuman", "Handoff"
 	case actionGiveUp:
 		s.Phase, s.Reason = "NeedsHuman", "AgentFailed"
 	case actionResumeDelivery:
@@ -286,7 +298,7 @@ func observedStatus(s runs.Status, v View, step Step) runs.Status {
 // Use the controller's current-head statuses, never the Agent's Done phase.
 func summarizeEvidence(s *runs.Status, v View) {
 	s.Classification = ""
-	if route := parseRoute(v.Statuses[cRoute].Description); route != nil {
+	if route := v.route(); route != nil {
 		s.Classification = route.Class
 	}
 	s.Checks = &runs.Checks{}

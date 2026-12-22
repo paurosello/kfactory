@@ -14,6 +14,7 @@
 //   - takes the GitHub token from the header that belongs to the kind (x-github-author-token for
 //     gate and author, x-github-review-token for router and reviewer), never from the other one;
 //   - takes no repository, issue or pull request argument: all of them come from the Agent;
+//   - takes the base of a sub-issue's change, its parent's branch, from the Agent too;
 //   - caps sizes and counts, refuses text that names the factory's environment (forbidden);
 //   - never returns or logs request headers or tokens.
 //
@@ -73,6 +74,8 @@ const (
 	prevCommentChars   = 500
 	maxIssueComments   = 50
 	maxIssueBody       = 20000
+	maxSubIssues       = 100 // GitHub's own limit for one parent
+	maxSubIssueBody    = 2000
 	maxReasons         = 2000
 	maxCheckSummary    = 2000
 	maxLogTail         = 4000

@@ -69,7 +69,7 @@ func TestEndToEnd(t *testing.T) {
 		if len(w.turns("spec-gate")) != 1 {
 			t.Error(len(w.turns("spec-gate")))
 		}
-		if len(w.commentsWhere(n, strings.HasPrefix, criteriaHeading)) != 0 {
+		if len(w.commentsWhere(n, strings.HasPrefix, criteriaHeading)) != 1 {
 			t.Error("with a gate stage the gate posts the criteria, not the controller")
 		}
 		authorTurns := w.turns("author")
@@ -144,6 +144,42 @@ func TestEndToEnd(t *testing.T) {
 			t.Errorf("%v", turns)
 		}
 		h.assertNoTurnTwice()
+	})
+
+	t.Run("an_edit_of_the_issue_answers_the_gate", func(t *testing.T) {
+		h := newHarness(t)
+		w := h.world
+		n := w.newIssue("", "", "")
+		w.specScript = []string{"ask", "ask", "accept"}
+		h.pollUntil(func() bool { return w.hasLabel(n, "kfactory:needs-info") }, 15)
+		h.poll(20, 15)
+		if got := len(w.turns("spec-gate")); got != 1 {
+			t.Fatalf("%d gate turns without an edit", got)
+		}
+		edit := func(body string) {
+			w.items[n].Body, w.items[n].Updated = body, w.stamp()
+		}
+		edit("Please add a greeting in English.")
+		h.poll(1, 1)
+		if got := len(w.turns("spec-gate")); got != 1 || !w.hasLabel(n, "kfactory:needs-info") {
+			t.Fatal("the gate did not wait for the person to finish editing")
+		}
+		h.pollUntil(func() bool { return len(w.turns("spec-gate")) == 2 }, 15)
+		if turn := w.turns("spec-gate")[1]; !strings.Contains(turn.text, "was edited") || turn.session != w.turns("spec-gate")[0].session {
+			t.Errorf("%+v", turn)
+		}
+		// it asked again: the edit it has read does not count twice, also not after a restart
+		h.pollUntil(func() bool { return w.hasLabel(n, "kfactory:needs-info") }, 15)
+		h.ctrl = h.newController()
+		h.poll(20, 15)
+		if got := len(w.turns("spec-gate")); got != 2 {
+			t.Fatalf("an edit was read twice: %d gate turns", got)
+		}
+		edit("Please add a greeting in British English.")
+		h.pollUntil(func() bool { return w.hasLabel(n, "kfactory:ready") }, 15)
+		if got := len(w.turns("spec-gate")); got != 3 {
+			t.Errorf("%d gate turns", got)
+		}
 	})
 
 	t.Run("other_bots_neither_reply_nor_hide_a_reply", func(t *testing.T) {

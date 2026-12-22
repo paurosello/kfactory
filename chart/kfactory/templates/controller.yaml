@@ -125,8 +125,10 @@ spec:
             - {name: KFACTORY_READY_TIMEOUT_SECONDS, value: {{ include "kfactory.plain" .Values.controller.readyTimeoutSeconds | quote }}}
             - {name: KFACTORY_MAX_ATTEMPTS, value: {{ include "kfactory.plain" .Values.controller.maxAttempts | quote }}}
             - {name: KFACTORY_RETRY_BACKOFF_SECONDS, value: {{ include "kfactory.plain" .Values.controller.retryBackoffSeconds | quote }}}
-            # The only switch for the automatic route. Empty: a person merges everything.
+            # The only switch for automatic merges into the default branch. Empty: a person does them all.
             - {name: KFACTORY_AUTO_CLASSES, value: {{ join "," (.Values.merge.autoClasses | default list) | quote }}}
+            # Feature branches: sub-issues merge into the branch of their parent issue by themselves.
+            - {name: KFACTORY_FEATURES_ENABLED, value: {{ .Values.features.enabled | quote }}}
             - {name: KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME, value: {{ .Values.acceptanceTesterHarness | quote }}}
             - {name: KFACTORY_HARNESS_NAME, value: {{ .Values.existingHarness | default "kfactory" | quote }}}
             - {name: KFACTORY_ISSUE_WORKERS, value: {{ .Values.controller.issueWorkers | quote }}}

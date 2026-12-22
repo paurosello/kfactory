@@ -39,6 +39,7 @@ type Config struct {
 	RunsEnabled       bool
 	RunsRetentionDays int
 	RunsIncludeTitles bool
+	FeaturesEnabled   bool // the operator allows feature branches
 	Namespace         string
 	// Repos are the watched repositories, one owner's; Repo (Owner/Name) is the one this
 	// Config's controller works on (forRepo).
@@ -191,6 +192,7 @@ func LoadConfig(getenv func(string) (string, bool), readFile func(string) ([]byt
 	}{
 		{"KFACTORY_RUNS_ENABLED", &c.RunsEnabled},
 		{"KFACTORY_RUNS_INCLUDE_TITLES", &c.RunsIncludeTitles},
+		{"KFACTORY_FEATURES_ENABLED", &c.FeaturesEnabled},
 	} {
 		raw := get(b.name, "false")
 		if raw != "true" && raw != "false" {

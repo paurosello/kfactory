@@ -232,21 +232,51 @@ func LastRound(message string) int {
 	return n
 }
 
-func branchLastRound(gh GitHub, repo, baseBranch, head string) (int, error) {
+// The pull request of a feature branch (one built from sub-issues) names the branch's head at the
+// moment it was opened. The commits up to there are the sub-issues': their rounds are not its own.
+var featureHeadRE = regexp.MustCompile(`(?m)^<!-- kfactory:feature-head ([0-9a-f]{40}) -->[ \t\r]*$`)
+
+// markerStart starts every marker of the controller's in a comment or a pull request body.
+const markerStart = "<!-- kfactory:"
+
+// FeatureHeadMarker is the line that names head in the pull request of a feature branch.
+func FeatureHeadMarker(head string) string { return markerStart + "feature-head " + head + " -->" }
+
+// FeatureHead is the commit named in a pull request body's marker, "" without one.
+func FeatureHead(body string) string {
+	m := featureHeadRE.FindStringSubmatch(body)
+	if m == nil {
+		return ""
+	}
+	return m[1]
+}
+
+// featureHead is FeatureHead of a pull request as GitHub gives it, "" for nil.
+func featureHead(pr map[string]any) string { return FeatureHead(Str(pr["body"])) }
+
+// branchLastRound is the newest round on the branch, looking no further back than the commit since.
+func branchLastRound(gh GitHub, repo, baseBranch, head, since string) (int, error) {
 	status, data, err := gh("GET", fmt.Sprintf("/repos/%s/compare/%s...%s", repo, q(baseBranch), head), nil)
 	if err != nil {
 		return 0, err
 	}
-	data, err = ok(status, data, "comparing the branch with the default branch")
+	data, err = ok(status, data, "comparing the branch with its base")
 	if err != nil {
 		return 0, err
 	}
-	return lastComparedRound(data), nil
+	last := lastComparedRound(data, since)
+	if since != "" {
+		last = max(last, 1) // a feature branch's pull request is round 1 as its sub-issues left it
+	}
+	return last, nil
 }
 
-func lastComparedRound(data any) int {
+func lastComparedRound(data any, since string) int {
 	commits := List(Get(data, "commits"))
 	for i := len(commits) - 1; i >= 0; i-- { // GitHub lists oldest first
+		if since != "" && Get(commits[i], "sha") == since {
+			break
+		}
 		if n := LastRound(Str(Get(Get(commits[i], "commit"), "message"))); n != 0 {
 			return n
 		}

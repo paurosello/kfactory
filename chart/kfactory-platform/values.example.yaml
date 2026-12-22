@@ -10,6 +10,7 @@ defaults:
       reviewer: {appId: "100002", botLogin: "example-reviewer[bot]"}
       merger: {appId: "100003"}
   merge: {autoClasses: []}
+  features: {enabled: false}
   substrate:
     # Substrate's CA (public, not a secret), which Argo CD cannot copy from the cluster. Replace
     # this invented value, and update it when the CA rotates. See README.md, Substrate's CA.

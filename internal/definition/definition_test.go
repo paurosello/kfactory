@@ -169,7 +169,7 @@ func TestStarterFiles(t *testing.T) {
 		got = append(got, p)
 	}
 	sort.Strings(got)
-	want := []string{".kfactory/factory.yaml", ".kfactory/policy.yaml", ".kfactory/roles/acceptance-tester.yaml",
+	want := []string{".kfactory/factory.yaml", ".kfactory/issue-spec.md", ".kfactory/policy.yaml", ".kfactory/roles/acceptance-tester.yaml",
 		".kfactory/roles/author.yaml", ".kfactory/roles/router.yaml", ".kfactory/roles/security.yaml",
 		".kfactory/roles/spec-gate.yaml"}
 	if !reflect.DeepEqual(got, want) {
@@ -701,6 +701,44 @@ func TestTooling(t *testing.T) {
 		got := loadErr(t, withFactory(factoryYAML("", "tooling:\n"+c.tooling)))
 		if !strings.HasPrefix(got, c.want) {
 			t.Errorf("%s: %q, want prefix %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestIssueSpecAndFeatures(t *testing.T) {
+	load := func(factoryExtra, spec string) (*Definition, error) {
+		files, err := StarterFiles()
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[Path+"/factory.yaml"] += factoryExtra
+		delete(files, IssueSpecPath)
+		if spec != "" {
+			files[IssueSpecPath] = spec
+		}
+		return Load(func(p string) (string, bool, error) { text, ok := files[p]; return text, ok, nil })
+	}
+	d, err := load("", "")
+	if err != nil || d.IssueSpec != "" || d.Features != nil || strings.Contains(Dumps(d), `"issueSpec":`) || strings.Contains(Dumps(d), `"features":`) {
+		t.Fatalf("both must be optional: %v", err)
+	}
+	if d, err = load("features: {}\n", " # Say why\n"); err != nil || d.IssueSpec != "# Say why" || d.Features.Parallel != 1 {
+		t.Fatalf("defaults: %+v, %v", d, err)
+	}
+	back, err := Loads(Dumps(d))
+	if err != nil || back.IssueSpec != d.IssueSpec || back.Features.Parallel != 1 {
+		t.Fatalf("round trip: %+v, %v", back, err)
+	}
+	for _, c := range []struct{ extra, spec, want string }{
+		{"features: {parallel: 0}\n", "", "features.parallel"},
+		{"features: {parallel: 6}\n", "", "features.parallel"},
+		{"features: {branches: 2}\n", "", "in features"},
+		{"features: true\n", "", "features"},
+		{"", strings.Repeat("x", MaxIssueSpecBytes+1), "issue-spec.md: must be at most 16 KiB"},
+		{"", "a\x00b", "issue-spec.md: must be UTF-8 text"},
+	} {
+		if _, err := load(c.extra, c.spec); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: %v, want %q", c.extra, err, c.want)
 		}
 	}
 }

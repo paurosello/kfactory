@@ -182,6 +182,7 @@ func TestNextStepTable(t *testing.T) {
 	turnFor := func(s string) func(Step) bool { return func(x Step) bool { return x.TurnFor == s } }
 	round := func(n int) func(Step) bool { return func(x Step) bool { return x.Round == n } }
 	removeNI := func(b bool) func(Step) bool { return func(x Step) bool { return x.RemoveNeedsInfo == b } }
+	waitCode := func(s string) func(Step) bool { return func(x Step) bool { return x.WaitCode == s } }
 	reasonHas := func(s string) func(Step) bool { return func(x Step) bool { return strings.Contains(x.Reason, s) } }
 	reasonIs := func(s string) func(Step) bool { return func(x Step) bool { return x.Reason == s } }
 	roles := func(r ...string) func(Step) bool { return func(x Step) bool { return reflect.DeepEqual(x.Roles, r) } }
@@ -239,6 +240,43 @@ func TestNextStepTable(t *testing.T) {
 		v := baseView(d, gate("Idle", "issue"))
 		v.Reply = "1234"
 		check(t, v, "spec_turn", turnFor("1234"), removeNI(false))
+	})
+	t.Run("test_1_edited_issue_is_a_gate_turn", func(t *testing.T) {
+		asked := func(hash string, opts ...viewOpt) View {
+			spec := ag("spec-gate", "Idle", "issue", 0, "")
+			spec.IssueHash = hash
+			v := baseView(d, append([]viewOpt{withAgents(map[string]AgentSummary{"spec-gate": spec}), needsInfo}, opts...)...)
+			v.Issue.Title, v.Issue.Body, v.Issue.UpdatedAt = "t", "edited", now0-60
+			return v
+		}
+		edit := editTurn + issueHash("t", "edited")[:12]
+		before := issueHash("t", "b")
+		check(t, asked(before), "spec_turn", turnFor(edit), removeNI(true))
+		// nothing changed, or an Agent of a release that kept no hash
+		check(t, asked(issueHash("t", "edited")), "wait", waitCode("AwaitingReply"))
+		check(t, asked(""), "wait", waitCode("AwaitingReply"))
+		// the person may still be editing
+		v := asked(before)
+		v.Issue.UpdatedAt = now0 - 59
+		if s := check(t, v, "wait", waitCode("ReplyDelay"), removeNI(false)); s.Until != now0+2 {
+			t.Errorf("until %v", s.Until)
+		}
+		// a reply goes first, and a reply that was answered does not hide an edit
+		v = asked(before)
+		v.Reply = "1234"
+		check(t, v, "spec_turn", turnFor("1234"), removeNI(true))
+		// the label is gone and the turn not recorded yet: the same turn, without the removal
+		v = asked(before)
+		v.Issue.Labels = []string{"kfactory"}
+		check(t, v, "spec_turn", turnFor(edit), removeNI(false))
+		spec := v.Agents["spec-gate"]
+		spec.TurnFor, spec.IssueHash = edit, issueHash("t", "edited")
+		v.Agents["spec-gate"] = spec
+		check(t, v, "wait", waitCode("AwaitingGate"))
+		// after ready the criteria hold: an edit starts nothing
+		v = asked(before)
+		v.Issue.Labels = ready
+		check(t, v, "author_turn")
 	})
 	t.Run("test_spec_gate_failed_gives_up", func(t *testing.T) {
 		check(t, baseView(d, gate("Failed", "issue")), "give_up")
@@ -450,7 +488,7 @@ func TestNextStepTable(t *testing.T) {
 		check(t, readyView(d, changesTester, withAgents(map[string]AgentSummary{"author": ag("author", "TurnSent", "round-2", 2, "")}), dec), "wait")
 	})
 	t.Run("test_helpers", func(t *testing.T) {
-		if r := parseRoute("class=security-patch"); r == nil || *r != (Route{"security-patch"}) {
+		if r := parseRoute("class=security-patch"); r == nil || *r != (Route{Class: "security-patch"}) {
 			t.Errorf("%v", r)
 		}
 		if r := parseRoute("class=low other=1"); r == nil || r.Class != "low" {
@@ -489,13 +527,15 @@ func TestNextStepTable(t *testing.T) {
 	})
 }
 
-// Only a comment of the factory's own App makes an earlier comment by a person no reply; another
-// bot's comment is neither a reply nor the end of one.
+// Only the gate's own questions and criteria make an earlier comment by a person no reply; any other
+// comment of an App, the factory's hand-offs included, is neither a reply nor the end of one.
 func TestPersonReply(t *testing.T) {
 	const factory = "kfactory-author[bot]"
 	person := ghComment{ID: 1, User: &ghUser{Login: "alice", Type: "User"}, CreatedAt: "2030-03-17T17:46:40Z"}
-	own := ghComment{ID: 2, User: &ghUser{Login: factory, Type: "Bot"}, CreatedAt: "2030-03-17T17:46:41Z"}
+	own := ghComment{ID: 2, Body: questionsHeading + "\n\nWhich?", User: &ghUser{Login: factory, Type: "Bot"}, CreatedAt: "2030-03-17T17:46:41Z"}
 	other := ghComment{ID: 3, User: &ghUser{Login: "tracker-sync[bot]", Type: "Bot"}, CreatedAt: "2030-03-17T17:46:42Z"}
+	criteria, note, forged := own, own, own
+	criteria.Body, note.Body, forged.User = criteriaHeading+"\n\n- x", handoff+"\n\nwhy", other.User
 	// A bot known only by its type, whose name is the factory's slug, is still another bot.
 	typed := ghComment{ID: 4, User: &ghUser{Login: "kfactory-author", Type: "Bot"}, CreatedAt: "2030-03-17T17:46:43Z"}
 	for _, tc := range []struct {
@@ -510,9 +550,13 @@ func TestPersonReply(t *testing.T) {
 		{"bot before the reply", []ghComment{own, other, person}, factory, "1"},
 		{"factory after the reply", []ghComment{person, own}, factory, ""},
 		{"factory, then a bot, after the reply", []ghComment{person, own, other}, factory, ""},
+		{"criteria after the reply", []ghComment{person, criteria}, factory, ""},
+		{"hand-off after the reply", []ghComment{own, person, note}, factory, "1"},
+		{"questions of another bot", []ghComment{own, person, forged}, factory, "1"},
 		{"bot alone", []ghComment{own, other}, factory, ""},
 		{"factory login unknown: factory after the reply", []ghComment{person, own}, "", ""},
-		{"factory login unknown: bot after the reply", []ghComment{own, person, other}, "", ""},
+		{"factory login unknown: bot after the reply", []ghComment{own, person, other}, "", "1"},
+		{"factory login unknown: any bot's questions", []ghComment{person, forged}, "", ""},
 		{"factory login unknown: person last", []ghComment{own, other, person}, "", "1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

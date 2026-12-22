@@ -14,6 +14,7 @@ default branch head says whether it was accepted. Each Agent's progress is on it
     -o custom-columns='NAME:.metadata.name,ROLE:.metadata.labels.kfactory\.dev/role,ISSUE:.metadata.annotations.kfactory\.dev/issue-ref,PHASE:.metadata.annotations.kfactory\.dev/phase'
 
 Automatic merge: {{ if .Values.merge.autoClasses }}on for {{ join ", " .Values.merge.autoClasses }}{{ else }}off (shadow mode: a person merges everything){{ end }}.
+Feature branches: {{ if .Values.features.enabled }}on for repositories whose .kfactory/factory.yaml sets features.parallel{{ else }}off{{ end }}.
 
 Sessions reach the tools at {{ include "kfactory.gatewayUrl" . }} (Service type {{ .Values.gateway.serviceType }}).
 {{- if ne .Values.gateway.serviceType "ClusterIP" }}

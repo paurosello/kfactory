@@ -170,6 +170,54 @@ func (s *Server) defaultBranch(token, repo string) (string, error) {
 	return asText(v), nil
 }
 
+// baseBranch is the branch the caller's change goes into: the feature branch of its parent for a
+// sub-issue, else the default branch.
+func (s *Server) baseBranch(c *caller) (string, error) {
+	if c.e.Parent != 0 {
+		return branchOf(c.e.Parent), nil
+	}
+	return s.defaultBranch(c.token, c.e.Repo)
+}
+
+// family is what the caller's issue belongs to, as fields of a tool's answer: "parent" for a
+// sub-issue, "sub_issues" for a parent built from them, nothing for any other issue. A failed read
+// is an error: the agent must not take a sub-issue for a whole one.
+func (s *Server) family(c *caller) (wp.Obj, error) {
+	switch {
+	case c.e.Parent != 0:
+		raw, err := s.call(c.token, "GET", s.repoPath(c.e.Repo, "/issues/%d", c.e.Parent), nil)
+		if err != nil {
+			return nil, err
+		}
+		issue, err := issueView(raw)
+		if err != nil {
+			return nil, err
+		}
+		criteria, err := s.criteria(c.token, c.e.Repo, c.e.Parent)
+		if err != nil {
+			return nil, err
+		}
+		get := func(k string) any { v, _ := issue.Get(k); return v }
+		return wp.Obj{{"parent", wp.Obj{{"number", get("number")}, {"title", get("title")}, {"body", get("body")},
+			{"acceptance_criteria", criteria}}}}, nil
+	case c.e.Feature:
+		raw, err := s.call(c.token, "GET", s.repoPath(c.e.Repo, "/issues/%d/sub_issues?per_page=%d", c.e.Issue, maxSubIssues), nil)
+		if err != nil {
+			return nil, err
+		}
+		subs := []wp.Obj{}
+		for _, sub := range wp.List(raw) {
+			if len(subs) == maxSubIssues {
+				break
+			}
+			subs = append(subs, wp.Obj{{"number", wp.Get(sub, "number")}, {"title", wp.Get(sub, "title")},
+				{"state", wp.Get(sub, "state")}, {"body", wp.Runes(wp.Str(wp.Get(sub, "body")), maxSubIssueBody)}})
+		}
+		return wp.Obj{{"sub_issues", subs}}, nil
+	}
+	return nil, nil
+}
+
 func (s *Server) issueComments(token, repo string, number int) ([]any, error) {
 	return s.pages(token, s.repoPath(repo, "/issues/%d/comments", number), maxListPages)
 }

@@ -40,9 +40,25 @@ func prRound(commits []Commit) int {
 	return 0
 }
 
+// ownCommits leaves out the commits of a feature branch's pull request that were there when it was
+// opened: they are the sub-issues', and a squash a person made can carry their round trailers.
+// featureHead is the newest of those, "" for any other pull request.
+func ownCommits(commits []Commit, featureHead string) []Commit {
+	if featureHead != "" {
+		for i, c := range commits {
+			if c.SHA == featureHead {
+				return commits[i+1:]
+			}
+		}
+	}
+	return commits
+}
+
 // Route is a kfactory/route description read back.
 type Route struct {
 	Class string
+	// RaisedFrom is the class on the head when what was merged into the feature branch raised it.
+	RaisedFrom string
 }
 
 // parseRoute reads the class from a kfactory/route description; nil when it cannot.
@@ -62,21 +78,23 @@ func isApp(user *ghUser) bool {
 	return user.Type == "Bot" || strings.HasSuffix(user.Login, "[bot]")
 }
 
-// personReply is the id of the newest comment by a person that is newer than every comment of
-// the factory's, or "", and when that comment was made (seconds since the epoch). With the
-// needsInfo label this is the reply to the gate's questions. factory is the login of the author
-// App, the only one of the factory's Apps that comments on issues. A comment by any other bot is
-// skipped: it is no reply, and it does not hide one. When factory is "" (GitHub gave no
-// app_slug) the factory's comments cannot be told from another bot's, so every bot's comment
-// counts as the factory's: that can hide a reply, but never takes an old comment for the answer
-// to a newer question.
+// questionsHeading is the first line of the gate's ask comment, which the server posts.
+const questionsHeading = "**kfactory spec gate: questions**"
+
+// personReply is the id of the newest comment by a person that is newer than the gate's last decision
+// (its questions or the acceptance criteria), or "", and when that comment was made (seconds since
+// the epoch). With the needsInfo label this is the reply to the gate's questions. factory is the
+// login of the author App, which posts both. Its other comments, such as a hand-off, and those of
+// any other bot are no reply and do not hide one. When factory is "" (GitHub gave no app_slug) a
+// decision by any bot counts. The server's gateDecision reads the comments the same way.
 func personReply(comments []ghComment, factory string) (string, float64) {
 	reply, at := "", 0.0
 	for _, c := range comments {
 		switch {
 		case !isApp(c.User):
 			reply, at = strconv.FormatInt(c.ID, 10), parseISO(c.CreatedAt)
-		case factory == "" || c.User.Login == factory:
+		case (factory == "" || c.User.Login == factory) &&
+			(strings.HasPrefix(c.Body, questionsHeading) || strings.HasPrefix(c.Body, criteriaHeading)):
 			reply, at = "", 0
 		}
 	}
@@ -172,7 +190,8 @@ const (
 	turnGate      = "Check this issue now. Start with get_issue, then call either ask or accept, once."
 	turnGateReply = "A person replied on the issue (comment %s). Read it with get_issue, then call " +
 		"either ask or accept, once."
-	turnAuthor1 = "Round 1. Implement the issue: start with get_task, change and commit in your checkout, " +
+	turnGateEdit = "The issue was edited. Read it again with get_issue, then call either ask or accept, once."
+	turnAuthor1  = "Round 1. Implement the issue: start with get_task, change and commit in your checkout, " +
 		"then submit once as get_task describes."
 	turnAuthorN = "Round %d. The pull request needs another round. Call get_task and get_feedback, fix " +
 		"what they report in your checkout, commit, then submit once. If after reading the feedback " +
@@ -188,6 +207,9 @@ func turnText(kind, role, turnFor string, rnd int) string {
 	case "gate":
 		if turnFor == "issue" {
 			return turnGate
+		}
+		if strings.HasPrefix(turnFor, editTurn) {
+			return turnGateEdit
 		}
 		return fmt.Sprintf(turnGateReply, turnFor)
 	case "author":

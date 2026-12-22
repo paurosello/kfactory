@@ -10,10 +10,10 @@
 /* The same light and dark palettes as the docs (assets/styles/custom.css); theme.js sets data-theme. */
 :root{color-scheme:light;--ink:#212321;--paper:#faf9f5;--line:#d8d8cf;--muted:#595e59;--orange:#ff6828;--rust:#ad3909;--mono:'SFMono-Regular',Consolas,monospace;
 --surface:#fffefa;--grid-bg:#f5f4ed;--grid-dot:#d7d6ca;--edge:#b3b5ac;--hot:#e1571a;--tint:#ffeadb;--tint-2:#fff5eb;--tint-ink:#902f06;--chip:#eeeee7;--faint:#73776e;--btn-hover:#393b39;--code-bg:#252723;
---iso-line:#282925;--iso-ink:#282925;--iso-white:#fffef6;--iso-gray:#c5c6bc;--iso-shade:#90938d}
+--iso-line:#282925;--iso-ink:#282925;--iso-white:#fffef6;--iso-gray:#c5c6bc;--iso-shade:#90938d;--blue:#2f6690}
 :root[data-theme=dark]{color-scheme:dark;--ink:#faf9f5;--paper:#1d1e1b;--line:#45473f;--muted:#c1c5bb;--rust:#ffa47a;
 --surface:#252723;--grid-bg:#21221f;--grid-dot:#3a3c35;--edge:#5b5e55;--hot:#ff6828;--tint:#482d20;--tint-2:#3a271d;--tint-ink:#ffc6a6;--chip:#2e302b;--faint:#93978e;--btn-hover:#e3e2da;--code-bg:#141512;
---iso-line:#a4a89d;--iso-ink:#141512;--iso-white:#3c3e38;--iso-gray:#2c2e29;--iso-shade:#1f201c}
+--iso-line:#a4a89d;--iso-ink:#141512;--iso-white:#3c3e38;--iso-gray:#2c2e29;--iso-shade:#1f201c;--blue:#8fbfe0}
 .kf-theme{display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:8px;color:var(--muted)}
 .kf-theme:hover{color:var(--rust);border-color:var(--orange)}
 .kf-theme svg{width:17px;height:17px}
@@ -34,7 +34,7 @@ a:hover,button:hover{color:var(--rust)}
 .repo{display:inline-flex;align-items:center;gap:8px}
 main{padding:42px 0}
 h1,h2,h3,p{margin:0}
-h1{font-size:clamp(42px,5vw,68px);letter-spacing:-.061em;line-height:1.12;margin:9px 0 12px}
+h1{font-size:clamp(42px,5vw,68px);letter-spacing:-.061em;line-height:1.12;margin:9px 0 12px;text-wrap:balance}
 h2{font-size:28px;line-height:1.2;letter-spacing:-1px;margin:6px 0 12px}
 h3{letter-spacing:-.4px;margin-bottom:6px}
 p{color:var(--muted)}
@@ -42,7 +42,7 @@ p{color:var(--muted)}
 small,.tag,footer,code{font:12px/1.5 var(--mono)}
 .tag{font-weight:600;text-transform:uppercase;letter-spacing:1.3px;color:var(--rust)}
 .tag:before{content:'';display:inline-block;background:var(--orange);width:8px;height:8px;margin-right:9px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:22px;border-radius:8px;padding:13px 20px;font-weight:600;font-size:14px;background:var(--ink);color:var(--paper)}
+.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:22px;border-radius:8px;padding:13px 20px;font-weight:600;font-size:14px;background:var(--ink);color:var(--paper)}
 .btn:hover{background:var(--btn-hover);color:var(--paper)}
 .btn span{font-size:20px;line-height:1}
 .panel{border:1px solid var(--line);border-radius:16px;margin-top:30px;background:var(--surface);overflow:hidden}
@@ -141,11 +141,35 @@ main{padding:26px 0}.row{align-items:flex-start;flex-direction:column}.intro{fon
 #revise{font-size:14px;color:var(--rust)}
 .preview{margin:0;padding:9px 4%;background:var(--tint);color:var(--tint-ink);font-size:14px;text-align:center}
 .preview a{text-decoration:underline}
+.world{display:grid;grid-template-columns:minmax(0,1fr) 104px 176px 104px minmax(0,1.1fr);padding:54px 24px 30px;align-items:center}
+.place{position:relative;border:1.5px dashed var(--edge);border-radius:14px;padding:34px 12px 14px;text-align:center}
+.place>small{position:absolute;top:-10px;left:18px;background:var(--grid-bg);padding:0 8px;color:var(--muted)}
+.place>svg{width:100%;height:300px;overflow:visible}
+.place b,.hub>b{display:block;font-size:19px}
+.place.home{border-color:var(--blue)}.place.home>small{color:var(--blue)}
+.hop{text-align:center;font-size:14px;line-height:1.35}
+.hop span{display:block;font-size:30px;line-height:1.1;color:var(--hot)}
+.hop small,.item small{font-family:inherit;font-size:13px;font-weight:400;color:var(--muted)}
+.hub{border:1.5px solid var(--ink);border-radius:14px;background:var(--surface);padding:20px 12px 14px;text-align:center;box-shadow:0 4px 0 #25251f18}
+.hub>svg{margin:0 auto 4px}.hub>b{margin-bottom:12px}
+.item{border:1px solid var(--edge);border-radius:8px;padding:9px 6px;margin-top:8px;font-size:14px;font-weight:600}.item small{display:block}
+.loop{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);list-style:none;margin:0;padding:0}
+.loop li{padding:22px 24px;border-left:1px solid var(--line);font-size:14px;color:var(--muted)}.loop li:first-child{border:0}
+.loop b{display:block;font-size:16px;margin-bottom:4px;color:var(--ink)}
+.flow .optional{border-style:dashed;border-color:var(--blue)}
+.flow .optional small{display:block;font:400 12px/1.4 inherit;font-family:inherit;color:var(--blue)}
+@media(max-width:900px){
+.world,.loop{grid-template-columns:100%}.world{gap:18px;padding:40px 14px 20px}
+.hop span{display:inline-block;transform:rotate(90deg);margin:0 8px}.hop small{display:block}
+.hub{width:min(260px,100%);margin:auto}
+.loop li{border-left:0;border-top:1px solid var(--line)}
+}
+@media(max-width:760px){.place>svg{height:230px}.flow .optional{grid-column:span 2}}
 </style>
 <p class="preview" role="note"><strong>Preview software.</strong> kfactory is not meant to be used as is yet. Expect breaking changes. <a href="docs/status/">Project status</a></p>
 <header><div>
-<a class="brand" href="#map"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#ff6828" d="M1 8 16 0 31 8 16 16ZM1 12 16 20 31 12V18L16 26 1 18Z"/><path d="M1 22 16 30 31 22" fill="none" stroke="currentColor" stroke-width="3"/></svg>kfactory</a>
-<nav><a href="#map">System map</a><a href="#journey">Issue journey</a><a href="#ops">Operations</a></nav>
+<a class="brand" href="#studio"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#ff6828" d="M1 8 16 0 31 8 16 16ZM1 12 16 20 31 12V18L16 26 1 18Z"/><path d="M1 22 16 30 31 22" fill="none" stroke="currentColor" stroke-width="3"/></svg>kfactory</a>
+<nav><a href="#studio">Studio to factory</a><a href="#map">Inside the factory</a><a href="#journey">Issue journey</a><a href="#ops">Operations</a></nav>
 <div class="resources">
 <a class="repo" href="docs/">Docs</a>
 <a class="repo" href="https://github.com/paurosello/kfactory">GitHub ↗</a>
@@ -153,14 +177,15 @@ main{padding:26px 0}.row{align-items:flex-start;flex-direction:column}.intro{fon
 </div>
 </div></header>
 <main id="main">
-<h1>Inside kfactory</h1>
+<h1>Draw it at home. Build it in the factory.</h1>
 <p class="intro">Label a GitHub issue and kfactory opens a draft pull request, runs checks and gathers independent reviews. A person merges by default.</p>
-<noscript><p class="note">Enable JavaScript to explore the system map, or continue to the documentation below.</p></noscript>
+<noscript><p class="note">Enable JavaScript to explore the factory, or continue to the documentation below.</p></noscript>
 </main>
 <aside class="start">
 <strong>Get started</strong>
 <a href="docs/getting-started/prompts/">Copy an AI prompt →</a>
 <a href="docs/getting-started/onboard/">Onboard a repository →</a>
+<a href="docs/studio/">Draw a blueprint →</a>
 <a href="docs/">Read the docs →</a>
 </aside>
 <footer>kfactory / preview</footer>
@@ -179,14 +204,15 @@ const icons=[
 'M8 5L1 12L8 19M16 5L23 12L16 19M14 3L10 21',
 'M3 12L9 18L21 5','M4 3H20V16H11L5 21V16H4ZM8 8H16M8 12H13',
 'M12 2L21 6V12Q21 18 12 22Q3 18 3 12V6ZM8 12L11 15L16 9',
-'M4 3V21M4 12Q18 12 18 4M14 7L18 3L22 7M14 17L18 21L22 17M4 12Q18 12 18 20'
+'M4 3V21M4 12Q18 12 18 4M14 7L18 3L22 7M14 17L18 21L22 17M4 12Q18 12 18 20',
+'M3 4H21V20H3ZM7 8H11V12H7ZM15 8H17M15 12H17M7 16H17'
 ]
 const icon=i=>`<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[i]}"/></svg>`
 function article([tag,title,body,...facts]){
  return `<div><div class="tag">${tag}</div><h2>${title}</h2><p>${body}</p></div><div>${facts.map(([k,v])=>`<div class="fact"><b>${k}</b><p>${v}</p></div>`).join('')}</div>`
 }
 function intro(n,title,desc,next,label){
- return `<div class="row"><div><div class="tag">Field guide &nbsp; / &nbsp; 0${n} of 03</div><h1>${title}</h1><p class="intro">${desc}</p></div><a class="btn" href="#${next}">${label} <span>→</span></a></div>`
+ return `<div class="row"><div><div class="tag">Field guide &nbsp; / &nbsp; 0${n} of 04</div><h1>${title}</h1><p class="intro">${desc}</p></div><a class="btn" href="#${next}">${label} <span>→</span></a></div>`
 }
 // Project factory coordinates onto an isometric drawing.
 function drawing(viewBox){
@@ -249,6 +275,56 @@ function factory(){
  belt(138,108);parcel(154);parcel(199)
  return svg()
 }
+function studio(){
+ const {box,poly,dot,svg,ink,white,gray,shade,orange,dark}=drawing('-190 -150 380 330')
+ const blue='#2f6690',pale='#d5e5f0'
+ box(-8,-8,-3,156,156,4,gray,ink,ink)
+ box(-8,-8,1,156,156,6,white,gray,shade)
+ // Two back walls, open to the front.
+ box(0,0,7,140,6,96,gray,white,gray)
+ box(0,6,7,6,134,96,gray,white,gray)
+ // A finished drawing on one wall, a window in the other.
+ poly(blue,[24,6.5,48],[76,6.5,48],[76,6.5,88],[24,6.5,88])
+ for(const [a,b,c,d] of [[31,55,45,75],[50,55,69,75],[50,79,69,83]])poly(pale,[a,6.6,b],[c,6.6,b],[c,6.6,d],[a,6.6,d])
+ poly('#d6e8df',[6.5,40,46],[6.5,96,46],[6.5,96,90],[6.5,40,90])
+ poly(ink,[6.6,66,46],[6.6,69,46],[6.6,69,90],[6.6,66,90])
+ // Desk and computer.
+ for(const [x,y] of [[88,16],[128,16],[88,50],[128,50]])box(x,y,7,4,4,26,gray)
+ box(84,12,33,52,46,4,orange,dark,dark)
+ box(104,22,37,12,8,8,gray)
+ box(90,22,44,40,4,30,gray,ink,gray)
+ poly(pale,[93,26.4,48],[127,26.4,48],[127,26.4,71],[93,26.4,71])
+ poly(orange,[97,26.6,52],[108,26.6,52],[108,26.6,67],[97,26.6,67])
+ poly(blue,[112,26.6,52],[123,26.6,52],[123,26.6,58],[112,26.6,58])
+ box(92,38,37,30,10,2,gray)
+ // Drafting table with the blueprint on it.
+ for(const [x,y] of [[28,78],[92,78],[28,122],[92,122]])box(x,y,7,4,4,26,gray)
+ box(22,72,33,82,58,4,white,gray,shade)
+ poly(blue,[29,78,37.3],[95,78,37.3],[95,124,37.3],[29,124,37.3])
+ for(const [a,b,c,d] of [[35,84,58,100],[64,84,89,92],[64,98,89,118],[35,106,58,118]])poly(pale,[a,b,37.6],[c,b,37.6],[c,d,37.6],[a,d,37.6])
+ box(99,96,37,3,24,2,orange,dark,dark)
+ dot(20,140,12,5,orange)
+ return svg()
+}
+// The Studio is not part of the factory: two places that share only GitHub.
+function world(){
+ const steps=[
+  ['Say what you want','One line is enough to start.'],
+  ['Answer a few questions','Your assistant reads the code first and asks only what it cannot find there.'],
+  ['Check the blueprint','A fresh agent checks it against your rules. You see each issue before it exists.'],
+  ['Send it','The issues are created and the factory takes over.']
+ ]
+ $('main').innerHTML=intro(1,'Draw it at home. Build it in the factory.','kfactory Studio turns an idea into a clear blueprint on your own computer. When it is right, you send it to the factory as GitHub issues. You can also write the issue yourself.','map','Go inside the factory')+`
+ <section class="panel"><div class="world grid">
+  <div class="place home"><small>YOUR COMPUTER</small>${studio()}<b>Studio</b><p>You and your coding assistant</p></div>
+  <div class="hop"><b>Blueprint</b><span aria-hidden="true">→</span><small>when you approve</small></div>
+  <div class="hub">${icon(1)}<b>GitHub</b><div class="item">Issue #42<small>what you want</small></div><div class="item">Pull request #57<small>what was built</small></div></div>
+  <div class="hop"><b>Issue</b><span aria-hidden="true">→</span><span aria-hidden="true">←</span><b>Pull request</b></div>
+  <div class="place"><small>KUBERNETES CLUSTER</small>${factory()}<b>Factory</b><p>Checks, builds and reviews</p></div>
+ </div>
+ <ol class="loop">${steps.map(([name,body],i)=>`<li><b>${i+1}. ${name}</b>${body}</li>`).join('')}</ol>
+ </section>`
+}
 const parts=[
 ['Overview','One issue, one step at a time','A poll or webhook wakes the controller. It reads GitHub and Kubernetes, chooses one action per issue, then checks the result on a later pass. Select a component above to follow its part in the loop.',
 ['Input','An open issue labelled kfactory and the definition on the default branch.'],['Work','Agents clarify, code and review. The controller checks CI and applies merge policy.'],['Output','A PR comment records commits, checks, reviews and the decision for that revision.']],
@@ -263,7 +339,7 @@ const parts=[
 ]
 function map(){
  const wires=['M245 117H338Q353 117 353 132V158Q353 173 368 173H560','M245 309H346Q361 309 361 294V272Q361 257 376 257H560']
- $('main').innerHTML=intro(1,'Inside kfactory','Follow a labelled GitHub issue through a Kubernetes software factory to a tested pull request. A person merges by default.','journey','Trace an issue')+`
+ $('main').innerHTML=intro(2,'Inside the factory','Follow a labelled GitHub issue through a Kubernetes software factory to a tested pull request. A person merges by default.','journey','Trace an issue')+`
  <section class="panel"><div class="map grid"><small>FIG. 01 &nbsp; / &nbsp; Select a component</small>
  <svg class="wires" viewBox="0 0 1160 426" preserveAspectRatio="none" aria-hidden="true">${[0,1].map(side=>`<g transform="${side?'translate(1160 0) scale(-1 1)':''}">${wires.map((d,i)=>`<path d="${d}" style="stroke:var(--faint)" stroke-width="1.6" stroke-dasharray="5 5" fill="none"/><rect class="packet" x="-4" y="-4" width="8" height="8" fill="#ff6828"><animateMotion dur="4s" begin="-${i+side+.7}s" repeatCount="indefinite" path="${d}"/></rect>`).join('')}</g>`).join('')}</svg>
  <button class="machine" data-part="0" aria-label="Factory overview">${factory()}</button>
@@ -284,6 +360,10 @@ function choose(name,initial,update){
 const flow=(name,labels,ids)=>'<div class="flow grid">'+labels.map((v,i)=>`<button data-${name}="${i}">${icon(ids[i])}${v}</button>`).join('')+'</div>'
 function journey(){
  const stages=[
+  ['Draw the blueprint',9,'What do you want, exactly?',
+   'Say what you want to your coding assistant on your own computer. kfactory Studio reads the code, asks a few questions and shows you the exact issues it would create. Skip this step if you prefer to write the issue yourself.',
+   ['Local','Nothing reaches GitHub until you choose Send to the factory. The Studio needs no access to the cluster.'],
+   ['Large ideas','A feature becomes one parent issue with sub-issues, each small enough to build and test alone. Where feature branches are switched on, you still get one pull request at the end.']],
   ['Clarify',6,'What should change?',
    'Add the kfactory label to a GitHub issue. An agent reads the request, the discussion and the relevant code to work out what to build and how someone could check it.',
    ['If unclear','The agent asks specific questions on the issue and waits for your reply.'],
@@ -309,19 +389,20 @@ function journey(){
    ['By default','A person reads the evidence and decides whether to merge. If the author cannot finish or runs out of attempts, kfactory explains what still needs attention.'],
    ['Optional','An operator can allow automatic merging for low-risk changes or verified security patches. GitHub’s branch rules still apply.']]
  ]
- $('main').innerHTML=intro(2,'From issue to pull request','Start with a bug report, a feature request or a documentation change. Follow the six steps kfactory uses by default to turn that request into a reviewed proposal.','ops','Explore operations')+`
+ $('main').innerHTML=intro(3,'From issue to pull request','Start with a bug report, a feature request or a documentation change. Follow the six steps kfactory uses by default to turn that request into a reviewed proposal. Drawing a blueprint first is optional and happens on your computer.','ops','Explore operations')+`
  <section class="panel">
- ${flow('stage',stages.map(([label],i)=>'0'+(i+1)+' '+label),stages.map(([,id])=>id))}
+ ${flow('stage',stages.map(([label],i)=>'0'+i+' '+label+(i?'':'<small>Optional, on your computer</small>')),stages.map(([,id])=>id))}
  <div class="article" id="step" aria-live="polite"></div>
  <div class="row bar"><small id="position"></small><button id="revise">Changes needed? Return to author ↺</button><button class="btn" id="next"></button></div>
  </section>`
+ document.querySelector('[data-stage="0"]').classList.add('optional')
  const goTo=i=>document.querySelector('[data-stage="'+i+'"]').click()
- $('revise').onclick=()=>goTo(1)
+ $('revise').onclick=()=>goTo(2)
  choose('stage',0,i=>{
   const [label,,...details]=stages[i]
   $('step').innerHTML=article([label,...details])
-  $('position').textContent='Step '+(i+1)+' of '+stages.length
-  $('revise').hidden=i!==3&&i!==4
+  $('position').textContent=i?'Step '+i+' of '+(stages.length-1):'Before the factory'
+  $('revise').hidden=i!==4&&i!==5
   const next=(i+1)%stages.length
   $('next').textContent=next?stages[next][0]+' →':'Start again ↺'
   $('next').onclick=()=>goTo(next)
@@ -405,7 +486,7 @@ function ops(){
   ['An agent stopped responding.','Read its latest error with kubectl, in the kfactory.dev/last-error annotation of the Agent. A failed turn can retry in a fresh session. By default there are three attempts with a starting delay of 60 seconds. These retries are separate from the author’s revision limit.'],
   ['The issue says kfactory:needs-human.','Read the issue comment to see why work stopped. The author may have declined, used all available rounds or been blocked by a missing check. For a missing check, fix the trigger or configuration, push a new commit and then remove the label to resume.']
  ]
- $('main').innerHTML=intro(3,'Running kfactory','Choose how your team works, connect a repository and follow an issue. If work stops, use the questions below to find the next step.','map','Back to map')+`
+ $('main').innerHTML=intro(4,'Running kfactory','Choose how your team works, connect a repository and follow an issue. If work stops, use the questions below to find the next step.','map','Back to map')+`
  <section class="operations panel">
   <div class="tasks grid">${tasks.map(([kind,name,caption],i)=>`<button data-task="${i}">${equipment(kind)}<span><b>${name}</b><small>${caption}</small></span></button>`).join('')}</div>
   <div id="task" aria-live="polite"></div>
@@ -430,9 +511,9 @@ function ops(){
  })
 }
 function render(){
- const pages={map,journey,ops}
+ const pages={studio:world,map,journey,ops}
  const key=location.hash.slice(1)
- const page=Object.hasOwn(pages,key)?key:'map'
+ const page=Object.hasOwn(pages,key)?key:'studio'
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+page?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
  $('main').onchange=null
  pages[page]()

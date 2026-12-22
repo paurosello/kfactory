@@ -1,0 +1,12 @@
+{
+  "name": "kfactory-studio",
+  "version": "0.7.0",
+  "description": "Turn an idea into a checked blueprint and send it to a kfactory software factory as GitHub issues.",
+  "author": {
+    "name": "kfactory",
+    "url": "https://github.com/paurosello/kfactory"
+  },
+  "homepage": "https://github.com/paurosello/kfactory",
+  "repository": "https://github.com/paurosello/kfactory",
+  "license": "Apache-2.0"
+}

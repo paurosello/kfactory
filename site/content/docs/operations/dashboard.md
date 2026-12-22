@@ -55,6 +55,10 @@ definition commits. Search by title, run name, commit, `PR #<number>` or `Issue 
 filter by phase. The tab needs [run tracking](../../configuration/helm-values#run-history);
 without it the Live view still works.
 
+With [feature branches](../../studio/plan-a-feature), the runs of sub-issues are listed under their
+parent issue, each with what it waits for, such as "waiting for #14". A sub-issue whose parent has
+no run in the list is shown on its own and names the parent.
+
 ## What it reads
 
 The server reads one namespace and nothing else. It never writes to the cluster and never calls

@@ -62,8 +62,21 @@ started, last changed, was first handed over, is due and finished. It links to t
 its checks and files, and the head, merge and definition commits. The issue title appears only
 when `runs.includeTitles` is set.
 
+With [feature branches](../../chart/kfactory/README.md#feature-branches), the runs of sub-issues are
+listed under the latest run of their parent issue, in the order of their numbers. The group stands
+where its latest change stands and counts as one entry of the page. A sub-issue whose parent has no
+run in the list, because it was pruned or the filter hides it, is an entry of its own that names the
+parent. The reasons for waiting are written out:
+
+| Reason | Shown as |
+|---|---|
+| `WaitingForDependencies` | "waiting for #14, #15": the issues that must merge first |
+| `WaitingForParent` | "waiting for the parent issue #12": it is not `ready` yet, or paused |
+| `WaitingForSlot` | "waiting for another sub-issue to finish": `features.parallel` are in progress |
+| `WaitingForSubIssues` | "waiting for its sub-issues": the parent, until the last one has merged |
+
 Search matches the title, the run's name, a commit, the stage, the reason, the class,
-`PR #<number>` and `Issue #<number>`. The phase filter has one entry per phase and "Active",
+`PR #<number>`, `Issue #<number>` and `Sub-issue of #<number>`. The phase filter has one entry per phase and "Active",
 which is every run that has not finished, merged or closed.
 
 ## What it reads
@@ -137,7 +150,7 @@ happened while the watch was disconnected are not in it.
 - What the browser receives, from made-up snapshots: the GitHub and kagent links, the roles,
   that task IDs, errors, annotations and the text of a failed run read are left out, a failed
   read that keeps the last good data, the activity's order and its limit of 200, a removed
-  Agent, runs grouped by repository, a run without Agents and a repository that has only
+  Agent, runs grouped by repository, a sub-issue's parent and the issues it waits for, a run without Agents and a repository that has only
   retained runs.
 - The HTTP handler: the four paths, 404, 405, 403 for another host, and the event stream's
   content type and framing.
@@ -150,7 +163,7 @@ missing run API and an expired watch.
 Role, the NetworkPolicy, the arguments, no Service, Ingress or gateway route, and no credentials.
 
 Not tested: the page itself. No test runs `app.js` in a browser, so the layout, the filters, the
-search, paging and reconnecting are unchecked by the suite.
+search, paging, the grouping of sub-issues and reconnecting are unchecked by the suite.
 
 `scripts/e2e.sh` starts `kfactory web` against a throwaway API server and checks `/events`. It does
 not load the page.

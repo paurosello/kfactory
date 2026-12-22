@@ -239,9 +239,9 @@ What the factory does is read from the watched repository; what it may do stays 
 
 | In the repository (`.kfactory/` on the default branch) | In the install (values and code) |
 |---|---|
-| `factory.yaml`: the labels (trigger, needs-info, ready, needs-human), the required CI contexts, the round limit and the checks timeout, the stages (`gate`, `author`, `route`, `checks`, `review`, `decide`; `author`, `checks` and `decide` are required, `review` lists 0 to 6 reviewers), the optional tooling images | Which token each kind of role gets (the gateway routes and the RemoteMCPServers); which image repositories may supply tooling images (`tooling.allowedImages`) |
+| `factory.yaml`: the labels (trigger, needs-info, ready, needs-human), the required CI contexts, the round limit and the checks timeout, the stages (`gate`, `author`, `route`, `checks`, `review`, `decide`; `author`, `checks` and `decide` are required, `review` lists 0 to 6 reviewers), the optional tooling images, how many sub-issues of a feature run at once (`features.parallel`) | Which token each kind of role gets (the gateway routes and the RemoteMCPServers); which image repositories may supply tooling images (`tooling.allowedImages`) |
 | `policy.yaml`: the route policy (protected and sensitive paths, dependency manifests, the `low` class limits) | The write path's checks and the merge step |
-| `roles/<name>.yaml`: one file per role named in the stages: its kind (`gate`, `author`, `router` or `reviewer`), description, model (`default` or `security`), whether its findings count as security findings, and its prompt | `merge.autoClasses`, attempts, turn and ready timeouts, the poll interval, polling or webhook, the models and the model of each step (`stepModels`) |
+| `roles/<name>.yaml`: one file per role named in the stages: its kind (`gate`, `author`, `router` or `reviewer`), description, model (`default` or `security`), whether its findings count as security findings, and its prompt | `merge.autoClasses`, `features.enabled`, attempts, turn and ready timeouts, the poll interval, polling or webhook, the models and the model of each step (`stepModels`) |
 
 The format and its limits are in section 13 of the build contract. `.kfactory/**` is always a
 protected path, whatever `policy.yaml` says, so a change to the definition always goes to a person.
@@ -566,6 +566,42 @@ review on the current head for each passing reviewer status. If `kfactory/decisi
 the controller log for conflicting producers or reviews and verify the configured reviewer
 bot login against the installed App.
 
+## Feature branches
+
+Off by default: `features.enabled: false`. A person can plan a feature as one GitHub issue with
+sub-issues. With the switch on, labelling the parent starts all of them: the controller creates the
+branch `kfactory/issue-<parent>`, each sub-issue gets its own author, checks and reviews, and its
+pull request targets that branch. One final pull request brings the whole feature to the default
+branch.
+
+Two switches are needed. The operator sets `features.enabled: true` here, and the repository sets
+`features: {parallel: 1}` (1 to 5) in `.kfactory/factory.yaml`. Without both, a labelled issue runs on
+its own as before, sub-issues or not.
+
+```sh
+helm upgrade kfactory ./kfactory -n kfactory -f my-values.yaml --set features.enabled=true
+```
+
+What the switch lets the controller do by itself, even with `merge.autoClasses: []`:
+
+- It merges a sub-issue's pull request into the feature branch whatever its class, `sensitive`
+  included, once the checks are green, every reviewer passed, at least one of them is a security
+  reviewer and none of those left a finding, and the branch is up to date.
+- It closes the sub-issue after the merge.
+- It opens the final pull request to the default branch. That one is routed, checked and reviewed on
+  the whole diff, and its class is never lower than the highest class among the sub-issues. A person
+  merges it unless the class is in `merge.autoClasses`.
+
+The Apps need no permission beyond [those they have](#before-you-install): sub-issues and
+dependencies are read and written with Issues, branches and merges with Contents. This is read from
+GitHub's published API description and was not tested on GitHub. Branch protection that matches
+every branch may refuse the merges into the feature branch, and CI that runs only for pull requests
+to the default branch does not report on a sub-issue's pull request, so its required checks never
+arrive.
+
+`controller.issueWorkers` bounds how many issues a pass handles at once in the whole install;
+`features.parallel` bounds how many sub-issues of one feature are in progress.
+
 ## Webhook instead of polling
 
 By default the controller asks GitHub every `controller.pollSeconds` (15) whether anything
@@ -682,13 +718,15 @@ over HTTPS. If it cannot, stay with polling.
    | Content type | `application/json` |
    | Secret | the content of `webhook-secret.txt` |
    | SSL verification | enabled |
-   | Which events | "Let me select individual events", then the seven below |
+   | Which events | "Let me select individual events", then the nine below |
    | Active | checked |
 
    | Event | What it tells the controller |
    |---|---|
    | Issues | An issue got or lost a label (the trigger, ready, needs-info, needs-human), or was closed |
    | Issue comments | A person answered the gate's questions; the author declined a round (a comment on the pull request) |
+   | Sub issues | With [feature branches](#feature-branches): a sub-issue was added to or removed from its parent |
+   | Issue dependencies | With feature branches: a "blocked by" relation was added or removed |
    | Pull requests | The author opened the pull request or pushed a new head; a label changed; it was merged or closed |
    | Pull request reviews | A reviewer agent posted its review |
    | Pushes | The default branch moved, so the definition is read again |
@@ -696,7 +734,9 @@ over HTTPS. If it cannot, stay with polling.
    | Check runs | The required checks that GitHub Actions jobs report |
 
    An event you leave out is not lost, only late: the next full pass, at the latest the resync,
-   sees the change anyway. Without a resync, leave none out.
+   sees the change anyway. Without a resync, leave none out. A webhook that was set up before
+   feature branches existed lacks Sub issues and Issue dependencies: add them if you use feature
+   branches, or rely on the resync.
 
 5. **Check it.** GitHub sends a `ping` delivery when the webhook is saved. Under the webhook's
    Recent Deliveries it should show the response `202`, and the controller's log shows it:
@@ -762,6 +802,9 @@ created). To keep the namespace, also delete those Harnesses:
 `kubectl -n kfactory delete harnesses -l kfactory.dev/tooling-base`.
 
 ## Test status
+
+**Feature branches have not run on a cluster or against GitHub.** Unit tests with stand-ins for
+GitHub, Kubernetes and kagent cover them, and the chart tests check the rendered switch.
 
 **The Go binary first ran on a cluster as 0.2.0.** With the Go binary and its image, one issue of the demo repository went from the trigger label to `kfactory/decision` on one local cluster (14 December 2026): a definition without a gate stage, three reviewers, class low, round 1, shadow merge. Not run in that run: the gate stage and its tools, a second round (feedback, decline, the conflict answer, the retry from the issue branch), webhook mode, the automatic merge and the security patch check; the gate stage and later rounds ran with the Go binary on 15 December 2026 (below).
 

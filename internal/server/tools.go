@@ -29,6 +29,10 @@ func (s *Server) getIssue(h http.Header, _ toolArgs) (wp.Obj, error) {
 	if err != nil {
 		return nil, err
 	}
+	family, err := s.family(c)
+	if err != nil {
+		return nil, err
+	}
 	s.log.info("get_issue sub=%s repo=%s issue=%d comments=%d", c.sub, c.e.Repo, c.e.Issue, len(comments))
 	view, err := issueView(issue)
 	if err != nil {
@@ -36,6 +40,15 @@ func (s *Server) getIssue(h http.Header, _ toolArgs) (wp.Obj, error) {
 	}
 	view = append(view, wp.KV{K: "template_fields", V: templateFields(wp.Str(wp.Get(issue, "body")))},
 		wp.KV{K: "comments_total", V: len(comments)})
+	var spec, commit any
+	if c.d.IssueSpec != "" {
+		spec = c.d.IssueSpec
+		if c.d.SourceSHA != "" {
+			commit = c.d.SourceSHA
+		}
+	}
+	view = append(view, wp.KV{K: "issue_spec", V: spec}, wp.KV{K: "issue_spec_commit", V: commit})
+	view = append(view, family...)
 	shown := []wp.Obj{}
 	start := max(0, len(comments)-maxIssueComments)
 	for _, cm := range comments[start:] {
@@ -45,9 +58,30 @@ func (s *Server) getIssue(h http.Header, _ toolArgs) (wp.Obj, error) {
 	return append(view, wp.KV{K: "comments", V: shown}), nil
 }
 
+// checkedAgainst is the last paragraph of a gate comment: the issue spec the gate had, by commit.
+// "" without an issue spec.
+func checkedAgainst(d *factoryDef) string {
+	switch {
+	case d.IssueSpec == "":
+		return ""
+	case d.SourceSHA == "":
+		return "\n\nChecked against the issue spec."
+	}
+	return "\n\nChecked against the issue spec at " + wp.Runes(d.SourceSHA, 7) + "."
+}
+
+// identifyGate reads the Agents again first (at most once a second): gateUndecided must see what
+// the controller wrote for this turn.
+func (s *Server) identifyGate(h http.Header, tool string) (*caller, error) {
+	if err := s.refresh(time.Second); err != nil {
+		return nil, err
+	}
+	return s.identify(h, tool)
+}
+
 func (s *Server) ask(h http.Header, a toolArgs) (wp.Obj, error) {
 	questions := a.strs["questions"]
-	c, err := s.identify(h, "ask")
+	c, err := s.identifyGate(h, "ask")
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +93,7 @@ func (s *Server) ask(h http.Header, a toolArgs) (wp.Obj, error) {
 	}
 	n, label := c.e.Issue, c.d.NeedsInfo
 	comment, err := s.call(c.token, "POST", s.repoPath(c.e.Repo, "/issues/%d/comments", n),
-		wp.Obj{{"body", questionsHeading + "\n\n" + questions}})
+		wp.Obj{{"body", questionsHeading + "\n\n" + questions + checkedAgainst(c.d)}})
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +106,7 @@ func (s *Server) ask(h http.Header, a toolArgs) (wp.Obj, error) {
 
 func (s *Server) accept(h http.Header, a toolArgs) (wp.Obj, error) {
 	summary, criteria := a.strs["summary"], a.strs["acceptance_criteria"]
-	c, err := s.identify(h, "accept")
+	c, err := s.identifyGate(h, "accept")
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +120,8 @@ func (s *Server) accept(h http.Header, a toolArgs) (wp.Obj, error) {
 		return nil, err
 	}
 	n, label := c.e.Issue, c.d.Ready
-	body := fmt.Sprintf("%s\n\n%s\n\n## Summary\n\n%s", criteriaHeading, strings.TrimSpace(criteria), strings.TrimSpace(summary))
+	body := fmt.Sprintf("%s\n\n%s\n\n## Summary\n\n%s", criteriaHeading, strings.TrimSpace(criteria), strings.TrimSpace(summary)) +
+		checkedAgainst(c.d)
 	comment, err := s.call(c.token, "POST", s.repoPath(c.e.Repo, "/issues/%d/comments", n), wp.Obj{{"body", body}})
 	if err != nil {
 		return nil, err
@@ -105,13 +140,19 @@ func isApp(user any) bool {
 
 // gateDecision is the gate's newest decision comment (questions or acceptance criteria) by the
 // author App's bot when no comment by a person is newer, or nil. The controller starts a gate
-// turn for the issue and then only for a person's comment newer than every comment of the author
-// App, so a decision with no person's comment after it was made in this turn or an earlier one.
-// Another bot's comment changes nothing. Without the author App's login, a decision comment by
-// any App counts.
-func (s *Server) gateDecision(comments []any) any {
+// turn for the issue, then for a person's comment newer than the gate's last decision or an
+// edit of the issue, so a decision with no person's comment after it was made in this turn or an earlier one.
+// Any other comment of an App, the author App's own hand-offs included, changes nothing. Without the author App's login, a decision comment by
+// any App counts. In a turn for an edited issue (editedAt set) a decision made before that turn was
+// queued does not count either: it was about the earlier text.
+func (s *Server) gateDecision(comments []any, editedAt time.Time) any {
 	var decision any
 	for _, cm := range comments {
+		if !editedAt.IsZero() {
+			if made, err := time.Parse(time.RFC3339, wp.Str(wp.Get(cm, "created_at"))); err == nil && made.Before(editedAt) {
+				continue
+			}
+		}
 		user := wp.Get(cm, "user")
 		if !isApp(user) {
 			decision = nil
@@ -122,8 +163,6 @@ func (s *Server) gateDecision(comments []any) any {
 		switch login := wp.Str(wp.Get(user, "login")); {
 		case gate && (s.cfg.AuthorBotLogin == "" || login == s.cfg.AuthorBotLogin):
 			decision = cm
-		case login == s.cfg.AuthorBotLogin:
-			decision = nil
 		}
 	}
 	return decision
@@ -137,7 +176,7 @@ func (s *Server) gateUndecided(c *caller, tool string) error {
 	if err != nil {
 		return err
 	}
-	decision := s.gateDecision(comments)
+	decision := s.gateDecision(comments, c.e.EditedAt)
 	if decision == nil {
 		return nil
 	}
@@ -162,7 +201,7 @@ func (s *Server) gateUndecided(c *caller, tool string) error {
 	s.log.info("refused sub=%s repo=%s issue=%d reason=gate-already-decided tool=%s comment=%s", c.sub, c.e.Repo, n, tool,
 		asText(wp.Get(decision, "id")))
 	return fmt.Errorf("nothing was posted: the gate's decision on this issue is already posted (its %s), "+
-		"and only one ask or accept per turn is accepted; a new turn comes only after a person comments. Do "+
+		"and only one ask or accept per turn is accepted; a new turn comes only after a person comments or edits the issue. Do "+
 		"not call ask, accept or any other tool again: end your turn now with one line saying the %s are "+
 		"posted.", what, what)
 }
@@ -223,7 +262,7 @@ func (s *Server) getTask(h http.Header, _ toolArgs) (wp.Obj, error) {
 	if err != nil {
 		return nil, err
 	}
-	base, err := s.defaultBranch(c.token, c.e.Repo)
+	base, err := s.baseBranch(c)
 	if err != nil {
 		return nil, err
 	}
@@ -249,12 +288,16 @@ func (s *Server) getTask(h http.Header, _ toolArgs) (wp.Obj, error) {
 		prLog = asText(number)
 		prView = wp.Obj{{"number", number}, {"url", pr["html_url"]}, {"draft", pr["draft"]}, {"head", head}}
 	}
+	family, err := s.family(c)
+	if err != nil {
+		return nil, err
+	}
 	submit := s.submitHelp()
 	if c.e.Resolution != nil {
 		submit = "Use resolve_base with the merged text for each base_conflicts file from get_feedback, or decline if unsafe. Do not use submit.sh."
 	}
 	s.log.info("get_task sub=%s repo=%s issue=%d round=%d pr=%s", c.sub, c.e.Repo, n, rnd, prLog)
-	return wp.Obj{
+	return append(wp.Obj{
 		{"issue", issue},
 		{"acceptance_criteria", criteria},
 		{"branch", branchOf(n)},
@@ -264,7 +307,7 @@ func (s *Server) getTask(h http.Header, _ toolArgs) (wp.Obj, error) {
 		{"protected_paths", append([]string{}, c.d.ProtectedPaths...)},
 		{"how_to_submit", submit},
 		{"how_to_decline", declineHelp()},
-	}, nil
+	}, family...), nil
 }
 
 func (s *Server) getFeedback(h http.Header, _ toolArgs) (wp.Obj, error) {
@@ -275,7 +318,7 @@ func (s *Server) getFeedback(h http.Header, _ toolArgs) (wp.Obj, error) {
 	if err != nil {
 		return nil, err
 	}
-	base, err := s.defaultBranch(c.token, c.e.Repo)
+	base, err := s.baseBranch(c)
 	if err != nil {
 		return nil, err
 	}
@@ -393,8 +436,7 @@ func (s *Server) resolveBase(h http.Header, a toolArgs) (wp.Obj, error) {
 		return nil, errors.New("resolve_base requires a conflict resolution turn")
 	}
 	merge := *c.e.Resolution
-	merge.BaseBranch, err = s.defaultBranch(c.token, c.e.Repo)
-	if err != nil {
+	if merge.BaseBranch, err = s.baseBranch(c); err != nil {
 		return nil, err
 	}
 	return merge.Resolve(s.writeGitHub(c.token), s.writeLimits, a.resolutions)
@@ -476,7 +518,7 @@ func (s *Server) decline(h http.Header, a toolArgs) (wp.Obj, error) {
 	if err := checkText("the reason", reason, maxDecline); err != nil {
 		return nil, err
 	}
-	base, err := s.defaultBranch(c.token, c.e.Repo)
+	base, err := s.baseBranch(c)
 	if err != nil {
 		return nil, err
 	}
@@ -635,6 +677,10 @@ func (s *Server) getPR(h http.Header, _ toolArgs) (wp.Obj, error) {
 		}
 		issueError = wp.Runes(err.Error(), 300)
 	}
+	family, err := s.family(c)
+	if err != nil {
+		return nil, err
+	}
 	reviews := []any{}
 	if kind != "router" {
 		if reviews, err = s.botReviews(c.token, c.e.Repo, number, []string{role}); err != nil {
@@ -746,6 +792,7 @@ func (s *Server) getPR(h http.Header, _ toolArgs) (wp.Obj, error) {
 		{"previous_comments", previous},
 		{"changed_files", changed},
 	}
+	out = append(out, family...)
 	if issueError != "" {
 		out = append(out, wp.KV{K: "issue_error", V: issueError})
 	}

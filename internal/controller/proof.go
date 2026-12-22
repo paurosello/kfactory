@@ -39,7 +39,11 @@ func proofBundle(repo string, issue IssueView, pr *PRView, commits []Commit, sta
 		fmt.Sprintf("Issue: [%s#%d](%s) %s", repo, issue.Number, issue.HTMLURL, issue.Title),
 		fmt.Sprintf("Head: `%s`", head), "Definition: " + definitionSource(d), "", "### What was done, per round", ""}
 	byRound := map[int][]string{}
-	for _, c := range commits {
+	own := ownCommits(commits, pr.FeatureHead)
+	if built := commits[:len(commits)-len(own)]; len(built) > 0 {
+		lines = append(lines, fmt.Sprintf("- Sub-issues, merged before this pull request: %d commit(s) up to `%s`", len(built), truncate(pr.FeatureHead, 7)))
+	}
+	for _, c := range own {
 		msg := c.Commit.Message
 		title := "(no message)"
 		if msg != "" {
@@ -90,6 +94,9 @@ func proofBundle(repo string, issue IssueView, pr *PRView, commits []Commit, sta
 	}
 	lines = append(lines, "", "### Route", "",
 		fmt.Sprintf("Class: %s (`%s`)", route.Class, statuses[cRoute].Description), "")
+	if route.RaisedFrom != "" {
+		lines = append(lines, fmt.Sprintf("Raised from %s: the highest class among the merged sub-issues.", route.RaisedFrom), "")
+	}
 	lines = append(lines, "### Merge decision", "", fmt.Sprintf("Route: %s. Ready: %s.", decision.Route, yesNo(decision.Ready)), "")
 	for _, r := range decision.Reasons {
 		lines = append(lines, "- "+r)

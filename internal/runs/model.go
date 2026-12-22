@@ -24,6 +24,8 @@ type Status struct {
 	Reason           string            `json:"reason,omitempty"`
 	Deadline         string            `json:"deadline,omitempty"`
 	Title            string            `json:"title,omitempty"`
+	Parent           int               `json:"parent,omitempty"`   // a sub-issue's parent issue
+	WaitsFor         []int             `json:"waitsFor,omitempty"` // issues that must be done before this one starts
 	PullRequest      int               `json:"pullRequest,omitempty"`
 	Round            int               `json:"round,omitempty"`
 	Head             string            `json:"head,omitempty"`

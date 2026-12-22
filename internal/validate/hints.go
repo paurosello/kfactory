@@ -35,6 +35,12 @@ func writeSummary(out io.Writer, d *definition.Definition) {
 		contexts = append(contexts, "kfactory/"+r)
 	}
 	fmt.Fprintf(out, "  contexts: %s\n", strings.Join(contexts, ", "))
+	if d.IssueSpec != "" {
+		fmt.Fprintf(out, "  issues:   %s\n", definition.IssueSpecPath)
+	}
+	if d.Features != nil {
+		fmt.Fprintf(out, "  features: parallel=%d\n", d.Features.Parallel)
+	}
 }
 
 // ProjectFiles lists repository-relative paths: git's list when repo is a work tree, a walk
@@ -79,11 +85,15 @@ type CIJob struct {
 	Workflow string   `json:"workflow"`
 	Name     string   `json:"name"`
 	Review   []string `json:"review,omitempty"`
+	// featureFilter names the branch filter that leaves feature branches out, "" for none.
+	featureFilter string
 }
 
 type CIReport struct {
 	Jobs     []CIJob  `json:"jobs,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
+	// pushes are the jobs that a push to a sub-issue's branch runs, or may run.
+	pushes []pushJob
 }
 
 func (r *CIReport) Names() map[string]bool {
@@ -166,11 +176,14 @@ func InspectCI(repo string) (*CIReport, error) {
 		default:
 			return nil, fmt.Errorf("%s: the on key holds %v", f, on)
 		}
-		if !slices.ContainsFunc(events, func(e string) bool { return strings.HasPrefix(e, "pull_request") }) {
-			continue
-		}
 		jobs, ok := m["jobs"].(map[string]any)
 		if !ok {
+			continue
+		}
+		if slices.Contains(events, "push") {
+			report.pushes = append(report.pushes, pushJobs(f, on, jobs)...)
+		}
+		if !slices.ContainsFunc(events, func(e string) bool { return strings.HasPrefix(e, "pull_request") }) {
 			continue
 		}
 		var review []string
@@ -188,13 +201,14 @@ func InspectCI(repo string) (*CIReport, error) {
 				}
 			}
 		}
+		filter := featureFilter(on)
 		for _, k := range slices.Sorted(maps.Keys(jobs)) {
 			var name any = k
 			job, isMap := jobs[k].(map[string]any)
 			if n, present := job["name"]; isMap && present {
 				name = n
 			}
-			j := CIJob{Workflow: f, Name: fmt.Sprint(name), Review: slices.Clone(review)}
+			j := CIJob{Workflow: f, Name: fmt.Sprint(name), Review: slices.Clone(review), featureFilter: filter}
 			if !definition.ValidCheckName(name) {
 				j.Review = append(j.Review, "invalid check name")
 			}
@@ -328,6 +342,21 @@ func ProjectHints(repo string, d *definition.Definition, jobs map[string]bool, f
 		if r.Security {
 			security = true
 		}
+	}
+	if d.IssueSpec != "" {
+		if gate := d.Stages.Gate; gate == "" {
+			out = append(out, fmt.Sprintf("%s exists but the definition has no gate stage, so nothing checks issues against it", definition.IssueSpecPath))
+		} else if p := d.Roles[gate].Prompt; !strings.Contains(p, "issue_spec") && !strings.Contains(p, "issue-spec.md") {
+			out = append(out, fmt.Sprintf("%s exists but the prompt in roles/%s.yaml does not mention issue_spec, the field of get_issue that holds it, "+
+				"so the gate may not apply it; copy the lines on it from the starter's role (kfactory llm config roles)", definition.IssueSpecPath, gate))
+		}
+	}
+	if d.Features != nil {
+		warnings, err := FeatureBranchWarnings(repo, d.Checks.Required)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, warnings...)
 	}
 	if !security {
 		out = append(out, "no reviewer has security: true, so every change takes the human route")
