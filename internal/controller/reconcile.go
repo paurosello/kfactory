@@ -59,11 +59,6 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 		if v.Parent != nil && !v.Parent.Final {
 			return v, fmt.Errorf("pull request #%d appeared while the sub-issues were read", pr.Number)
 		}
-		if v.PR.FeatureHead != "" && v.Parent == nil {
-			// The setting was switched off, or the sub-issues unlinked, after the feature branch got
-			// its pull request.
-			v.Parent = &ParentView{Final: true, Floor: policy.Normal}
-		}
 		for _, user := range pr.RequestedReviewers {
 			v.PR.RequestedReviewers = append(v.PR.RequestedReviewers, user.Login)
 		}
@@ -128,8 +123,8 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 			return v, err
 		}
 	}
-	if pr != nil && pr.State == "open" && v.Parent == nil {
-		if v.BuiltOn, err = c.builtOn(issue, sub, pr, agents, d); err != nil {
+	if pr != nil && pr.State == "open" {
+		if err = c.readOrigin(&v, pr); err != nil {
 			return v, err
 		}
 	}
@@ -150,6 +145,47 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 		v.Parent.Behind = cmp.BehindBy > 0
 	}
 	return v, nil
+}
+
+// readOrigin reads what the head of an open pull request holds besides the issue's own work, and whether what
+// was recorded for it is about its base. It asks GitHub's pull requests, events and comments only: links,
+// labels, the pull request's text and the Agents can all be gone or changed by the time of the merge.
+func (c *Controller) readOrigin(v *View, pr *ghPull) error {
+	n := v.Issue.Number
+	if _, decided := v.Statuses[cDecision]; !decided {
+		var err error
+		if v.Rebased, err = c.rebased(n, pr); err != nil {
+			return err
+		}
+	}
+	if v.Sub.into(v.PR) {
+		return nil // the feature's own pull request answers for what is in here
+	}
+	started := v.Parent != nil || v.PR.FeatureHead != ""
+	if !started {
+		landed, err := c.mergedInto(issueBranch(n))
+		if err != nil {
+			return err
+		}
+		if started = len(landed) > 0; !started {
+			if started, err = c.featureMarked(n); err != nil {
+				return err
+			}
+		}
+	}
+	if !started {
+		return nil
+	}
+	if v.Parent == nil { // the setting is off, the sub-issues are unlinked, or a person opened it by hand
+		v.Parent = &ParentView{Final: true, Floor: policy.Normal}
+	}
+	switch {
+	case len(v.Parent.Plan.Remaining) > 0:
+		v.ByPerson = "a person merges it: the sub-issues " + hashes(v.Parent.Plan.Remaining) + " are not in it"
+	case v.PR.FeatureHead == "":
+		v.ByPerson = "a person merges it: the factory did not open it, so sub-issues may be missing"
+	}
+	return nil
 }
 
 func (c *Controller) setDecision(head, state, description string) error {
@@ -240,7 +276,7 @@ func (c *Controller) finish(v View, s Step) error {
 	if v.Sub.into(pr) && decision.Route == merge.RouteAutomatic {
 		c.mergeMu.Lock()
 		defer c.mergeMu.Unlock()
-		if ok, err := c.stillCurrent(pr); err != nil {
+		if ok, err := c.stillCurrent(pr, true); err != nil {
 			return err
 		} else if !ok {
 			c.logf(fmt.Sprintf("%s#%d: #%d or %s moved on since it was read: decided again on the next pass", c.cfg.Repo, n, pr.Number, pr.Base))
@@ -277,9 +313,9 @@ func (c *Controller) finish(v View, s Step) error {
 		// comment still answers the round asked for, so a new head goes back to a person too.
 		label := d.Labels.NeedsHuman
 		var then string
-		if v.BuiltOn != "" {
-			then = fmt.Sprintf("`%s` is set on this head, so the factory does no more with it. A person reviews and merges it, "+
-				"or points it at `%s` again, pushes a commit and removes the `%s` label.", cDecision, v.BuiltOn, label)
+		if v.Rebased != "" {
+			then = fmt.Sprintf("`%s` is set on this head, so the factory does no more with it. A person reviews the whole "+
+				"change and merges or closes it. Every later head of this branch goes to a person too.", cDecision)
 		} else if s.Declined != nil {
 			then = fmt.Sprintf("`%s` is set on this head, so the factory does no more with it, and it starts "+
 				"no further author round here: after a new commit and the removal of the `%s` "+
@@ -311,11 +347,7 @@ func (c *Controller) finish(v View, s Step) error {
 	c.logf(fmt.Sprintf("%s#%d: decision on %s: %s; reasons: %s", c.cfg.Repo, n, truncate(head, 8),
 		desc, strings.Join(decision.Reasons, "; ")))
 	if kind == mergeDelivery {
-		call := c.mergerCall
-		if v.Sub.into(pr) {
-			call = c.guardedMerge(pr)
-		}
-		result, err := executeMerge(call, c.cfg.Repo, pr.Number, head, squashCommit(v))
+		result, err := executeMerge(c.guardedMerge(pr, v.Sub.into(pr)), c.cfg.Repo, pr.Number, head, squashCommit(v))
 		if err != nil {
 			return err
 		}

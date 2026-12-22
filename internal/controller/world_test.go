@@ -598,6 +598,12 @@ func (w *world) newSub(parent int, title string, blockedBy ...int) int {
 	return n
 }
 
+// retarget points a pull request at another base, as a person does.
+func (w *world) retarget(pr *fItem, base string) {
+	pr.Base.Ref = base
+	w.events[pr.Number] = append(w.events[pr.Number], fEvent{Event: "base_ref_changed"})
+}
+
 // pullAt is the pull request at a head, nil without one.
 func (w *world) pullAt(head string) *fItem {
 	for _, p := range w.items {

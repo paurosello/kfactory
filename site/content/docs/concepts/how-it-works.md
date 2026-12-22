@@ -130,7 +130,8 @@ The plan is what GitHub shows, and you can change it while it runs:
 | A sub-issue goes to a person | Only what is blocked by it stops. One comment on the parent names it. |
 | You merge a sub-issue's pull request by hand | It is done, and what waited for it starts. |
 | You close a sub-issue as not planned | It leaves the plan. If another one is blocked by it, the parent goes to a person. |
-| You add a sub-issue | It joins, until the feature branch's own pull request is open. |
+| You add a sub-issue | It joins, until the feature branch's own pull request is open. After that it is not built, and a person merges. |
+| You change the base branch of a pull request | It goes to a person. |
 | Sub-issues block each other, have sub-issues of their own, or one is in another repository | The parent goes to a person with the reason. Nothing starts until the plan is fixed and the label removed. |
 | Two sub-issues change the same lines | The later one gets a conflict round against the feature branch. |
 | The default branch moves on | It is merged into the feature branch once that has its pull request, before the review. |

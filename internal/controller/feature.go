@@ -390,46 +390,31 @@ func (c *Controller) mergedInto(branch string) ([]ghPull, error) {
 	return slices.DeleteFunc(pulls, func(p ghPull) bool { return deref(p.MergedAt) == "" || p.Base.Ref != branch }), err
 }
 
-// builtOn is the feature branch whose commits an issue's pull request holds although it goes into another
-// one, "" for any other pull request. What was checked and reviewed there was the difference to the
-// feature branch: into another base the same head also takes everything merged into that branch.
-func (c *Controller) builtOn(issue ghIssue, sub *SubView, pr *ghPull, agents []map[string]any, d *Def) (string, error) {
-	made := c.featureParent(agents)
-	parent := made
-	switch {
-	case sub != nil:
-		parent = sub.Parent
-	case made == 0 && c.featuresOn(d):
-		parent = c.parentOf(issue)
-	}
-	branch := issueBranch(parent)
-	if parent == 0 || pr.Base.Ref == branch {
-		return "", nil
-	}
-	cmp, err := c.compare(branch, pr.Head.SHA)
-	if isNotFound(err) { // the branch is gone: go by what the Agents were made for
-		if made != 0 {
-			return branch, nil
-		}
-		return "", nil
-	}
+// rebased says why nothing recorded for an issue's branch can be trusted for its pull request, "" when it can.
+// Statuses belong to a commit, reviews to a pull request: neither names the base it was made against.
+// So every pull request the branch ever had must have gone into this base from start to end. GitHub
+// keeps that, whatever became of the links, the labels, the Agents and the other branch. No time is
+// compared: a review may start before a change of the base and end after it.
+func (c *Controller) rebased(n int, pr *ghPull) (string, error) {
+	pulls, err := c.pullsOf(n)
 	if err != nil {
 		return "", err
 	}
-	from := cmp.mergeBaseSHA()
-	if from == "" {
-		return "", fmt.Errorf("GitHub compare gave no merge base for %s and #%d", branch, pr.Number)
+	for _, p := range pulls {
+		if p.Base.Ref != pr.Base.Ref {
+			return fmt.Sprintf("#%d, from the same branch, went into %s and this one goes into %s", p.Number, p.Base.Ref, pr.Base.Ref), nil
+		}
+		events, err := listInto[ghEvent](c, fmt.Sprintf("/repos/%s/issues/%d/events", c.cfg.Repo, p.Number))
+		if err != nil {
+			return "", err
+		}
+		if slices.ContainsFunc(events, func(e ghEvent) bool {
+			return e.Event == "base_ref_changed" || e.Event == "automatic_base_change_succeeded"
+		}) {
+			return fmt.Sprintf("the base branch of #%d was changed, now %s", p.Number, pr.Base.Ref), nil
+		}
 	}
-	if cmp, err = c.compare(pr.Base.Ref, from); err != nil {
-		return "", err
-	}
-	if cmp.AheadBy == nil {
-		return "", fmt.Errorf("GitHub compare did not say how far %s is ahead", branch)
-	}
-	if *cmp.AheadBy == 0 { // it started before anything was merged there: nothing foreign in it
-		return "", nil
-	}
-	return branch, nil
+	return "", nil
 }
 
 // featureParent is the parent the Agents of a sub-issue were made under, 0 for any other issue.
@@ -694,7 +679,10 @@ func (c *Controller) reopenedSince(issue ghIssue, at float64) (bool, error) {
 // featureFloor is the highest class among the routes of the pull requests merged into a feature branch. One
 // without a readable route of the factory's own, such as a pull request a person merged before it
 // was routed, counts as normal. So does a branch without any: its commits came some other way.
-func (c *Controller) featureFloor(branch string) (string, error) {
+//
+// A pull request merged there may itself be a feature's: seen holds the branches already looked at.
+func (c *Controller) featureFloor(branch string, seen ...string) (string, error) {
+	seen = append(seen, branch)
 	pulls, err := c.mergedInto(branch)
 	if err != nil {
 		return "", err
@@ -716,6 +704,21 @@ func (c *Controller) featureFloor(branch string) (string, error) {
 		}
 		if policy.Rank[class] > policy.Rank[floor] {
 			floor = class
+		}
+		if inner := p.Head.Ref; featureBranchRE.MatchString(inner) && !slices.Contains(seen, inner) {
+			below, err := c.mergedInto(inner)
+			if err != nil {
+				return "", err
+			}
+			if len(below) == 0 {
+				continue
+			}
+			if class, err = c.featureFloor(inner, seen...); err != nil {
+				return "", err
+			}
+			if policy.Rank[class] > policy.Rank[floor] {
+				floor = class
+			}
 		}
 	}
 	return floor, nil
@@ -894,12 +897,12 @@ func (c *Controller) closeSub(v View) error {
 	return nil
 }
 
-// guardedMerge is mergerCall for a sub-issue's pull request. The base is read once more right before the
+// guardedMerge is mergerCall for the merge of a pull request. The base is read once more right before the
 // merge itself: GitHub's sha guard covers the head only.
-func (c *Controller) guardedMerge(pr *PRView) func(method, path string, body any) (int, map[string]any, error) {
+func (c *Controller) guardedMerge(pr *PRView, sub bool) func(method, path string, body any) (int, map[string]any, error) {
 	return func(method, path string, body any) (int, map[string]any, error) {
 		if method == "PUT" {
-			if ok, err := c.stillCurrent(pr); err != nil {
+			if ok, err := c.stillCurrent(pr, sub); err != nil {
 				return 0, nil, err
 			} else if !ok {
 				return 409, map[string]any{"message": "the pull request or its base branch changed"}, nil
@@ -909,15 +912,18 @@ func (c *Controller) guardedMerge(pr *PRView) func(method, path string, body any
 	}
 }
 
-// stillCurrent asks GitHub again, right before a sub-issue's merge, whether its pull request is as decided and
-// not behind the feature branch: another sub-issue may have been merged since the view was read.
-func (c *Controller) stillCurrent(pr *PRView) (bool, error) {
+// stillCurrent asks GitHub again, right before a merge, whether the pull request is as decided and, for a
+// sub-issue's, not behind the feature branch: another one may have been merged since the view was read.
+func (c *Controller) stillCurrent(pr *PRView, sub bool) (bool, error) {
 	var now ghPull
 	if err := c.github("GET", fmt.Sprintf("/repos/%s/pulls/%d", c.cfg.Repo, pr.Number), nil, "", &now); err != nil {
 		return false, err
 	}
 	if now.State != "open" || now.Head.SHA != pr.Head || now.Base.Ref != pr.Base {
 		return false, nil
+	}
+	if !sub {
+		return true, nil
 	}
 	cmp, err := c.compare(pr.Base, pr.Head)
 	return err == nil && cmp.BehindBy == 0, err

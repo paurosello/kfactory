@@ -899,14 +899,14 @@ func TestFeaturePullPointedElsewhere(t *testing.T) {
 			if mode == "at the last moment" {
 				w.githubHook = func(method, p string, _ url.Values, _ map[string]any, _ string) (int, any, bool) {
 					if pr := w.prForIssue(b); pr != nil && method == "POST" && strings.HasSuffix(p, fmt.Sprintf("/pulls/%d/reviews", pr.Number)) {
-						pr.Base.Ref = "main" // between the approval and the merge
+						w.retarget(pr, "main") // between the approval and the merge
 					}
 					return 0, nil, false
 				}
 			} else {
 				w.hold = func(agent, _ string) bool { return strings.HasPrefix(agent, "acceptance-tester-") }
 				h.pollUntil(func() bool { return len(w.turns("acceptance-tester")) == 2 }, 15)
-				w.prForIssue(b).Base.Ref = "main"
+				w.retarget(w.prForIssue(b), "main")
 				switch mode {
 				case "labelled itself, parent paused":
 					w.addLabel(b, "kfactory")
@@ -923,8 +923,127 @@ func TestFeaturePullPointedElsewhere(t *testing.T) {
 				t.Fatalf("merged into %s: %s", pr.Base.Ref, h.tail(5))
 			}
 			if mode != "at the last moment" && (!w.hasLabel(b, "kfactory:needs-human") ||
-				len(w.commentsWhere(pr.Number, strings.Contains, "it was built on "+issueBranch(parent)+" and now goes into main")) == 0) {
+				len(w.commentsWhere(pr.Number, strings.Contains, fmt.Sprintf("the base branch of #%d was changed, now main", pr.Number))) == 0) {
 				t.Error("nobody was told why")
+			}
+		})
+	}
+}
+
+// The Agents, the links and the feature branch may all be gone when a sub-issue's pull request reaches the
+// default branch, and it may be a second pull request from the same head, or have come back to its base.
+func TestFeaturePullElsewhereWithoutATrace(t *testing.T) {
+	for _, mode := range []string{"branch there", "branch deleted", "features off", "unlinked", "changed by GitHub",
+		"second pull request", "events unreadable"} {
+		t.Run(mode, func(t *testing.T) {
+			h := featureOn(t, 1, "low")
+			w := h.world
+			parent := w.newIssue("P", "", "")
+			a := w.newSub(parent, "A")
+			b := w.newSub(parent, "B", a)
+			w.routes[a] = "class=sensitive"
+			w.hold = func(agent, _ string) bool { return strings.HasPrefix(agent, "acceptance-tester-") && w.closed(a) }
+			h.pollUntil(func() bool { return len(w.turns("acceptance-tester")) == 2 }, 15)
+			w.items[parent].State = "closed"
+			h.poll(3, 15)
+			if w.agentOf("author", b) != nil {
+				t.Fatal("the Agents are still there")
+			}
+			pr := w.prForIssue(b)
+			switch mode {
+			case "second pull request":
+				again := *pr
+				again.Number, again.Base.Ref = w.nextNumber, "main"
+				w.nextNumber++
+				w.prCommits[again.Number] = w.prCommits[pr.Number]
+				pr.State = "closed"
+				w.items[again.Number], w.comments[again.Number] = &again, []*fComment{}
+			case "changed by GitHub":
+				pr.Base.Ref = "main"
+				w.events[pr.Number] = []fEvent{{Event: "automatic_base_change_succeeded"}}
+			default:
+				w.retarget(pr, "main")
+			}
+			w.addLabel(b, "kfactory")
+			w.hold = nil
+			switch mode {
+			case "branch deleted":
+				delete(w.branches, issueBranch(parent))
+			case "features off":
+				h.cfg.FeaturesEnabled = false
+			case "unlinked":
+				w.subs[parent] = []int{a}
+			case "events unreadable":
+				w.githubHook = func(_, p string, _ url.Values, _ map[string]any, _ string) (int, any, bool) {
+					if strings.HasSuffix(p, fmt.Sprintf("/issues/%d/events", pr.Number)) {
+						return 500, map[string]any{"message": "no"}, true
+					}
+					return 0, nil, false
+				}
+			}
+			h.poll(30, 15)
+			if len(w.merges) != 1 {
+				t.Fatalf("merged: %s", h.tail(5))
+			}
+			if told := w.hasLabel(b, "kfactory:needs-human"); told == (mode == "events unreadable") {
+				t.Errorf("told %v: %s", told, h.tail(5))
+			}
+		})
+	}
+}
+
+// The feature branch's pull request is known by what was merged into the branch and by the comment on
+// the parent. Opened by hand, or with its text changed, a person merges it at the class of all that is in it.
+func TestFeaturePullOpenedByHand(t *testing.T) {
+	for _, mode := range []string{"linked", "features off", "unlinked", "text changed", "sub-issue added", "nothing merged", "linked elsewhere"} {
+		t.Run(mode, func(t *testing.T) {
+			h := featureOn(t, 1, "low")
+			w := h.world
+			parent := w.newIssue("P", "", "")
+			a := w.newSub(parent, "A")
+			b := w.newSub(parent, "B", a)
+			want := "ready: sensitive, human"
+			switch mode {
+			case "text changed", "sub-issue added":
+				w.hold = func(agent, _ string) bool {
+					return strings.HasPrefix(agent, "acceptance-tester-") && w.prForIssue(parent) != nil
+				}
+				if mode == "text changed" {
+					w.routes[a] = "class=sensitive"
+				} else {
+					want = "ready: low, human"
+				}
+				h.pollUntil(func() bool { return w.prForIssue(parent) != nil }, 15)
+				if mode == "text changed" {
+					w.prForIssue(parent).Body = "Everything.\n\nCloses #1"
+					w.subs[parent] = nil
+				} else {
+					w.newSub(parent, "C")
+				}
+				w.release(true)
+			default:
+				w.routes[a] = "class=sensitive"
+				done := func() bool { return w.closed(a) }
+				if mode == "nothing merged" {
+					want, done = "ready: normal, human", func() bool { return w.branches[issueBranch(parent)] != "" }
+				}
+				h.pollUntil(done, 15)
+				w.openPull(map[string]any{"head": issueBranch(parent), "base": "main", "title": "P", "body": "by hand", "draft": true})
+			}
+			switch mode {
+			case "features off":
+				h.cfg.FeaturesEnabled = false
+			case "unlinked":
+				w.subs[parent] = nil
+			case "linked elsewhere":
+				w.subs[parent] = nil
+				outer := w.newIssue("O", "", "")
+				w.subs[outer] = []int{parent}
+			}
+			h.poll(40, 15)
+			pr := w.prForIssue(parent)
+			if got := w.latest(pr.Head.SHA)[cDecision].Description; pr.MergedAt != nil || got != want {
+				t.Errorf("merged %v, %q, B closed %v: %s", pr.MergedAt != nil, got, w.closed(b), h.tail(5))
 			}
 		})
 	}
@@ -1148,5 +1267,21 @@ func TestFeatureRuns(t *testing.T) {
 	}
 	if s := status(b); s.Phase != "Merged" || s.WaitsFor != nil {
 		t.Errorf("%+v", s)
+	}
+}
+
+// A feature merged into another one brings the classes of its own sub-issues along.
+func TestFeatureFloorOfAFeatureInside(t *testing.T) {
+	h := featureOn(t, 1)
+	w := h.world
+	inner := w.newIssue("P", "", "")
+	a := w.newSub(inner, "A")
+	w.routes[a] = "class=sensitive"
+	h.pollUntil(func() bool { return w.gateOn(inner) }, 15)
+	w.setStatus(w.prForIssue(inner).Head.SHA, cRoute, "success", "class=low")
+	pr, at := w.prForIssue(inner), "2026-07-31T10:00:00Z"
+	pr.State, pr.MergedAt, pr.Base.Ref = "closed", &at, issueBranch(99)
+	if floor, err := h.ctrl.featureFloor(issueBranch(99)); err != nil || floor != "sensitive" {
+		t.Errorf("%q, %v", floor, err)
 	}
 }

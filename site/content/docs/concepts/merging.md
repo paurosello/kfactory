@@ -68,10 +68,16 @@ says. The other conditions stay: every required check and reviewer passed, there
 security reviewer and no security finding, the round limit holds and the branch is up to date. If one
 does not hold, a person decides. The security patch check is left to the feature's own pull request.
 
-If you point such a pull request at another branch after something was merged into the feature branch, it
-goes to a person: it was checked and reviewed against the feature branch only.
+### A changed base branch
+
+The factory never merges a pull request whose base branch was changed, by you or by GitHub. It goes to a
+person, and so does every later commit or pull request from the same branch: its checks and reviews may have
+looked at the difference to the other branch only. This holds for every issue, with or without sub-issues.
 
 ### The feature's own pull request
+
+A person merges it if a sub-issue is still open, if you opened it by hand, or if the marker the factory left
+in its text is gone.
 
 It takes the decision above, with two differences:
 

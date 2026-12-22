@@ -384,14 +384,14 @@ differences:
 1. The parent, once ready, gets the branch at the default branch's head and no author turn. It waits
    (`WaitingForSubIssues`) until no sub-issue remains. Then the controller opens the feature
    branch's draft pull request, which goes through steps 3 to 8. If nothing was merged, or the
-   branch has no commit of its own, a person takes the parent. Later sub-issues are ignored.
+   branch has no commit of its own, a person takes the parent. A sub-issue added later is
+   not built, and a person merges.
 2. A sub-issue's first author turn waits for the parent and the branch (`WaitingForParent`), for the
    issues it is blocked by (`WaitingForDependencies`) and for a free place (`WaitingForSlot`). Its
    gate and author start from the feature branch's head, or the default branch's while there is
    none.
 3. A sub-issue is merged by `merge.decide_feature` (section 9). GitHub closes issues only from the
-   default branch, so the controller closes it as completed and deletes its Agents. A sub-issue
-   whose pull request a person points at the default branch is decided as any other.
+   default branch, so the controller closes it as completed and deletes its Agents.
 4. A sub-issue with a person stops only what is blocked by it. The parent gets one comment. Reviews
    are requested from the person who labelled the parent.
 5. Before the route of each head of the feature's pull request, the default branch is merged in when
@@ -400,11 +400,21 @@ differences:
 6. The class of the feature's pull request is the stricter of its route and the highest class among
    the pull requests merged into the feature branch, by their `kfactory/route` (by the factory's
    Apps; without a readable one, normal). Unlinking or reopening a sub-issue does not change it.
+   For one that was itself a feature's, what was merged into its branch counts too.
    `low` and `security-patch` rank the same, and there the route's own class stays.
 
-A pull request that was built on a feature branch with something merged into it and now goes into another branch
-goes to a person: its route and reviews were about the difference to the feature branch. The base is also
-read right before a sub-issue's merge.
+Two rules hold for every pull request from `kfactory/issue-<n>`, with the setting off too. They are read
+from GitHub's pull requests, events and comments, not from links, labels, Agents or the pull request's text:
+
+- **One base.** A status names a commit and a review a pull request, not the base it was made against. So a
+  pull request goes to a person when its base was ever changed (the issue events `base_ref_changed` and
+  `automatic_base_change_succeeded`), or when an earlier one from the same branch had another base or a
+  changed one. A new commit does not lift this. The base is read again right before every merge.
+- **All that is in it.** If pull requests were merged into the branch, or the issue carries the comment
+  below, it is a feature's pull request and has the class of difference 6. A person merges it when the
+  factory did not open it or a linked sub-issue is not done.
+
+If one of these cannot be read, the step fails and is tried again.
 
 The comment `**kfactory: built from its sub-issues**` is posted before the branch is made and makes a
 parent a feature for good. If all its sub-issues are unlinked before its pull request is open, it goes

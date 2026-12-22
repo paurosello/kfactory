@@ -121,7 +121,8 @@ type MergeInputs struct {
 //	AgentCount    how many Agents the issue has, at any head
 //	FeaturesOn    feature branches are on in the install and in the definition
 //	FeatureStarted  it was started as the parent of a feature. Read only where an author would start
-//	BuiltOn       the feature branch the pull request was built on while it goes into another one, or ""
+//	Rebased       why what was checked may be about another base branch than the pull request's, or ""
+//	ByPerson      why only a person may merge the pull request, or ""
 //	Parent        the plan and the branch of a labelled issue with sub-issues, nil for any other
 //	Sub           a sub-issue's place in its feature, nil for any other issue
 type View struct {
@@ -143,7 +144,8 @@ type View struct {
 	AgentCount     int
 	FeaturesOn     bool
 	FeatureStarted bool
-	BuiltOn        string
+	Rebased        string
+	ByPerson       string
 	Parent         *ParentView
 	Sub            *SubView
 }
@@ -375,9 +377,8 @@ func nextStep(v View) Step {
 		return waitAt("decide", "DecisionPublished", "decision set on this head: "+s.Description)
 	}
 
-	if v.BuiltOn != "" {
-		return finish(v, rnd, route, nil, fmt.Sprintf("it was built on %s and now goes into %s, so what was checked does not hold there",
-			v.BuiltOn, pr.Base), nil)
+	if v.Rebased != "" {
+		return finish(v, rnd, route, nil, v.Rebased+": what was checked may not hold there", nil)
 	}
 
 	// 3. route (left out: the controller sets the rule floor itself)
@@ -608,7 +609,13 @@ func finish(v View, rnd int, route *Route, verdicts merge.Verdicts, handoff stri
 		Rounds: rnd, MaxRounds: d.Limits.Rounds, Behind: inputs.Behind, SecurityPatch: inputs.SecurityPatch,
 		SecurityFindings: inputs.SecurityFindings}
 	auto := v.AutoClasses
-	decide := func(m merge.View) merge.Decision { return merge.Decide(m, auto) }
+	decide := func(m merge.View) merge.Decision {
+		decision := merge.Decide(m, auto)
+		if v.ByPerson != "" {
+			decision.Route, decision.Reasons = merge.RouteHuman, append(decision.Reasons, v.ByPerson)
+		}
+		return decision
+	}
 	if v.Sub.into(v.PR) {
 		decide = merge.DecideFeature
 	}
