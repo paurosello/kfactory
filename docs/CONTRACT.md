@@ -191,7 +191,9 @@ its current or last turn belongs to), `kfactory.dev/turn-for` (kinds `gate` and 
 the current turn answers: `issue`, a comment id, `edit-<hash>`, `round-<n>` or
 `resolve-<n>-<headSHA>-<baseSHA>`; lets a restarted controller see the turn was sent), `kfactory.dev/turn-queued` (when that turn was recorded; a decline comment
 counts only if made after it), `kfactory.dev/issue-hash` (kind `gate`: the SHA-256 of the issue's
-title, a NUL and its body, as they were when the turn was queued), `kfactory.dev/definition` (the default branch sha of the
+title, a NUL and its body, as they were when the turn was queued), `kfactory.dev/base` (every Agent
+of a sub-issue: its feature branch, `kfactory/issue-<parent>`), `kfactory.dev/feature` (`true` on every
+Agent of a parent built from its sub-issues), `kfactory.dev/definition` (the default branch sha of the
 definition the Agent was made from, or `unknown`).
 
 Per-Agent phases, as kreview: `Pending`, `Ready`, `SessionOpen`, `TurnSent`, then `Idle` for the
@@ -210,7 +212,15 @@ labels are not used.
 
 Branch: `kfactory/issue-<n>`. Pull request: draft, body ends with `Closes #<n>`.
 
-Commit message trailer on every commit the server makes: `Kfactory-Round: <n>`.
+Commit message trailer on every commit the server makes: `Kfactory-Round: <n>`. The round of a pull
+request is the newest trailer among its commits.
+
+A feature branch (section 7) is `kfactory/issue-<parent>`. The pull requests of the sub-issues have it as
+their base. Its own pull request is titled as the parent, lists the sub-issues as plain links, carries the
+marker `<!-- kfactory:feature-head <sha> -->` on a line of its own and ends with `Closes #<parent>`.
+`<sha>` is the branch's head when it was opened: only later commits count for the round, as
+one that a person merged by hand can carry a sub-issue's trailer. The write path refuses a
+description that contains `<!-- kfactory:`.
 
 Commit status contexts on the pull request head, except `kfactory/definition` (state `success`
 or `failure`; `pending` while running):
@@ -245,7 +255,9 @@ Two more comments carry state: the author's decline, on the
 pull request, `**kfactory author: no change in round <N>**`, a blank line and the reason (server,
 author token); and on each hand-off to a person, on the pull request when one is open, else on
 the issue, `**kfactory: with a person**`, a blank line and the reason, once per hand-off
-(controller, author token).
+(controller, author token). On the parent of a feature,
+`**kfactory: a sub-issue is with a person**` names a sub-issue that went to a person and what waits for
+it, once per hand-off (controller, author token).
 
 ## 7. The issue-level flow the controller derives
 
@@ -336,6 +348,56 @@ after a second time limit. `Pending` has only its own limit, the Agent's Ready t
 The automatic route is off unless the class is listed in `KFACTORY_AUTO_CLASSES` (default
 empty). When a class would merge automatically but is not listed, the `kfactory/decision` description says
 `automatic (shadow)` and a person merges.
+
+### Feature branches
+
+Active only with `KFACTORY_FEATURES_ENABLED` and `features` in the definition. Without either, no
+sub-issue is read and nothing below applies. Tested against an in-memory GitHub only.
+
+A person labels the parent. A labelled issue with sub-issues is a feature when a sub-issue is open
+or the pull request of one was merged into `kfactory/issue-<parent>`. It is an ordinary issue when
+its own author turn or pull request came first, or when every sub-issue was closed without that. The
+open sub-issues are handled as if they were labelled, so removing the parent's label pauses all of
+them. A sub-issue labelled itself is ordinary while its parent is not, unless its open pull request
+goes into a feature branch: then it waits. A feature that cannot be read is left out of the pass
+with its sub-issues and tried again after 1 second, doubling up to 5 minutes; other issues go on.
+
+`planFeature` (pure, beside `nextStep`) evaluates the sub-issues on each pass:
+
+- **Done**: the pull request is merged into the feature branch, by the controller or a person, or
+  the issue was closed as completed. **Left out**: closed as not planned or as a duplicate.
+- **Blocked**: an issue it is blocked by is not done. An issue outside the plan counts as done once
+  closed.
+- **In work**: it has an author Agent or an open pull request, and is not with a person. At most
+  `features.parallel` are; free places go by issue number.
+- **Invalid**, to a person with the reason, and no further turn of a gate or first turn of an author
+  starts: a cycle, a sub-issue with sub-issues, a sub-issue or a blocking issue in another
+  repository, one blocked by its parent, or one blocked by an issue that was left out.
+
+The gates of the parent and of every sub-issue run at once. Steps 1 to 8 then apply, with these
+differences:
+
+1. The parent, once ready, gets the branch at the default branch's head and no author turn. It waits
+   (`WaitingForSubIssues`) until no sub-issue remains. Then the controller opens the feature
+   branch's draft pull request, which goes through steps 3 to 8. If nothing was merged, or the
+   branch has no commit of its own, a person takes the parent. Later sub-issues are ignored.
+2. A sub-issue's first author turn waits for the parent and the branch (`WaitingForParent`), for the
+   issues it is blocked by (`WaitingForDependencies`) and for a free place (`WaitingForSlot`). Its
+   gate and author start from the feature branch's head, or the default branch's while there is
+   none.
+3. A sub-issue is merged by `merge.decide_feature` (section 9). GitHub closes issues only from the
+   default branch, so the controller closes it as completed and deletes its Agents. A sub-issue
+   whose pull request a person points at the default branch is decided as any other.
+4. A sub-issue with a person stops only what is blocked by it. The parent gets one comment. Reviews
+   are requested from the person who labelled the parent.
+5. Before the route of each head of the feature's pull request, the default branch is merged in when
+   the head is behind it, or a conflict round starts. After the reviews a conflict starts a round
+   also when a person will merge; a branch that is only behind is then left alone.
+6. The class of the feature's pull request is the stricter of its route and the highest class among
+   the merged sub-issues' `kfactory/route` (by the factory's Apps; without a readable one, normal).
+   `low` and `security-patch` rank the same, and there the route's own class stays.
+
+When a parent is closed, the Agents of its sub-issues are deleted.
 
 ## 8. `internal/policy` (pure, no network, no files)
 
@@ -430,6 +492,11 @@ decide(view, auto_classes) -> {route: "human" | "automatic" | "automatic (shadow
     behind, no security finding, rounds <= max_rounds, and for security-patch the check ok. A
     class that qualifies but is not in auto_classes gives "automatic (shadow)".
 
+decide_feature(view) -> as decide
+    For a sub-issue's pull request into its feature branch. Every class is automatic, whatever auto_classes
+    says, and there is no shadow route. ready, a security reviewer, not behind, no security
+    finding and rounds <= max_rounds are asked for as in decide; the security patch check is not.
+
 execute(github, repo, number, head, commit) -> {merged: bool, status, message}
     Approves the pull request and squash-merges it with the merger token, passing `sha=head` so
     GitHub refuses if the head moved. The squash commit is `<pull request title> (#<n>)` and
@@ -441,7 +508,11 @@ When only base drift blocks automatic merge, the controller reads the current PR
 `mergeable` waits for GitHub. True calls `PUT /repos/{repo}/pulls/{n}/update-branch` with
 `expected_head_sha` without spending a round. False queues a conflict resolution turn
 within `limits.rounds`. A decline or exhausted budget hands off to a person. Both kinds of
-update restart at step 3 on the new head. Human and shadow routes leave updates to a person.
+update restart at step 3 on the new head. Human and shadow routes leave updates to a person,
+except that a feature's own pull request gets the conflict round on every route.
+
+Merges into feature branches happen one at a time. Right before one, the controller reads the pull
+request and the comparison again and merges nothing that moved or fell behind.
 
 ## 10. The MCP server
 

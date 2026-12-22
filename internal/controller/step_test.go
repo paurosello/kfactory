@@ -488,7 +488,7 @@ func TestNextStepTable(t *testing.T) {
 		check(t, readyView(d, changesTester, withAgents(map[string]AgentSummary{"author": ag("author", "TurnSent", "round-2", 2, "")}), dec), "wait")
 	})
 	t.Run("test_helpers", func(t *testing.T) {
-		if r := parseRoute("class=security-patch"); r == nil || *r != (Route{"security-patch"}) {
+		if r := parseRoute("class=security-patch"); r == nil || *r != (Route{Class: "security-patch"}) {
 			t.Errorf("%v", r)
 		}
 		if r := parseRoute("class=low other=1"); r == nil || r.Class != "low" {

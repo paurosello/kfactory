@@ -36,6 +36,7 @@
 //	KFACTORY_RUNS_RETENTION_DAYS   30 (1..3650 days for terminal runs)
 //	KFACTORY_RUNS_INCLUDE_TITLES   false (opt in to storing issue titles)
 //	KFACTORY_ISSUE_WORKERS         1 (1..16 concurrent issues)
+//	KFACTORY_FEATURES_ENABLED      false (build sub-issues on feature branches where the definition has features)
 //	KFACTORY_AGENT_TEMPLATES        JSON map of kind or reviewer/<role> to local AgentTemplate name (default {})
 //	KFACTORY_MODEL_CONFIG           kfactory-model (the ModelConfig of `model: default` for inline roles)
 //	KFACTORY_SECURITY_MODEL_CONFIG  kfactory-security-model (the ModelConfig of `model: security`)
@@ -46,7 +47,8 @@
 // # Layout
 //
 // The decision is nextStep (step.go), a pure function over a View; reconcile.go gathers the view
-// and executes the step. GitHub is net/http (github.go), App JWTs are signed with RS256 in Go
+// and executes the step. feature.go holds the feature branches: planFeature, pure too, and the reading of
+// sub-issues and their dependencies. GitHub is net/http (github.go), App JWTs are signed with RS256 in Go
 // (tokens.go), kagent is gRPC-Web with hand-written protobuf plus A2A JSON-RPC (kagent.go), and
 // Kubernetes is client-go behind the Kube interface (kube.go). The rule packages (definition,
 // policy, merge) supply the definition, patch evidence and merge checks.

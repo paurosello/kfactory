@@ -12,7 +12,7 @@ lists what it writes and reads. Label and check names are the definition's; defa
 
 | Label | Key | On | Set by |
 | --- | --- | --- | --- |
-| `kfactory` | `trigger` | issue | a person |
+| `kfactory` | `trigger` | issue (of a feature, the parent only) | a person |
 | `kfactory:needs-info` | `needsInfo` | issue | the gate (removed by the controller when a person answers or edits the issue) |
 | `kfactory:ready` | `ready` | issue | the gate |
 | `kfactory:needs-human` | `needsHuman` | issue | the controller, on a hand-off |
@@ -25,6 +25,10 @@ until a person removes it.
 - Branch: `kfactory/issue-<n>`.
 - Pull request: draft until the decision, body ending with `Closes #<n>`. Only the first
   round's description becomes the body.
+- Of a sub-issue on a [feature branch](../../concepts/how-it-works#feature-branches): the base is
+  `kfactory/issue-<parent>`, and the controller closes the issue after the merge.
+- Of the feature branch itself: opened by the controller with the parent's title, a list of the sub-issues
+  and the marker `<!-- kfactory:feature-head <sha> -->`. Rounds count from the commits after that one.
 - Every commit the server makes carries the trailer `Kfactory-Round: <n>`.
 
 ## Commit statuses
@@ -56,6 +60,7 @@ needs exactly one matching review on the head by the reviewer bot.
 | **Acceptance criteria** | issue | author App (the gate, or the controller without a gate) |
 | **kfactory author: no change in round N** and the reason | pull request | author App, on `decline` |
 | **kfactory: with a person** and the reason | pull request, or the issue when there is none | author App, once per hand-off |
+| **kfactory: a sub-issue is with a person** and what waits for it | parent issue | author App, once per hand-off |
 | **kfactory proof bundle** | pull request | author App |
 
 Reviews start with `**kfactory <role> review: pass|changes**`, written by the server as the

@@ -1,7 +1,8 @@
 // Package merge is kfactory's merge step. No I/O of its own.
 //
 // Decide is pure: it says which route a pull request head takes (a person, automatic, or
-// automatic in shadow mode) and whether everything the decision asks for is there. Execute approves
+// automatic in shadow mode) and whether everything the decision asks for is there. DecideFeature is
+// its counterpart for a sub-issue's pull request into a feature branch. Execute approves
 // and merges with the merger App's token through an injected GitHub function, so this package
 // never holds a token and can be tested without a network.
 //
@@ -87,39 +88,12 @@ func orMissing(s string) string {
 // qualifies but whose class is not in autoClasses gets "automatic (shadow)": a person merges it.
 func Decide(view View, autoClasses []string) Decision {
 	cls := view.Class
-	missing := []string{}
-	if cls == "" {
-		missing = append(missing, "no route class on the head")
-	}
-	for _, context := range view.Required {
-		state := view.Statuses[context]
-		if state != "success" {
-			missing = append(missing, fmt.Sprintf("%s is %s", context, orMissing(state)))
-		}
-	}
-	for _, v := range view.Verdicts { // in the review stage's order
-		if v.Verdict != "pass" {
-			missing = append(missing, fmt.Sprintf("%s review is %s", v.Role, orMissing(v.Verdict)))
-		}
-	}
-
+	missing, common := conditions(view)
 	var blocks []string
 	if cls != "" && !slices.Contains(AutomaticClasses, cls) {
 		blocks = append(blocks, fmt.Sprintf("class %s is merged by a person", cls))
 	}
-	// Without a security reviewer nothing has looked for security problems, so a person merges.
-	if len(view.SecurityReviewers) == 0 {
-		blocks = append(blocks, "no security reviewer in the definition")
-	}
-	if view.Rounds > view.MaxRounds {
-		blocks = append(blocks, fmt.Sprintf("round %d is over the limit of %d", view.Rounds, view.MaxRounds))
-	}
-	if view.Behind {
-		blocks = append(blocks, "the branch is behind its base")
-	}
-	if view.SecurityFindings != 0 {
-		blocks = append(blocks, fmt.Sprintf("the security review has %d finding(s)", view.SecurityFindings))
-	}
+	blocks = append(blocks, common...)
 	if cls == policy.SecurityPatch {
 		check := view.SecurityPatch
 		switch {
@@ -142,8 +116,7 @@ func Decide(view View, autoClasses []string) Decision {
 	if slices.Contains(autoClasses, cls) {
 		route = RouteAutomatic
 	}
-	reasons := []string{fmt.Sprintf("class %s, every required check success, every review pass, up to date, "+
-		"no security finding, round %d of %d", cls, view.Rounds, view.MaxRounds)}
+	reasons := []string{passed(view)}
 	if cls == policy.SecurityPatch {
 		reasons = append(reasons, "the security patch check passed")
 		reasons = append(reasons, view.SecurityPatch.Reasons...)
@@ -152,6 +125,61 @@ func Decide(view View, autoClasses []string) Decision {
 		reasons = append(reasons, fmt.Sprintf("class %s is not switched on for automatic merges", cls))
 	}
 	return Decision{Route: route, Ready: true, Reasons: reasons}
+}
+
+// DecideFeature gives the route of a sub-issue's head into its feature branch. Every class may
+// merge there without a person, whatever the install's automatic classes: the feature branch's own
+// pull request goes through Decide, at the highest class merged into it. The other conditions are
+// Decide's: ready, at least one security reviewer, not behind, no security finding, and Rounds <=
+// MaxRounds. The security patch check does not apply. There is no shadow route.
+func DecideFeature(view View) Decision {
+	missing, blocks := conditions(view)
+	ready := len(missing) == 0
+	if !ready || len(blocks) > 0 {
+		return Decision{Route: RouteHuman, Ready: ready, Reasons: append(missing, blocks...)}
+	}
+	return Decision{Route: RouteAutomatic, Ready: true, Reasons: []string{passed(view),
+		"a sub-issue merges into its feature branch"}}
+}
+
+// conditions are what both decisions ask for: what keeps the head from being ready, and what
+// leaves a ready head to a person.
+func conditions(view View) (missing, blocks []string) {
+	missing = []string{}
+	if view.Class == "" {
+		missing = append(missing, "no route class on the head")
+	}
+	for _, context := range view.Required {
+		state := view.Statuses[context]
+		if state != "success" {
+			missing = append(missing, fmt.Sprintf("%s is %s", context, orMissing(state)))
+		}
+	}
+	for _, v := range view.Verdicts { // in the review stage's order
+		if v.Verdict != "pass" {
+			missing = append(missing, fmt.Sprintf("%s review is %s", v.Role, orMissing(v.Verdict)))
+		}
+	}
+	// Without a security reviewer nothing has looked for security problems, so a person merges.
+	if len(view.SecurityReviewers) == 0 {
+		blocks = append(blocks, "no security reviewer in the definition")
+	}
+	if view.Rounds > view.MaxRounds {
+		blocks = append(blocks, fmt.Sprintf("round %d is over the limit of %d", view.Rounds, view.MaxRounds))
+	}
+	if view.Behind {
+		blocks = append(blocks, "the branch is behind its base")
+	}
+	if view.SecurityFindings != 0 {
+		blocks = append(blocks, fmt.Sprintf("the security review has %d finding(s)", view.SecurityFindings))
+	}
+	return missing, blocks
+}
+
+// passed is the reason of a head that meets them all.
+func passed(view View) string {
+	return fmt.Sprintf("class %s, every required check success, every review pass, up to date, "+
+		"no security finding, round %d of %d", view.Class, view.Rounds, view.MaxRounds)
 }
 
 // GitHub calls GitHub's REST API with the merger token. It returns the HTTP status and the

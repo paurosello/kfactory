@@ -95,6 +95,49 @@ carries the trailer `Kfactory-Round: <n>`. The issue goes to a person, with the
 | A required check never appeared before the checks timeout | Fix CI triggers or context names, push, and remove the label. |
 | A required check was skipped | Make its job unconditional or require another check, push, and remove the label. |
 
+## Feature branches
+
+An issue can be too large for one pull request. When feature branches are switched on in the
+install and in the [definition](../../configuration/definition), a labelled issue with GitHub sub-issues
+is built one pull request per sub-issue. This has been tested against a simulated GitHub, not yet on a
+real repository.
+
+```mermaid
+flowchart LR
+  P[Parent issue, labelled] --> B[Branch kfactory/issue-P]
+  B --> S1[Sub-issue 1]
+  S1 -->|merged| S2[Sub-issue 2, blocked by 1]
+  S1 -->|merged| S3[Sub-issue 3, blocked by 1]
+  S2 -->|merged| F[Pull request of the branch]
+  S3 -->|merged| F
+  F -->|merge decision| M[Default branch]
+```
+
+1. Label the **parent only**. The gate checks it and every open sub-issue straight away, so all questions
+   come at the start.
+2. Once the parent is ready the controller creates `kfactory/issue-<parent>`. A sub-issue starts from
+   that branch when it is ready itself, every issue it is *blocked by* is done, and fewer than
+   `features.parallel` sub-issues are in work.
+3. Each sub-issue goes through the author, route, checks and review stages as usual. A pass
+   [merges it into the feature branch](../merging#sub-issues), and the controller closes the sub-issue.
+4. When no sub-issue is left, the controller opens one pull request from the feature branch into the
+   default branch. It is routed, checked, reviewed and decided like any other.
+
+The plan is what GitHub shows, and you can change it while it runs:
+
+| What happens | What the controller does |
+| --- | --- |
+| A sub-issue goes to a person | Only what is blocked by it stops. One comment on the parent names it. |
+| You merge a sub-issue's pull request by hand | It is done, and what waited for it starts. |
+| You close a sub-issue as not planned | It leaves the plan. If another one is blocked by it, the parent goes to a person. |
+| You add a sub-issue | It joins, until the feature branch's own pull request is open. |
+| Sub-issues block each other, have sub-issues of their own, or one is in another repository | The parent goes to a person with the reason. Nothing starts until the plan is fixed and the label removed. |
+| Two sub-issues change the same lines | The later one gets a conflict round against the feature branch. |
+| The default branch moves on | It is merged into the feature branch once that has its pull request, before the review. |
+| You remove the parent's label | Everything pauses. |
+
+An issue whose own author turn started before it got sub-issues is finished as an ordinary issue.
+
 ## Agents and sessions
 
 | Kind | Agent name | Lifetime |

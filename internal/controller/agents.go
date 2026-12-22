@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/paurosello/kfactory/internal/writepath"
 )
 
 // The Agents: where they belong, how they are made, and the phase steps that move one on.
@@ -201,8 +203,9 @@ func (c *Controller) agentTemplate(role, kind string, specRole DefRole) (map[str
 }
 
 // createAgent creates one Agent in Pending. Long-lived kinds get their first turn's turn-for and
-// round. extra is annotations to add.
-func (c *Controller) createAgent(role, kind string, issueN int, d *Def, pr *PRView, turnFor string, rnd int, extra map[string]any) (bool, error) {
+// round. extra is annotations to add, checkout the commit a gate or round 1 author Agent starts
+// from ("" for the head of the default branch).
+func (c *Controller) createAgent(role, kind string, issueN int, d *Def, pr *PRView, turnFor string, rnd int, extra map[string]any, checkout string) (bool, error) {
 	specRole, ok := d.Roles[role]
 	if !ok {
 		return false, fmt.Errorf("role %s is not in the definition", role)
@@ -222,7 +225,7 @@ func (c *Controller) createAgent(role, kind string, issueN int, d *Def, pr *PRVi
 		defAnnotation = "unknown"
 	}
 	notes := map[string]any{aIssue: fmt.Sprintf("%s#%d", c.cfg.Repo, issueN), aPhase: phasePending, aAttempt: "1",
-		aSince: iso(c.now()), aBranch: fmt.Sprintf("kfactory/issue-%d", issueN), aDefinition: defAnnotation}
+		aSince: iso(c.now()), aBranch: issueBranch(issueN), aDefinition: defAnnotation}
 	if pr != nil {
 		labels[lPR] = strconv.Itoa(pr.Number)
 		notes[aPR] = fmt.Sprintf("%s#%d", c.cfg.Repo, pr.Number)
@@ -270,6 +273,8 @@ func (c *Controller) createAgent(role, kind string, issueN int, d *Def, pr *PRVi
 	case kind == "author" && pr != nil && r >= 2:
 		// a later round never starts from the default branch: the issue branch holds round 1
 		source, err = c.workspaceSource(pr.Head, 1)
+	case longLived(kind) && checkout != "": // a sub-issue: the head of its feature branch
+		source, err = c.workspaceSource(checkout, 1)
 	case longLived(kind): // default branch head, depth 1
 		var info repoInfo
 		info, err = c.repoInfo()
@@ -331,8 +336,8 @@ func (c *Controller) createAgent(role, kind string, issueN int, d *Def, pr *PRVi
 // queueTurn records the turn on the long-lived Agent (turn-for before any send), creating it if
 // needed. The Agent's own phase steps send it. The issue's Agent of that kind is the one,
 // whatever role name it was made for (buildView finds it the same way). more is annotations to
-// set with the turn.
-func (c *Controller) queueTurn(role, kind string, issueN int, agents []map[string]any, d *Def, pr *PRView, turnFor string, rnd int, more map[string]any) error {
+// set with the turn, checkout as createAgent takes it.
+func (c *Controller) queueTurn(role, kind string, issueN int, agents []map[string]any, d *Def, pr *PRView, turnFor string, rnd int, more map[string]any, checkout string) error {
 	var agent map[string]any
 	for _, a := range agents {
 		if w, ok := c.where(a); ok && w.Kind == kind {
@@ -345,7 +350,7 @@ func (c *Controller) queueTurn(role, kind string, issueN int, agents []map[strin
 		if kind == "author" {
 			forAgent = pr
 		}
-		_, err := c.createAgent(role, kind, issueN, d, forAgent, turnFor, rnd, more)
+		_, err := c.createAgent(role, kind, issueN, d, forAgent, turnFor, rnd, more, checkout)
 		return err
 	}
 	_, labels, notes := meta(agent)
@@ -356,6 +361,9 @@ func (c *Controller) queueTurn(role, kind string, issueN int, agents []map[strin
 		return fmt.Errorf("%s Agent is Failed", role)
 	}
 	extra := map[string]any{aTurnFor: turnFor, aTurnQueued: iso(c.now()), aAttempt: "1", aTask: nil, aError: nil, aRetry: nil}
+	if _, ok := more[aBase]; !ok && notes[aBase] != "" { // a person pointed the pull request at another branch
+		extra[aBase] = nil
+	}
 	maps.Copy(extra, more)
 	var newLabels map[string]any
 	if kind == "author" && pr != nil {
@@ -409,7 +417,7 @@ func (c *Controller) outcome(agent map[string]any) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if prRound(commits) >= rnd {
+		if prRound(ownCommits(commits, writepath.FeatureHead(pr.Body))) >= rnd {
 			return true, nil
 		}
 		declined, err := c.findDecline(pr.Number, agent)

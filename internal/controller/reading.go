@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -304,7 +305,10 @@ func (c *Controller) gather(v View) (*MergeInputs, error) {
 			findings += len(comments)
 		}
 	}
-	route := parseRoute(v.Statuses[cRoute].Description)
+	route := v.route()
+	if route == nil && v.final() { // a conflict with the default branch comes before the route
+		route = v.provisionalRoute()
+	}
 	if route == nil {
 		return nil, fmt.Errorf("%s cannot be read", cRoute)
 	}
@@ -312,7 +316,22 @@ func (c *Controller) gather(v View) (*MergeInputs, error) {
 	if route.Class == "security-patch" {
 		sp = securityPatchCheck(evidence)
 	}
-	return &MergeInputs{Behind: cmp.BehindBy > 0, SecurityPatch: sp, SecurityFindings: findings, Reviews: reviews}, nil
+	inputs := &MergeInputs{Behind: cmp.BehindBy > 0, SecurityPatch: sp, SecurityFindings: findings, Reviews: reviews}
+	if inputs.Behind && v.final() {
+		// A feature's pull request gets a conflict round also when a person will merge it.
+		var current ghPull
+		if err := c.github("GET", fmt.Sprintf("/repos/%s/pulls/%d", c.cfg.Repo, pr.Number), nil, "", &current); err != nil {
+			return nil, err
+		}
+		if current.State != "open" || current.Head.SHA != pr.Head || current.Base.Ref != pr.Base || current.Base.SHA == "" {
+			return nil, errors.New("pull request changed while its merge inputs were read")
+		}
+		inputs.MergeabilityPending = current.Mergeable == nil
+		if current.Mergeable != nil && !*current.Mergeable {
+			inputs.ConflictBase = current.Base.SHA
+		}
+	}
+	return inputs, nil
 }
 
 // labeler is the login of the person who last applied the trigger label, or "".

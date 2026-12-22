@@ -49,6 +49,25 @@ turn. Shutdown cancels
 outstanding controller HTTP and Kubernetes calls. Conditional GitHub GETs share a cache with
 limits of 1,024 entries and 32 MiB of response buffers.
 
+## Feature branches
+
+With `KFACTORY_FEATURES_ENABLED=true` and `features` in a repository's definition, a labelled issue with
+sub-issues is built one pull request per sub-issue on the branch `kfactory/issue-<parent>`. See
+[the contract](CONTRACT.md#feature-branches) for the rules. To operate it:
+
+- Label the parent only. Removing its label pauses the sub-issues too.
+- GitHub is the plan. Sub-issues, "blocked by" and closing reasons are read on every pass, so a
+  person can change them at any time until the feature's own pull request is open.
+- `features.parallel` limits the sub-issues in work, `KFACTORY_ISSUE_WORKERS` how many issues one pass
+  handles at once. Size the worker pool for the gates as well: they all run at the start.
+- A log line `reading the sub-issues failed` names a parent that waits, with its sub-issues, for the
+  next try. Other issues are not affected.
+- Webhook mode also needs the events `sub_issues` and `issue_dependencies`. Without them a change
+  of the plan is seen at the next resync.
+- Switching the setting off stops new steps on a parent without a pull request. It is not built as an
+  ordinary issue. Its sub-issues wait unlabelled. A feature's open pull request goes on, at class
+  normal or higher.
+
 ## Agent turns and outages
 
 A turn gets `KFACTORY_MAX_ATTEMPTS` attempts, each on a new session, before the issue goes to a
@@ -127,6 +146,7 @@ kubectl -n kfactory get kfactoryruns -l kfactory.dev/issue=42 -w
 | Status field | Meaning |
 | --- | --- |
 | `phase` | Pending, Running, Waiting, NeedsInput, NeedsHuman, Paused, Ready, Merged or Closed |
+| `parent`, `waitsFor` | A sub-issue's parent, and the issues a wait is for (`WaitingForDependencies`, `WaitingForSubIssues`) |
 | `stage`, `reason`, `deadline` | Workflow stage, short reason code and any known time to revisit a wait |
 | `pullRequest`, `head`, `round` | Associated PR, revision and latest observed or requested round |
 | `definitionSHA`, `classification` | Definition revision and route class when known |

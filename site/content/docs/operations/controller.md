@@ -46,6 +46,16 @@ An issue step that fails delays that issue for at least 1 second, doubling up to
 Success, or the issue leaving the list, resets the delay. This is separate from the retry of
 an Agent turn (`controller.maxAttempts`, `controller.retryBackoffSeconds`).
 
+### Feature branches
+
+With `features.enabled` (`KFACTORY_FEATURES_ENABLED`) in the install and `features` in a
+repository's definition, the controller builds an issue's sub-issues on a
+[feature branch](../../concepts/how-it-works#feature-branches). `features.parallel` limits how many
+sub-issues are in work at once. Every gate runs at the start, so size the worker pool for them.
+
+A parent whose sub-issues cannot be read is left out of the pass with them and tried again after 1
+second, doubling up to 5 minutes. The log says `reading the sub-issues failed`. Other issues go on.
+
 ### Outages
 
 When kagent, GitHub or Kubernetes cannot be reached or answers with a 5xx, a 429 or a rate limit,
@@ -150,6 +160,7 @@ cluster over HTTPS; if it cannot, stay with polling.
    | Event | Tells the controller |
    | --- | --- |
    | Issues | A label changed, the issue was edited or closed |
+   | Sub-issues, Issue dependencies | With feature branches: the plan of a parent changed |
    | Issue comments | A person answered the gate; the author declined a round |
    | Pull requests | Opened, new head, label changed, merged or closed |
    | Pull request reviews | A reviewer posted its review |

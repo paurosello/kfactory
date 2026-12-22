@@ -78,7 +78,7 @@ func (c *Controller) processIssues(numbers []int, issues map[int]ghIssue, byIssu
 		err := guard(func() error {
 			var err error
 			v, s, err = c.reconcileIssue(issues[n], agents, d)
-			if err != nil || s.Action == actionCleanup {
+			if err != nil || s.Action == actionCleanup || s.Action == actionCloseSub {
 				return err
 			}
 			if v.PR != nil {
@@ -102,7 +102,7 @@ func (c *Controller) processIssues(numbers []int, issues map[int]ghIssue, byIssu
 		}
 		delete(c.retry, n)
 		busy = busy || s.Action != actionWait || failed
-		if s.Action != actionCleanup {
+		if s.Action != actionCleanup && s.Action != actionCloseSub {
 			c.schedule(s.Until)
 			c.heads[n] = head
 		}

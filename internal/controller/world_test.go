@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/paurosello/kfactory/internal/definition"
@@ -74,6 +75,9 @@ type fItem struct {
 	NodeID   string  `json:"-"`
 	Head     fRef    `json:"-"`
 	Base     fRef    `json:"-"`
+	Reason   string  `json:"state_reason,omitempty"`
+	basedOn  string  // the commit of a feature branch the head holds
+	conflict bool    // GitHub reports a conflict with the base
 }
 
 func (i *fItem) json() map[string]any {
@@ -102,6 +106,7 @@ type fEvent struct {
 	Event string `json:"event"`
 	Label fLabel `json:"label"`
 	Actor fUser  `json:"actor"`
+	At    string `json:"created_at,omitempty"`
 }
 
 type fCommit struct {
@@ -213,6 +218,12 @@ type world struct {
 	files         []map[string]any
 	act           func(agent, text string)
 	setStatus     func(sha, context, state, description string)
+	// feature branches
+	subs      map[int][]int       // issue -> its sub-issues
+	blockedBy map[int][]int       // issue -> the issues it is blocked by
+	elsewhere map[int]string      // issue -> the other repository it is in
+	branchLog map[string][]string // branch -> its commits since it was made
+	routes    map[int]string      // issue -> what the router says, instead of route
 }
 
 func newWorld(t *testing.T, c *clock) *world {
@@ -228,6 +239,7 @@ func newWorld(t *testing.T, c *clock) *world {
 		sessions: map[string]string{}, tasks: map[string]*fTask{}, sessionRequests: map[string]string{},
 		specScript: []string{"accept"}, route: "class=low",
 		ci: map[int]map[string]string{}, verdicts: map[[2]string]string{}, authorScript: map[int][]string{},
+		subs: map[int][]int{}, blockedBy: map[int][]int{}, elsewhere: map[int]string{}, branchLog: map[string][]string{}, routes: map[int]string{},
 	}
 	main := shaOf("main-0")
 	w.commits[main] = newCommit(main, "initial")
@@ -476,13 +488,21 @@ func (w *world) defaultAct(agentName, text string) {
 		case "commit":
 			if strings.HasPrefix(str(notes[aTurnFor]), "resolve-") {
 				w.baseConflict = false
-				w.behindBy = 0
+				pr.conflict = false
+				if pr.Base.Ref == "main" {
+					w.behindBy = 0
+				}
+				pr.basedOn = w.branches[pr.Base.Ref]
 			}
-			w.authorCommit(n, rnd)
+			w.authorCommit(n, rnd, str(notes[aBase]))
 		}
 		// "same": the server answered with the commit already at the head; nothing changes
 	case "router":
-		w.setStatus(labels[lHead].(string), cRoute, "success", w.route)
+		route := w.route
+		if own := w.routes[n]; own != "" {
+			route = own
+		}
+		w.setStatus(labels[lHead].(string), cRoute, "success", route)
 	case "reviewer":
 		head := labels[lHead].(string)
 		prN, _ := strconv.Atoi(labels[lPR].(string))
@@ -514,7 +534,10 @@ func (w *world) defaultAct(agentName, text string) {
 	}
 }
 
-func (w *world) authorCommit(n, rnd int) {
+func (w *world) authorCommit(n, rnd int, base string) {
+	if base == "" {
+		base = "main"
+	}
 	branch := fmt.Sprintf("kfactory/issue-%d", n)
 	message := fmt.Sprintf("Round %d change for #%d\n\nKfactory-Round: %d", rnd, n, rnd)
 	sha := shaOf(fmt.Sprintf("%s-%d-%d", branch, rnd, len(w.commits)))
@@ -526,7 +549,7 @@ func (w *world) authorCommit(n, rnd int) {
 		w.nextNumber++
 		pr = &fItem{Number: number, State: "open", Draft: true, NodeID: fmt.Sprintf("PR_%d", number), isPR: true,
 			Title: fmt.Sprintf("Fix #%d", n), Body: fmt.Sprintf("Work for the issue.\n\nCloses #%d", n), Labels: []fLabel{},
-			Head: fRef{branch, sha}, Base: fRef{"main", w.branches["main"]},
+			Head: fRef{branch, sha}, Base: fRef{base, w.branches[base]}, basedOn: w.branches[base],
 			HTMLURL: fmt.Sprintf("https://github.com/%s/pull/%d", repoName, number), User: fUser{"kfactory-author[bot]", "Bot"}}
 		w.items[number] = pr
 		w.comments[number] = []*fComment{}
@@ -543,6 +566,76 @@ func (w *world) authorCommit(n, rnd int) {
 			w.setStatus(sha, context, state, "")
 		}
 	}
+}
+
+// issueJSON is an issue with what GitHub says about its sub-issues and dependencies.
+func (w *world) issueJSON(n int) map[string]any {
+	m := w.items[n].json()
+	if w.items[n].isPR {
+		return m
+	}
+	repo := "https://api.github.com/repos/" + w.repo
+	m["repository_url"] = repo
+	if other := w.elsewhere[n]; other != "" {
+		m["repository_url"] = "https://api.github.com/repos/" + other
+	}
+	m["sub_issues_summary"] = map[string]any{"total": len(w.subs[n])}
+	m["issue_dependencies_summary"] = map[string]any{"total_blocked_by": len(w.blockedBy[n])}
+	for parent, subs := range w.subs {
+		if slices.Contains(subs, n) {
+			m["parent_issue_url"] = fmt.Sprintf("%s/issues/%d", repo, parent)
+		}
+	}
+	return m
+}
+
+// newSub makes an unlabelled sub-issue of parent, blocked by the given issues.
+func (w *world) newSub(parent int, title string, blockedBy ...int) int {
+	n := w.newIssue(title, "", "")
+	w.items[n].Labels, w.events[n] = []fLabel{}, []fEvent{}
+	w.subs[parent] = append(w.subs[parent], n)
+	w.blockedBy[n] = blockedBy
+	return n
+}
+
+// behindFeature is how many commits of a feature branch the pull request at head lacks.
+func (w *world) behindFeature(branch, head string) int {
+	for _, p := range w.items {
+		if p.isPR && p.Head.SHA == head && p.Base.Ref == branch {
+			return len(w.branchLog[branch]) - 1 - slices.Index(w.branchLog[branch], p.basedOn)
+		}
+	}
+	w.t.Errorf("compare %s...%s: no such pull request", branch, head)
+	return 0
+}
+
+// mergeInto squashes a pull request into its feature branch. The issue stays open: closing words
+// only work for the default branch.
+func (w *world) mergeInto(pr *fItem, message string) {
+	branch := pr.Base.Ref
+	sha := shaOf(fmt.Sprintf("squash-%d", len(w.commits)))
+	w.commits[sha] = newCommit(sha, message)
+	w.branches[branch] = sha
+	w.branchLog[branch] = append(w.branchLog[branch], sha)
+	stamp := w.stamp()
+	pr.State, pr.MergedAt = "closed", &stamp
+}
+
+// openPull opens the pull request the controller asks for. CI passes on its head.
+func (w *world) openPull(body map[string]any) *fItem {
+	number := w.nextNumber
+	w.nextNumber++
+	branch, base := str(body["head"]), str(body["base"])
+	pr := &fItem{Number: number, State: "open", Draft: body["draft"] == true, NodeID: fmt.Sprintf("PR_%d", number), isPR: true,
+		Title: str(body["title"]), Body: str(body["body"]), Labels: []fLabel{}, Head: fRef{branch, w.branches[branch]},
+		Base: fRef{base, w.branches[base]}, HTMLURL: fmt.Sprintf("https://github.com/%s/pull/%d", repoName, number),
+		User: fUser{"kfactory-author[bot]", "Bot"}}
+	w.items[number], w.comments[number] = pr, []*fComment{}
+	w.prCommits[number] = slices.Clone(w.branchLog[branch])
+	for _, context := range []string{"ci", "security-scan"} {
+		w.setStatus(pr.Head.SHA, context, "success", "")
+	}
+	return pr
 }
 
 // personCommit: a person pushes a commit without a Kfactory-Round trailer; CI passes.
@@ -926,11 +1019,30 @@ func (w *world) github(method, p string, query url.Values, body map[string]any, 
 			return 201, map[string]any{}
 		}
 	case "compare":
-		base, _, _ := strings.Cut(rest[1], "...")
+		base, head, _ := strings.Cut(strings.Join(rest[1:], "/"), "...") // a branch name may hold slashes
+		behind := w.behindBy
+		if base != "main" {
+			behind = w.behindFeature(base, head)
+		}
 		if b, ok := w.branches[base]; ok {
 			base = b
 		}
-		return 200, map[string]any{"merge_base_commit": map[string]any{"sha": base}, "ahead_by": 2, "behind_by": w.behindBy}
+		return 200, map[string]any{"merge_base_commit": map[string]any{"sha": base}, "ahead_by": 2, "behind_by": behind}
+	case "git":
+		if method == "POST" && len(rest) == 2 && rest[1] == "refs" {
+			branch := strings.TrimPrefix(str(body["ref"]), "refs/heads/")
+			if _, ok := w.branches[branch]; ok {
+				return 422, map[string]any{"message": "Reference already exists"}
+			}
+			w.branches[branch] = str(body["sha"])
+			return 201, map[string]any{}
+		}
+		if method == "GET" && len(rest) > 3 && rest[1] == "ref" && rest[2] == "heads" {
+			if sha, ok := w.branches[strings.Join(rest[3:], "/")]; ok {
+				return 200, map[string]any{"object": map[string]any{"sha": sha}}
+			}
+			return 404, map[string]any{"message": "Not Found"}
+		}
 	case "contents":
 		key := [2]string{strings.Join(rest[1:], "/"), query.Get("ref")}
 		text, ok := w.contents[key]
@@ -947,16 +1059,30 @@ func (w *world) github(method, p string, query url.Values, body map[string]any, 
 			for _, n := range slices.Sorted(maps.Keys(w.items)) {
 				i := w.items[n]
 				if i.State == "open" && slices.Contains(w.labelsOf(n), "kfactory") {
-					out = append(out, i.json())
+					out = append(out, w.issueJSON(n))
 				}
 			}
 			return listing(out)
 		}
 		n, _ := strconv.Atoi(rest[1])
 		if len(rest) == 2 {
-			return 200, w.items[n].json()
+			if method == "PATCH" {
+				w.items[n].State, w.items[n].Reason = str(body["state"]), str(body["state_reason"])
+			}
+			return 200, w.issueJSON(n)
+		}
+		related := func(numbers []int) (int, any) {
+			var out []any
+			for _, k := range numbers {
+				out = append(out, w.issueJSON(k))
+			}
+			return listing(out)
 		}
 		switch {
+		case rest[2] == "sub_issues":
+			return related(w.subs[n])
+		case rest[2] == "dependencies" && rest[3] == "blocked_by":
+			return related(w.blockedBy[n])
 		case rest[2] == "comments" && method == "POST":
 			return 201, w.comment(n, str(body["body"]), "kfactory-author[bot]", true)
 		case rest[2] == "comments":
@@ -978,6 +1104,9 @@ func (w *world) github(method, p string, query url.Values, body map[string]any, 
 			return 404, []any{}
 		}
 	case "pulls":
+		if len(rest) == 1 && method == "POST" {
+			return 201, w.openPull(body).json()
+		}
 		if len(rest) == 1 {
 			head := query.Get("head")
 			if !strings.HasPrefix(head, "o:") || query.Get("state") != "all" {
@@ -1002,7 +1131,8 @@ func (w *world) github(method, p string, query url.Values, body map[string]any, 
 		pr := w.items[n]
 		if len(rest) == 2 && method == "GET" {
 			data := pr.json()
-			data["mergeable"] = !w.baseConflict
+			data["mergeable"] = !w.baseConflict && !pr.conflict
+			data["base"] = fRef{pr.Base.Ref, w.branches[pr.Base.Ref]}
 			return 200, data
 		}
 		switch {
@@ -1048,6 +1178,10 @@ func (w *world) github(method, p string, query url.Values, body map[string]any, 
 			if str(body["sha"]) != pr.Head.SHA {
 				return 409, map[string]any{"message": "Head branch was modified"}
 			}
+			if pr.Base.Ref != "main" {
+				w.mergeInto(pr, str(body["commit_title"])+"\n\n"+str(body["commit_message"]))
+				return 200, map[string]any{"sha": w.branches[pr.Base.Ref], "merged": true, "message": "Pull Request successfully merged"}
+			}
 			stamp := w.stamp()
 			pr.State, pr.MergedAt = "closed", &stamp
 			issue, _ := strconv.Atoi(pr.Body[strings.LastIndex(pr.Body, "#")+1:])
@@ -1055,9 +1189,12 @@ func (w *world) github(method, p string, query url.Values, body map[string]any, 
 			return 200, map[string]any{"sha": strings.Repeat("m", 40), "merged": true, "message": "Pull Request successfully merged"}
 		case rest[2] == "update-branch":
 			w.updates = append(w.updates, body)
-			w.behindBy = 0
+			if pr.Base.Ref == "main" {
+				w.behindBy = 0
+			}
+			pr.basedOn = w.branches[pr.Base.Ref]
 			sha := shaOf(fmt.Sprintf("update-%d", len(w.commits)))
-			w.commits[sha] = newCommit(sha, "Merge branch 'main' into "+pr.Head.Ref)
+			w.commits[sha] = newCommit(sha, "Merge branch '"+pr.Base.Ref+"' into "+pr.Head.Ref)
 			pr.Head.SHA = sha
 			w.branches[pr.Head.Ref] = sha
 			w.prCommits[n] = append(w.prCommits[n], sha)
@@ -1080,6 +1217,9 @@ type harness struct {
 	logs  []string
 	auto  []string
 	cfg   *Config
+	logMu sync.Mutex
+	// locked stands between the controller and the world when several workers use it.
+	locked *lockedWorld
 }
 
 func testConfig(t *testing.T) *Config {
@@ -1108,9 +1248,16 @@ func newHarness(t *testing.T, auto ...string) *harness {
 
 func (h *harness) newController() *Controller {
 	c := New(h.cfg, h.world, &http.Client{Transport: h.world})
+	if h.locked != nil {
+		c = New(h.cfg, h.locked, &http.Client{Transport: h.locked})
+	}
 	c.now = func() float64 { return h.clock.t }
 	c.appJWT = func(app string) (string, error) { return "jwt-" + app, nil }
-	c.logf = func(s string) { h.logs = append(h.logs, s) }
+	c.logf = func(s string) {
+		h.logMu.Lock()
+		defer h.logMu.Unlock()
+		h.logs = append(h.logs, s)
+	}
 	if err := c.refreshTokens(); err != nil {
 		h.t.Fatal(err)
 	}
@@ -1128,7 +1275,7 @@ func (h *harness) poll(times int, step float64) {
 
 func (h *harness) pollUntil(cond func() bool, step float64) {
 	h.t.Helper()
-	for i := 0; i < 60; i++ {
+	for i := 0; i < 200; i++ {
 		if cond() {
 			return
 		}

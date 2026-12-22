@@ -25,6 +25,7 @@ short hash of `owner/name`.
 | --- | --- |
 | `gate` | Default branch head when the Agent is made, depth 1 |
 | `author` | Round 1: default branch head, depth 1. A new session in round 2 or later: the head of `kfactory/issue-<n>`, depth 1 |
+| `gate`, `author` of a sub-issue | As above, with the head of the [feature branch](../../concepts/how-it-works#feature-branches) instead of the default branch's, once it exists |
 | `router` | None |
 | `reviewer` | The pull request head, deep enough for the merge base |
 
@@ -59,6 +60,8 @@ short hash of `owner/name`.
 | `kfactory.dev/turn-for` | Gate and author: what the current turn answers (`issue`, a comment id, `edit-<hash>` for an edited issue, or `round-<n>`) |
 | `kfactory.dev/turn-queued` | When that turn was recorded |
 | `kfactory.dev/issue-hash` | Gate: a hash of the issue's title and body as they were for that turn. A different one while the issue waits for a reply starts a new turn. |
+| `kfactory.dev/base` | Every Agent of a sub-issue: the feature branch its pull request goes into, `kfactory/issue-<parent>` |
+| `kfactory.dev/feature` | `true` on every Agent of a parent built from its sub-issues |
 | `kfactory.dev/definition` | The default branch SHA of the definition the Agent was made from, or `default` |
 
 ## Phases

@@ -35,7 +35,11 @@ func (c *Controller) deliverReview(v View, kind, state, desc string) error {
 			return err
 		}
 	}
-	login, err := c.labeler(v.Issue.Number, labels.Trigger)
+	labelled := v.Issue.Number
+	if v.Sub != nil { // only the parent carries the label
+		labelled = v.Sub.Parent
+	}
+	login, err := c.labeler(labelled, labels.Trigger)
 	if err != nil {
 		return err
 	}

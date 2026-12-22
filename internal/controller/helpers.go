@@ -40,9 +40,25 @@ func prRound(commits []Commit) int {
 	return 0
 }
 
+// ownCommits leaves out the commits of a feature branch's pull request that were there when it was
+// opened: they are the sub-issues', and a squash a person made can carry their round trailers.
+// featureHead is the newest of those, "" for any other pull request.
+func ownCommits(commits []Commit, featureHead string) []Commit {
+	if featureHead != "" {
+		for i, c := range commits {
+			if c.SHA == featureHead {
+				return commits[i+1:]
+			}
+		}
+	}
+	return commits
+}
+
 // Route is a kfactory/route description read back.
 type Route struct {
 	Class string
+	// RaisedFrom is the class on the head when what was merged into the feature branch raised it.
+	RaisedFrom string
 }
 
 // parseRoute reads the class from a kfactory/route description; nil when it cannot.

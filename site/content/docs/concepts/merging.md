@@ -56,6 +56,24 @@ to take over. Each new head starts again at the route step. Branch protection st
 > when another run of the same name succeeds. A skipped check never counts as passed. Reserve factory contexts for the Apps that write
 > them: the controller checks the creator of every factory status against the App bot logins.
 
+## Feature branches
+
+### Sub-issues
+
+The pull request of a sub-issue goes into a [feature branch](../how-it-works#feature-branches), not the
+default branch. There the factory merges **every class** without a person, whatever `merge.autoClasses`
+says. The other conditions stay: every required check and reviewer passed, there is at least one
+security reviewer and no security finding, the round limit holds and the branch is up to date. If one
+does not hold, a person decides. The security patch check is left to the feature's own pull request.
+
+### The feature's own pull request
+
+It takes the decision above, with two differences:
+
+- Its class is never lower than the highest class merged into it. A sub-issue without a
+  readable `kfactory/route` counts as `normal`. The proof bundle says when the class was raised.
+- When it conflicts with the default branch, the author gets a conflict round even if a person will merge.
+
 ## `kfactory/decision`
 
 The status description is `ready: <class>, <human|automatic|automatic (shadow)>`, or

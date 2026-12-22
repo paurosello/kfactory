@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/paurosello/kfactory/internal/merge"
+	"github.com/paurosello/kfactory/internal/policy"
+	"github.com/paurosello/kfactory/internal/writepath"
 )
 
 // The reconciler: full passes (reconcile), ticks between them in webhook mode (tick), and the
@@ -25,7 +27,19 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 	if state == "" {
 		state = "open"
 	}
-	v := View{Now: c.now(), Issue: IssueView{Number: n, State: state, Labels: labels, Title: issue.Title, Body: issue.Body,
+	var sub *SubView
+	var parent *ParentView
+	if c.feats != nil {
+		sub = c.feats.subs[n]
+		if p := c.feats.parents[n]; p != nil {
+			own := *p // the step may add what it learns
+			parent = &own
+		}
+	}
+	if sub != nil && !slices.Contains(labels, d.Labels.Trigger) {
+		labels = append(labels, d.Labels.Trigger) // the parent's stands for all
+	}
+	v := View{Parent: parent, Sub: sub, Now: c.now(), Issue: IssueView{Number: n, State: state, Labels: labels, Title: issue.Title, Body: issue.Body,
 		HTMLURL: issue.HTMLURL, UpdatedAt: parseISO(issue.UpdatedAt)}, Statuses: map[string]StatusView{}, Agents: map[string]AgentSummary{}, Commits: []Commit{},
 		Definition: d, DefinitionOK: c.definitionOK, AutoClasses: append([]string{}, c.cfg.AutoClasses...), AgentCount: len(agents)}
 	pr, err := c.pullOf(n)
@@ -40,7 +54,15 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 			prLabels = append(prLabels, l.Name)
 		}
 		v.PR = &PRView{Number: pr.Number, State: pr.State, MergeSHA: pr.MergeSHA, Merged: pr.MergedAt != nil && *pr.MergedAt != "", Draft: pr.Draft,
-			Head: head, Base: pr.Base.Ref, Labels: prLabels, NodeID: pr.NodeID, HTMLURL: pr.HTMLURL, Title: pr.Title}
+			Head: head, Base: pr.Base.Ref, Labels: prLabels, NodeID: pr.NodeID, HTMLURL: pr.HTMLURL, Title: pr.Title,
+			FeatureHead: writepath.FeatureHead(pr.Body)}
+		if v.Parent != nil && !v.Parent.Final {
+			return v, fmt.Errorf("pull request #%d appeared while the sub-issues were read", pr.Number)
+		}
+		if v.PR.FeatureHead != "" && v.Parent == nil {
+			// The setting was switched off after the feature branch got its pull request.
+			v.Parent = &ParentView{Final: true, Floor: policy.Normal}
+		}
 		for _, user := range pr.RequestedReviewers {
 			v.PR.RequestedReviewers = append(v.PR.RequestedReviewers, user.Login)
 		}
@@ -48,7 +70,7 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 			if v.Commits, err = listInto[Commit](c, fmt.Sprintf("/repos/%s/pulls/%d/commits", c.cfg.Repo, pr.Number)); err != nil {
 				return v, err
 			}
-			v.Round = prRound(v.Commits)
+			v.Round = prRound(ownCommits(v.Commits, v.PR.FeatureHead))
 			if v.Statuses, err = c.headStatuses(head); err != nil {
 				return v, err
 			}
@@ -63,6 +85,7 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 		}
 		v.Reply, v.ReplyAt = personReply(comments, c.logins["author"])
 	}
+	_, v.FeatureAgent = c.hasAgent(agents, "")
 	var author map[string]any
 	for _, agent := range agents {
 		w, _ := c.where(agent)
@@ -99,6 +122,13 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 				return v, err
 			}
 		}
+	}
+	if v.final() && v.PR.State == "open" && v.route() == nil {
+		cmp, err := c.compare(v.PR.Base, head)
+		if err != nil {
+			return v, err
+		}
+		v.Parent.Behind = cmp.BehindBy > 0
 	}
 	return v, nil
 }
@@ -188,6 +218,16 @@ func (c *Controller) setRouteByRules(v View) error {
 func (c *Controller) finish(v View, s Step) error {
 	issue, pr, d := v.Issue, v.PR, v.Definition
 	n, head, decision, route := issue.Number, pr.Head, s.Decision, s.Route
+	if v.Sub.into(pr) && decision.Route == merge.RouteAutomatic {
+		c.mergeMu.Lock()
+		defer c.mergeMu.Unlock()
+		if ok, err := c.stillCurrent(pr); err != nil {
+			return err
+		} else if !ok {
+			c.logf(fmt.Sprintf("%s#%d: #%d or %s moved on since it was read: decided again on the next pass", c.cfg.Repo, n, pr.Number, pr.Base))
+			return nil
+		}
+	}
 	marker := fmt.Sprintf("<!-- kfactory:proof %s -->", head)
 	// Only a bundle of the controller's counts: it starts with the marker (see handOff).
 	own, err := c.ownComments(pr.Number)
@@ -270,7 +310,11 @@ func (c *Controller) finish(v View, s Step) error {
 // squashCommit is the message of a merge the controller makes: the pull request's title and number,
 // and the issue. Without a message GitHub would quote the branch's commits, trailers included.
 func squashCommit(v View) merge.Commit {
-	return merge.Commit{Title: fmt.Sprintf("%s (#%d)", v.PR.Title, v.PR.Number), Body: fmt.Sprintf("Issue: #%d", v.Issue.Number)}
+	body := fmt.Sprintf("Issue: #%d", v.Issue.Number)
+	if v.Sub.into(v.PR) {
+		body += fmt.Sprintf("\nPart of: #%d", v.Sub.Parent)
+	}
+	return merge.Commit{Title: fmt.Sprintf("%s (#%d)", v.PR.Title, v.PR.Number), Body: body}
 }
 
 // logDecision records the planned action, before its side effects. Keep
@@ -316,6 +360,28 @@ func (c *Controller) execute(v View, s Step, agents []map[string]any) error {
 	}
 	c.logDecision(v, s, line)
 	switch s.Action {
+	case actionCloseSub:
+		if err := c.closeSub(v); err != nil {
+			return err
+		}
+		for _, agent := range agents {
+			if err := c.collect(agent, s.Reason); err != nil {
+				return err
+			}
+		}
+	case actionCreateBranch:
+		return c.createFeatureBranch(v)
+	case actionOpenFinal:
+		return c.openFinal(v)
+	case actionNoteSubs:
+		return c.noteSubs(v)
+	case actionHandOff:
+		label := d.Labels.NeedsHuman
+		if err := c.handOff(v, s.Reason, fmt.Sprintf("No sub-issue starts until then. To go on, a person changes the sub-issues or "+
+			"their dependencies and removes the `%s` label: the factory then reads them again.", label)); err != nil {
+			return err
+		}
+		return c.addLabels(n, []string{label})
 	case actionCleanup:
 		for _, agent := range agents {
 			if err := c.collect(agent, s.Reason); err != nil {
@@ -341,22 +407,22 @@ func (c *Controller) execute(v View, s Step, agents []map[string]any) error {
 			}
 		}
 		return c.queueTurn(s.Role, "gate", n, agents, d, nil, s.TurnFor, 0,
-			map[string]any{aIssueHash: issueHash(v.Issue.Title, v.Issue.Body)})
+			v.notes(map[string]any{aIssueHash: issueHash(v.Issue.Title, v.Issue.Body)}), v.checkout())
 	case actionAuthorTurn:
 		if d.Stages.Gate == nil {
 			if err := c.postCriteria(v); err != nil {
 				return err
 			}
 		}
-		return c.queueTurn(d.Stages.Author, "author", n, agents, d, v.PR, s.TurnFor, s.Round, nil)
+		return c.queueTurn(d.Stages.Author, "author", n, agents, d, v.PR, s.TurnFor, s.Round, v.notes(nil), v.checkout())
 	case actionStartRouter:
-		_, err := c.createAgent(s.Role, "router", n, d, v.PR, "", 0, nil)
+		_, err := c.createAgent(s.Role, "router", n, d, v.PR, "", 0, v.notes(nil), "")
 		return err
 	case actionSetRoute:
 		return c.setRouteByRules(v)
 	case actionStartReviewers:
 		for _, role := range s.Roles {
-			if _, err := c.createAgent(role, "reviewer", n, d, v.PR, "", 0, nil); err != nil {
+			if _, err := c.createAgent(role, "reviewer", n, d, v.PR, "", 0, v.notes(nil), ""); err != nil {
 				return err
 			}
 		}
@@ -407,8 +473,17 @@ func (c *Controller) reconcileIssue(issue ghIssue, agents []map[string]any, d *D
 			s = waitAt("decide", "MergeabilityPending", "waiting for GitHub to calculate mergeability")
 			s.Until = c.now() + 10
 		} else if !*current.Mergeable {
-			v.MergeInputs.ConflictBase = current.Base.SHA
-			s = nextStep(v)
+			if v.MergeInputs != nil {
+				v.MergeInputs.ConflictBase = current.Base.SHA
+			} else {
+				v.Parent.ConflictBase = current.Base.SHA
+			}
+			if s = nextStep(v); s.Action == actionGather { // a person takes it: the round limit
+				if v.MergeInputs, err = c.gather(v); err != nil {
+					return v, s, err
+				}
+				s = nextStep(v)
+			}
 		}
 	}
 	return v, s, c.execute(v, s, agents)
@@ -468,6 +543,12 @@ func (c *Controller) reconcile() error {
 	}
 
 	c.runs = c.startRuns()
+	c.feats = nil
+	if c.featuresOn(d) {
+		var failed bool
+		c.feats, failed = c.readFeatures(issues, byIssue, d)
+		busy = busy || failed
+	}
 
 	// Agents of issues that left the list: closed (confirmed) means cleanup
 	for _, n := range order {
@@ -479,9 +560,22 @@ func (c *Controller) reconcile() error {
 			if err := c.github("GET", fmt.Sprintf("/repos/%s/issues/%d", c.cfg.Repo, n), nil, "", &issue); err != nil {
 				return err
 			}
+			why := ""
 			if issue.State == "closed" {
+				why = "issue closed"
+			} else if p := c.featureParent(byIssue[n]); p != 0 {
+				// A sub-issue goes with its parent: that one closed ends the work on it too.
+				var parent ghIssue
+				if err := c.github("GET", fmt.Sprintf("/repos/%s/issues/%d", c.cfg.Repo, p), nil, "", &parent); err != nil {
+					return err
+				}
+				if parent.State == "closed" {
+					why = fmt.Sprintf("parent issue #%d closed", p)
+				}
+			}
+			if why != "" {
 				for _, agent := range byIssue[n] {
-					if err := c.collect(agent, "issue closed"); err != nil {
+					if err := c.collect(agent, why); err != nil {
 						return err
 					}
 				}
