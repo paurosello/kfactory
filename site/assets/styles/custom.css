@@ -176,6 +176,8 @@ code, pre, kbd {font-family: var(--kf-mono)}
   pre {border-radius: 10px; font-size: 15px}
   @media screen {
     pre {background: var(--kf-code); color: #f4f4eb}
+    /* The block is dark in both themes, and the light theme's punctuation is not readable on it. */
+    pre .p {color: inherit}
   }
   .language-text .line {white-space: pre-wrap; display: block}
   table {display: block; max-width: 100%; overflow-wrap: normal; background: var(--kf-surface); font-size: 15px}
