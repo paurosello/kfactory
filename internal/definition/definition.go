@@ -8,8 +8,9 @@
 //
 // The files (docs/CONTRACT.md section 13), each complete on its own:
 //
-//	.kfactory/factory.yaml        version, labels, checks, limits, stages, tooling
+//	.kfactory/factory.yaml        version, labels, checks, limits, stages, tooling, features
 //	.kfactory/policy.yaml         the route policy (optional; policy.Load fills defaults)
+//	.kfactory/issue-spec.md       what an issue must and must not contain (optional Markdown)
 //	.kfactory/roles/<role>.yaml   one file for each role a stage names
 //
 // The starter definition (starter/, embedded) is the set of files kfactory init copies into a
@@ -68,15 +69,16 @@ var (
 	shaRE       = regexp.MustCompile(`^[0-9A-Za-z._-]{1,64}$`)
 	sourceKinds = []string{SourceRepository}
 
-	factoryKeys = []string{"version", "labels", "checks", "limits", "stages", "tooling"}
+	factoryKeys = []string{"version", "labels", "checks", "limits", "stages", "tooling", "features"}
 	labelKeys   = []string{"trigger", "needsInfo", "ready", "needsHuman"}
 	checkKeys   = []string{"required"}
 	limitKeys   = []string{"rounds", "checksTimeoutSeconds", "replyWaitSeconds"}
 	roleKeys    = []string{"kind", "description", "model", "security", "prompt"}
-	topKeys     = []string{"version", "source", "labels", "checks", "limits", "stages", "roles", "policy", "tooling"}
-	// tooling is optional in definition.json: a definition without it leaves the key out.
-	optionalTopKeys = []string{"tooling"}
+	topKeys     = []string{"version", "source", "labels", "checks", "limits", "stages", "roles", "policy", "tooling", "issueSpec", "features"}
+	// These are optional in definition.json: a definition without one leaves the key out.
+	optionalTopKeys = []string{"tooling", "issueSpec", "features"}
 	toolingKeys     = []string{"images"}
+	featureKeys     = []string{"parallel"}
 	// ToolingHarnesses are the kagent runtimes a tooling image can be built on.
 	ToolingHarnesses = []string{"claude", "codex", "kagent"}
 	// A tooling image is pinned by digest: kagent accepts only that for a Harness's workload.image.
@@ -98,7 +100,14 @@ const (
 	defaultChecksTimeout = 1800
 	maxReplyWait         = 3600
 	defaultReplyWait     = 60
+	minParallel          = 1
+	maxParallel          = 5
+	// MaxIssueSpecBytes is the size limit of the issue spec.
+	MaxIssueSpecBytes = 16 * 1024
 )
+
+// IssueSpecPath is the optional issue spec, plain Markdown.
+const IssueSpecPath = Path + "/issue-spec.md"
 
 var defaultLabels = map[string]string{"trigger": "kfactory", "needsInfo": "kfactory:needs-info",
 	"ready": "kfactory:ready", "needsHuman": "kfactory:needs-human"}
@@ -117,6 +126,18 @@ type Definition struct {
 	Policy  policy.Policy   `json:"policy"`
 	// Tooling is the project's tooling images, nil when factory.yaml has no tooling.
 	Tooling *Tooling `json:"tooling,omitempty"`
+	// IssueSpec is the text of .kfactory/issue-spec.md, "" when the repository has none: what an
+	// issue must and must not contain. The gate applies it.
+	IssueSpec string `json:"issueSpec,omitempty"`
+	// Features asks for feature branches, nil when factory.yaml has no features. The install must
+	// allow them too (features.enabled).
+	Features *Features `json:"features,omitempty"`
+}
+
+// Features is how the sub-issues of a labelled parent are built, each merged into the parent's
+// branch.
+type Features struct {
+	Parallel int `json:"parallel"` // sub-issues being built at once
 }
 
 // Source says where the definition came from. Sha is set by the caller ("" is JSON null).
@@ -586,7 +607,7 @@ func factory(raw any, file string) (*Definition, error) {
 	return d, nil
 }
 
-// settings reads labels, checks, limits and tooling, shared by factory.yaml and definition.json.
+// settings reads labels, checks, limits, tooling and features, shared by factory.yaml and definition.json.
 func (d *Definition) settings(m map[string]any, file string) (err error) {
 	if d.Labels, err = labels(get(m, "labels", map[string]any{}), file); err != nil {
 		return err
@@ -598,9 +619,40 @@ func (d *Definition) settings(m map[string]any, file string) (err error) {
 		return err
 	}
 	if t, ok := m["tooling"]; ok {
-		d.Tooling, err = tooling(t, file)
+		if d.Tooling, err = tooling(t, file); err != nil {
+			return err
+		}
+	}
+	if f, ok := m["features"]; ok {
+		d.Features, err = features(f, file)
 	}
 	return err
+}
+
+func features(raw any, file string) (*Features, error) {
+	m, err := mapping(raw, file, "features")
+	if err != nil {
+		return nil, err
+	}
+	if err := keys(m, featureKeys, file, "in features"); err != nil {
+		return nil, err
+	}
+	n, err := intRange(get(m, "parallel", minParallel), minParallel, maxParallel, file, "features.parallel")
+	if err != nil {
+		return nil, err
+	}
+	return &Features{Parallel: n}, nil
+}
+
+// issueSpec checks the text of the issue spec. A file with only white space is no issue spec.
+func issueSpec(text, file string) (string, error) {
+	if len(text) > MaxIssueSpecBytes {
+		return "", errf(file, "must be at most %d KiB", MaxIssueSpecBytes/1024)
+	}
+	if !utf8.ValidString(text) || strings.ContainsRune(text, 0) {
+		return "", errf(file, "must be UTF-8 text")
+	}
+	return strings.TrimSpace(text), nil
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -668,7 +720,7 @@ func role(raw any, file, prefix, stage, expected string) (Role, error) {
 func InputFields() map[string][]string {
 	fields := map[string][]string{
 		"factory.yaml": factoryKeys, "role file": roleKeys, "checks": checkKeys, "labels": labelKeys,
-		"limits": limitKeys, "tooling": toolingKeys, "tooling.images": ToolingHarnesses,
+		"limits": limitKeys, "tooling": toolingKeys, "tooling.images": ToolingHarnesses, "features": featureKeys,
 	}
 	fields["policy"], fields["policy.low"] = policy.InputFields()
 	for k, v := range fields {
@@ -721,6 +773,14 @@ func build(factoryText string, read ReadFunc) (*Definition, error) {
 		return nil, &Error{Msg: shown + "policy.yaml: " + strings.TrimPrefix(err.Error(), "policy: ")}
 	}
 	d.Policy = *p
+	if text, found, err = read(IssueSpecPath); err != nil {
+		return nil, err
+	}
+	if found {
+		if d.IssueSpec, err = issueSpec(text, IssueSpecPath); err != nil {
+			return nil, err
+		}
+	}
 	return d, nil
 }
 
@@ -747,7 +807,7 @@ var starterFS embed.FS
 
 // StarterFiles gives the starter definition that kfactory init copies into a repository: the
 // text of each file, keyed by its path under the repository root (".kfactory/factory.yaml",
-// ".kfactory/policy.yaml", ".kfactory/roles/<role>.yaml"). The repository owns the files once
+// ".kfactory/policy.yaml", ".kfactory/issue-spec.md", ".kfactory/roles/<role>.yaml"). The repository owns the files once
 // they are written; kfactory never reads the starter for a repository after that.
 func StarterFiles() (map[string]string, error) {
 	files := map[string]string{}
@@ -862,8 +922,10 @@ func Loads(text string) (*Definition, error) {
 	for _, k := range []string{"version", "labels", "checks", "limits"} {
 		fm[k] = raw[k]
 	}
-	if v, ok := raw["tooling"]; ok {
-		fm["tooling"] = v
+	for _, k := range []string{"tooling", "features"} {
+		if v, ok := raw[k]; ok {
+			fm[k] = v
+		}
 	}
 	d, err := factory(fm, file)
 	if err != nil {
@@ -904,5 +966,14 @@ func Loads(text string) (*Definition, error) {
 		return nil, errf(file, "%s", err.Error()) // policy's messages start with "policy: "
 	}
 	d.Policy = *p
+	if v, ok := raw["issueSpec"]; ok {
+		text, isText := v.(string)
+		if !isText {
+			return nil, errf(file, "issueSpec must be text")
+		}
+		if d.IssueSpec, err = issueSpec(text, file+": issueSpec"); err != nil {
+			return nil, err
+		}
+	}
 	return d, nil
 }

@@ -33,6 +33,12 @@ type Def struct {
 	Policy json.RawMessage    `json:"policy"`
 	// Tooling is the project's tooling images by runtime (claude, codex, kagent), nil without any.
 	Tooling *DefTooling `json:"tooling,omitempty"`
+	// IssueSpec is the repository's issue spec, "" without one.
+	IssueSpec string `json:"issueSpec,omitempty"`
+	// Features asks for feature branches, nil without the key.
+	Features *struct {
+		Parallel int `json:"parallel"`
+	} `json:"features,omitempty"`
 
 	rules rulesDef // the rule package's value
 }

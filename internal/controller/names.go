@@ -34,6 +34,9 @@ const (
 	aTurnFor    = "kfactory.dev/turn-for"
 	aTurnQueued = "kfactory.dev/turn-queued"
 	aDefinition = "kfactory.dev/definition"
+	aIssueHash  = "kfactory.dev/issue-hash" // gate: the title and body its last turn was queued for
+	aBase       = "kfactory.dev/base"       // a sub-issue's Agents: the feature branch, kfactory/issue-<parent>
+	aFeature    = "kfactory.dev/feature"    // "true" on the Agents of a parent whose sub-issues are built
 )
 
 // Per-Agent phases.
