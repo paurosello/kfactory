@@ -297,6 +297,49 @@ func runToEnd(h *harness, n int) {
 	h.pollUntil(func() bool { return h.world.items[n].State == "closed" || h.world.gateOn(n) }, 15)
 }
 
+// Every class merges by itself once listed, except a change to the factory's own definition.
+func TestEveryClassAutomatic(t *testing.T) {
+	file := func(name, previous string) map[string]any {
+		f := map[string]any{"filename": name, "status": "modified", "additions": 1, "deletions": 1}
+		if previous != "" {
+			f["status"], f["previous_filename"] = "renamed", previous
+		}
+		return f
+	}
+	many := make([]map[string]any, maxPRFiles)
+	for i := range many {
+		many[i] = file(fmt.Sprintf("src/f%d.py", i), "")
+	}
+	for _, tc := range []struct {
+		name, class string
+		auto        []string
+		files       []map[string]any
+		want        string
+	}{
+		{"normal listed", "normal", []string{"normal"}, []map[string]any{file("src/a.py", "")}, "automatic"},
+		{"sensitive listed", "sensitive", []string{"sensitive"}, []map[string]any{file("src/auth.py", "")}, "automatic"},
+		{"sensitive not listed", "sensitive", []string{"low", "normal"}, []map[string]any{file("src/auth.py", "")}, "automatic (shadow)"},
+		{"definition", "sensitive", []string{"sensitive"}, []map[string]any{file("src/a.py", ""), file(".kfactory/policy.yaml", "")}, "human"},
+		{"definition moved away", "sensitive", []string{"sensitive"}, []map[string]any{file("old.yaml", ".kfactory/policy.yaml")}, "human"},
+		{"files cut short", "normal", []string{"normal"}, many, "human"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, tc.auto...)
+			w := h.world
+			w.route, w.files = "class="+tc.class, tc.files
+			n := w.newIssue("Change it", "", "")
+			runToEnd(h, n)
+			pr := w.prForIssue(n)
+			if got, want := w.latest(pr.Head.SHA)[cDecision].Description, "ready: "+tc.class+", "+tc.want; got != want {
+				t.Errorf("%q, want %q", got, want)
+			}
+			if merged := len(w.merges) == 1; merged != (tc.want == "automatic") {
+				t.Errorf("merges: %v", w.merges)
+			}
+		})
+	}
+}
+
 func TestSecurityPatch(t *testing.T) {
 	t.Run("ordinary pass without evidence keeps its class and goes to a person", func(t *testing.T) {
 		h := newHarness(t, "security-patch", "low")

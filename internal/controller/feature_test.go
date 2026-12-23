@@ -231,7 +231,7 @@ func featureEndToEnd(t *testing.T, workers int) {
 		}
 	}
 	// the router said low; B was normal, so a person merges
-	if got := w.latest(final.Head.SHA)[cDecision].Description; got != "ready: normal, human" {
+	if got := w.latest(final.Head.SHA)[cDecision].Description; got != "ready: normal, automatic (shadow)" {
 		t.Error(got)
 	}
 	if !strings.Contains(w.bundle(final.Number), "Raised from low") {
@@ -539,9 +539,9 @@ func TestFeatureFinalClass(t *testing.T) {
 		want       string
 	}{
 		{"low", "low", false, "ready: low, automatic"},
-		{"low", "low", true, "ready: normal, human"},
-		{"sensitive", "low", false, "ready: sensitive, human"},
-		{"normal", "sensitive", false, "ready: sensitive, human"},
+		{"low", "low", true, "ready: normal, automatic (shadow)"},
+		{"sensitive", "low", false, "ready: sensitive, automatic (shadow)"},
+		{"normal", "sensitive", false, "ready: sensitive, automatic (shadow)"},
 		{"low", "security-patch", false, "ready: security-patch, human"}, // no attestation
 	} {
 		w, parent := run(t, tc.sub, tc.final, tc.unreadable, "low")
@@ -789,7 +789,7 @@ func TestFeatureSwitchedOff(t *testing.T) {
 	h.pollUntil(func() bool { return w.prForIssue(parent) != nil }, 15)
 	h.cfg.FeaturesEnabled = false
 	h.pollUntil(func() bool { return w.gateOn(parent) }, 15)
-	if got := w.latest(w.prForIssue(parent).Head.SHA)[cDecision].Description; got != "ready: normal, human" {
+	if got := w.latest(w.prForIssue(parent).Head.SHA)[cDecision].Description; got != "ready: normal, automatic (shadow)" {
 		t.Error(got)
 	}
 }
@@ -799,7 +799,7 @@ func TestFeatureSubIssueIntoTheDefaultBranch(t *testing.T) {
 	v := readyView(routedDef(t), merged(green, map[string]StatusView{cRoute: st("success", "class=normal"),
 		"kfactory/acceptance-tester": st("success", ""), "kfactory/security": st("success", "")}), withInputs(inputs))
 	v.Sub = &SubView{Parent: 9, Base: "kfactory/issue-9"}
-	if s := check(t, v, "finish"); s.Decision.Route != "human" {
+	if s := check(t, v, "finish"); s.Decision.Route != "automatic (shadow)" {
 		t.Errorf("%+v", s.Decision)
 	}
 	if v.notes(nil)[aBase] != nil {
@@ -1021,7 +1021,7 @@ func TestFeaturePullOpenedByHand(t *testing.T) {
 	for _, mode := range []string{"linked", "features off", "unlinked", "text changed", "sub-issue added", "nothing merged", "linked elsewhere",
 		"with the marker", "with the marker, opener unknown"} {
 		t.Run(mode, func(t *testing.T) {
-			h := featureOn(t, 1, "low")
+			h := featureOn(t, 1, "low", "normal", "sensitive")
 			w := h.world
 			parent := w.newIssue("P", "", "")
 			a := w.newSub(parent, "A")
@@ -1112,7 +1112,7 @@ func TestFeatureClassOutlivesTheLinks(t *testing.T) {
 				w.nextNumber++
 			}
 			h.pollUntil(func() bool { return w.gateOn(parent) }, 15)
-			if got := w.latest(w.prForIssue(parent).Head.SHA)[cDecision].Description; got != "ready: sensitive, human" {
+			if got := w.latest(w.prForIssue(parent).Head.SHA)[cDecision].Description; got != "ready: sensitive, automatic (shadow)" {
 				t.Error(got)
 			}
 		})

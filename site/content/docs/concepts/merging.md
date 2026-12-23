@@ -19,13 +19,13 @@ the `review` stage answered `pass`.
 
 The route is **automatic** only when *all* of these hold:
 
-- the class is `low` or `security-patch`;
 - the head is ready;
 - the definition has at least one reviewer with `security: true`, and no security finding was
   left;
 - the branch is not behind its base;
 - the round limit was not exceeded;
 - for `security-patch`, the [security patch check](../routing#the-security-patch-check) holds;
+- it does not change `.kfactory/`, and GitHub could list all its files (it lists at most 3000);
 - the class is listed in the install's `merge.autoClasses`.
 
 If everything but the last holds, the route is **automatic (shadow)**: a person merges, and the
@@ -38,11 +38,18 @@ Off by default: `merge.autoClasses: []`. To switch a class on, list it and upgra
 ```sh
 helm upgrade kfactory chart/kfactory -n kfactory -f ../my-values.yaml \
   --set 'merge.autoClasses={security-patch}'
-# later, both:  --set 'merge.autoClasses={security-patch,low}'
+# every class:  --set 'merge.autoClasses={low,security-patch,normal,sensitive}'
 ```
 
-The chart refuses any other class. A repository cannot switch the automatic route on: it lives
-in the install only.
+Any [class](../routing#classes) can be listed, each on its own: listing one does not switch on the
+others. A person still merges every change to `.kfactory/`, whatever is listed. A repository cannot
+switch the automatic route on: it lives in the install only.
+
+> [!WARNING]
+> Listing `normal` or `sensitive` lets the factory merge features, and changes to permissions, secrets or
+> dependencies, into the default branch with no person looking at them. `protected_paths` and
+> `sensitive_paths` only make a change `sensitive`, so with `sensitive` listed they no longer bring in a
+> person.
 
 On the automatic route the merger App approves the pull request and merges it, passing the
 head SHA so GitHub refuses if the head moved. The merge is a squash, titled with the pull

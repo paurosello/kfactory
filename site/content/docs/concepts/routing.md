@@ -18,8 +18,8 @@ must be. The route is published as the commit status `kfactory/route` with a des
 | `normal` | 1 | Features, interfaces and other behavior changes |
 | `sensitive` | 2 | Changes to trust, permissions, secrets, build integrity or other dependencies |
 
-Only `low` and `security-patch` can [merge automatically](../merging), and only when
-the operator enables them.
+Any class can [merge automatically](../merging) once the operator enables it. None is enabled by
+default, and a change to `.kfactory/` always goes to a person.
 
 ## How a diff is classified
 

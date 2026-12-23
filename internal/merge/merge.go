@@ -31,9 +31,6 @@ import (
 	"github.com/paurosello/kfactory/internal/policy"
 )
 
-// AutomaticClasses are the classes that may merge without a person.
-var AutomaticClasses = []string{policy.Low, policy.SecurityPatch}
-
 // The routes Decide gives.
 const (
 	RouteHuman     = "human"
@@ -63,6 +60,8 @@ type View struct {
 	Behind            bool
 	SecurityPatch     *policy.SecurityCheck // nil when the check did not run
 	SecurityFindings  int
+	// PersonOnly is why a person merges this head whatever its class, "" when nothing asks for one.
+	PersonOnly string
 }
 
 // Decision is the route of a head.
@@ -83,17 +82,16 @@ func orMissing(s string) string {
 //
 // ready: every required context is success and every verdict is pass. When it is false the first
 // reason is the first thing missing (what the kfactory/decision status says).
-// automatic: ready, class low or security-patch, at least one security reviewer, not behind, no
-// security finding, Rounds <= MaxRounds, and for security-patch the check OK. A head that
-// qualifies but whose class is not in autoClasses gets "automatic (shadow)": a person merges it.
+// automatic: ready, at least one security reviewer, not behind, no security finding, Rounds <=
+// MaxRounds, PersonOnly empty, and for security-patch the check OK. This holds for every class. A
+// head that qualifies but whose class is not in autoClasses gets "automatic (shadow)": a person
+// merges it.
 func Decide(view View, autoClasses []string) Decision {
 	cls := view.Class
-	missing, common := conditions(view)
-	var blocks []string
-	if cls != "" && !slices.Contains(AutomaticClasses, cls) {
-		blocks = append(blocks, fmt.Sprintf("class %s is merged by a person", cls))
+	missing, blocks := conditions(view)
+	if view.PersonOnly != "" {
+		blocks = append(blocks, view.PersonOnly)
 	}
-	blocks = append(blocks, common...)
 	if cls == policy.SecurityPatch {
 		check := view.SecurityPatch
 		switch {
@@ -131,7 +129,7 @@ func Decide(view View, autoClasses []string) Decision {
 // merge there without a person, whatever the install's automatic classes: the feature branch's own
 // pull request goes through Decide, at the highest class merged into it. The other conditions are
 // Decide's: ready, at least one security reviewer, not behind, no security finding, and Rounds <=
-// MaxRounds. The security patch check does not apply. There is no shadow route.
+// MaxRounds. PersonOnly and the security patch check do not apply. There is no shadow route.
 func DecideFeature(view View) Decision {
 	missing, blocks := conditions(view)
 	ready := len(missing) == 0

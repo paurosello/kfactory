@@ -95,6 +95,25 @@ func policyFiles(files []ghFile) []policy.File {
 	return out
 }
 
+// maxPRFiles is how many files of a pull request GitHub lists at most.
+const maxPRFiles = 3000
+
+// personOnly is why a person merges a pull request with these files whatever its class, or "": the
+// factory never merges a change to its own definition, nor one whose files it cannot all see.
+func personOnly(files []ghFile) string {
+	for _, f := range policyFiles(files) {
+		for _, p := range []string{f.Path, f.PreviousPath} {
+			if policy.MatchPath(policy.AlwaysProtected, p) {
+				return fmt.Sprintf("a person merges changes to the factory's definition (%s)", p)
+			}
+		}
+	}
+	if len(files) >= maxPRFiles {
+		return fmt.Sprintf("GitHub lists at most %d files: a person checks the rest", maxPRFiles)
+	}
+	return ""
+}
+
 // classify is policy.classify with the definition's policy.
 func classify(d *Def, files []ghFile) (policy.Classification, error) {
 	if d.rules == nil {

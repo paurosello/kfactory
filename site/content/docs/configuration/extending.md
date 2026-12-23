@@ -167,7 +167,7 @@ kfactory validate --hints
 kfactory config resolve
 ```
 
-`.kfactory/**` is always a protected path, so a person merges this change. The controller reads
+A person merges this change: the factory never merges one to `.kfactory/**`. The controller reads
 the definition from the default branch, so the reviewer runs from the next pull request head
 after the merge.
 
@@ -197,5 +197,5 @@ issues in another repository.
 | A check that something was done (docs, changelog, migration notes, licence headers) | A reviewer, and a criterion from the spec gate |
 | The author to follow a convention | A line in the author's prompt, ideally pointing at a file such as `AGENTS.md` |
 | A question asked before work starts | A line in the spec gate's prompt |
-| Certain paths always seen by a person | `protected_paths` or `sensitive_paths` in [the route policy](../policy) |
+| Certain paths always seen by a person | `protected_paths` or `sensitive_paths` in [the route policy](../policy), with `sensitive` left out of the install's `merge.autoClasses` |
 | Tools the agents need to build or test | A [tooling image](../tooling) |
