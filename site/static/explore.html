@@ -238,11 +238,12 @@ function drawing(viewBox){
   const [e,f]=pt(x,y,z)
   s+=`<path d="${d}" transform="matrix(${.93*scale} ${.46*scale} 0 ${scale} ${e} ${f})" style="fill:${fill};stroke:${line}" stroke-width="${width/scale}"/>`
  }
+ function flat(fill,...points){s+='<g style="stroke:none">';poly(fill,...points);s+='</g>'}
  function thin(draw){s+='<g stroke-width=".8">';draw();s+='</g>'}
- return {box,poly,dot,decal,thin,svg:()=>s+'</svg>',ink,white,gray,shade,orange,dark}
+ return {box,poly,flat,dot,decal,thin,svg:()=>s+'</svg>',ink,white,gray,shade,orange,dark}
 }
 function factory(){
- const {box,poly,dot,decal,thin,svg,ink,white,gray,shade,orange,dark}=drawing('-262 -160 492 344')
+ const {box,poly,flat,dot,decal,thin,svg,ink,white,gray,shade,orange,dark}=drawing('-262 -160 492 344')
  // Purple is kept for the two logos, so that they stand out.
  const purple='#942de7',side='#90938d'
  function belt(x,w){
@@ -258,6 +259,14 @@ function factory(){
   thin(()=>poly('#fffef6',[a,y,c],[b,y,c],[b,front,c],[b,front,c-h*.35],[a,front,c-h*.35],[a,front,c]))
  }
  const parcel=x=>carton(x,56,23,22,22,18)
+ // An issue comes in as a written sheet with a folded corner; the boxes that leave are the result.
+ function sheet(x){
+  const y=51,w=28,d=33,z=24,fold=8,a=x+w,b=y+d
+  poly('#fffef6',[x,y,z],[a-fold,y,z],[a,y+fold,z],[a,b,z],[x,b,z])
+  poly('#c5c6bc',[a-fold,y,z],[a,y+fold,z],[a-fold,y+fold,z])
+  // A title and the text below it.
+  for(const [top,length,deep,fill] of [[5,12,4,orange],[13,20,2,'#73776e'],[18,20,2,'#73776e'],[23,20,2,'#73776e'],[28,12,2,'#73776e']])flat(fill,[x+4,y+top,z],[x+4+length,y+top,z],[x+4+length,y+top+deep,z],[x+4,y+top+deep,z])
+ }
  // A kagent agent at work: the kagent mark is its head.
  function worker(x,y,carries){
   box(x+3,y+3,7,5,6,9,ink,ink,ink)
@@ -296,7 +305,7 @@ function factory(){
  box(west-4,back-4,-3,174-west,yard+14-back,4,gray,ink,ink)
  box(west-4,back-4,1,174-west,yard+14-back,6,white,gray,shade)
  thin(()=>{fenceX(back,west,167);fenceY(west,back+11,43)})
- belt(-112,123);parcel(-102);parcel(-64);parcel(-26)
+ belt(-112,123);sheet(-105);sheet(-67);sheet(-29)
  box(2,0,7,130,105,64)
  for(let x of [19,54]){
   box(x,7,71,22,22,12,gray)
@@ -334,11 +343,6 @@ function factory(){
  worker(98,166,true)
  thin(()=>fenceX(yard,west,-6))
  // agentgateway is the gate: the way in and out of the fenced yard.
- // Its door stands open into the yard.
- thin(()=>{
-  for(const z of [12,20])box(-1,yard-36,z,2,34,2,white,white,gray)
-  for(let i=0;i<4;i++)box(-2,yard-36+i*9,9,4,4,18,white,white,gray)
- })
  box(-11,yard-3,7,8,8,56,ink,ink,ink)
  box(39,yard-3,7,8,8,56,ink,ink,ink)
  box(-16,yard-4,58,68,10,38,white,'#fffef6',gray)
