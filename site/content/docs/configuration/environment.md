@@ -39,7 +39,7 @@ used when a variable is unset.
 | `KFACTORY_READY_TIMEOUT_SECONDS` | `controller.readyTimeoutSeconds` | Agent Ready time limit. Default `360`. |
 | `KFACTORY_MAX_ATTEMPTS` | `controller.maxAttempts` | Sessions per turn. Default `3`. |
 | `KFACTORY_RETRY_BACKOFF_SECONDS` | `controller.retryBackoffSeconds` | First retry delay; doubles per attempt. Default `60`. |
-| `KFACTORY_AUTO_CLASSES` | `merge.autoClasses` | Comma-separated classes merged automatically. Empty by default. |
+| `KFACTORY_AUTO_CLASSES` | `merge.autoClasses` | Comma-separated classes merged automatically: `low`, `security-patch`, `normal`, `sensitive`. Empty by default. |
 | `KFACTORY_FEATURES_ENABLED` | `features.enabled` | `true` lets a repository that sets `features.parallel` run sub-issues on a feature branch. Only `true` and `false` are accepted. Default `false`. |
 | `KFACTORY_HARNESS_NAME` | `existingHarness` | Harness for new Agents. Default `kfactory`. |
 | `KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME` | `acceptanceTesterHarness` | Harness for the `acceptance-tester` reviewer only. Empty inherits. |

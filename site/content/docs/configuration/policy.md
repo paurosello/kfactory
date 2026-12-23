@@ -33,8 +33,8 @@ low:
 
 | Key | Effect |
 | --- | --- |
-| `protected_paths` | Any change here makes the class `sensitive`. `.kfactory/**` is always added. These are also the paths the author is told are protected. |
-| `sensitive_paths` | Any change here makes the class `sensitive`. |
+| `protected_paths` | Any change here makes the class `sensitive`, as for `sensitive_paths`. `.kfactory/**` is always added, and only a person merges a change there. These are also the paths the author is told are protected. |
+| `sensitive_paths` | Any change here makes the class `sensitive`. A person merges it unless the operator lists `sensitive` in [`merge.autoClasses`](../../concepts/merging#the-automatic-route). |
 | `dependency_manifests` | One of these modified alone makes a `security-patch` candidate; with anything else, `sensitive`. A `go.mod` and the `go.sum` next to it, both listed and both modified, count as one. The [security patch check](../../concepts/routing#the-security-patch-check) works across ecosystems without this list. |
 | `low.max_files` | Most files a `low` diff may touch. |
 | `low.max_lines` | Most lines (additions plus deletions) a `low` diff may change. |

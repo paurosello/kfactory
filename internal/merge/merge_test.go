@@ -38,11 +38,23 @@ func TestLowNotListedIsShadow(t *testing.T) {
 	}
 }
 
-func TestNormalAndSensitiveAreHuman(t *testing.T) {
+func TestNormalAndSensitiveFollowTheSwitch(t *testing.T) {
 	for _, cls := range []string{"normal", "sensitive"} {
-		d := Decide(view(func(v *View) { v.Class = cls }), []string{cls, "low", "security-patch"})
-		if d.Route != "human" || !d.Ready || !slices.Contains(d.Reasons, "class "+cls+" is merged by a person") {
-			t.Errorf("%s: %+v", cls, d)
+		v := view(func(v *View) { v.Class = cls })
+		if d := Decide(v, []string{cls}); d.Route != "automatic" || !d.Ready {
+			t.Errorf("%s listed: %+v", cls, d)
+		}
+		if d := Decide(v, []string{"low", "security-patch"}); d.Route != "automatic (shadow)" || !d.Ready {
+			t.Errorf("%s not listed: %+v", cls, d)
+		}
+	}
+}
+
+func TestPersonOnlyIsHuman(t *testing.T) {
+	for _, auto := range [][]string{nil, policy.Classes} {
+		d := Decide(view(func(v *View) { v.Class, v.PersonOnly = "sensitive", "why" }), auto)
+		if d.Route != "human" || !d.Ready || !slices.Contains(d.Reasons, "why") {
+			t.Errorf("%v: %+v", auto, d)
 		}
 	}
 }
@@ -177,8 +189,9 @@ func TestReasonTexts(t *testing.T) {
 			[]string{"security-patch"}, RouteAutomatic, []string{
 				"class security-patch, every required check success, every review pass, up to date, no security finding, round 1 of 3",
 				"the security patch check passed", "bumps lib 1.2.3 to 1.2.4"}},
-		{"human class", view(func(v *View) { v.Class = "normal" }), []string{"low"}, RouteHuman,
-			[]string{"class normal is merged by a person"}},
+		{"class not listed", view(func(v *View) { v.Class = "normal" }), []string{"low"}, RouteShadow, []string{
+			"class normal, every required check success, every review pass, up to date, no security finding, round 1 of 3",
+			"class normal is not switched on for automatic merges"}},
 		{"behind", view(func(v *View) { v.Behind = true }), []string{"low"}, RouteHuman,
 			[]string{"the branch is behind its base"}},
 		{"security patch failing", view(func(v *View) {
@@ -240,7 +253,7 @@ func TestExhaustive(t *testing.T) {
 										}
 										d := Decide(v, auto)
 										ready := ci == "success" && tester == "pass" && sec == "pass" && cls != ""
-										qualifies := ready && (cls == "low" || cls == "security-patch") && !behind && findings == 0 &&
+										qualifies := ready && !behind && findings == 0 &&
 											rounds <= 3 && (cls != "security-patch" || (sp != nil && sp.OK))
 										want := "human"
 										if qualifies {

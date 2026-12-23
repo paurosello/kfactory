@@ -539,16 +539,16 @@ func TestAutoClassesDefaultEmpty(t *testing.T) {
 }
 
 func TestAutoClassesSwitch(t *testing.T) {
-	out, stderr, ok := helmTemplate(t, "-f", valuesFile, "--set", "merge.autoClasses={security-patch,low}")
+	out, stderr, ok := helmTemplate(t, "-f", valuesFile, "--set", "merge.autoClasses={security-patch,low,normal,sensitive}")
 	if !ok {
 		t.Fatal(stderr)
 	}
-	contains(t, out, `{name: KFACTORY_AUTO_CLASSES, value: "security-patch,low"}`, "rendered")
-	_, stderr, ok = helmTemplate(t, "-f", valuesFile, "--set", "merge.autoClasses={normal}")
+	contains(t, out, `{name: KFACTORY_AUTO_CLASSES, value: "security-patch,low,normal,sensitive"}`, "rendered")
+	_, stderr, ok = helmTemplate(t, "-f", valuesFile, "--set", "merge.autoClasses={urgent}")
 	if ok {
-		t.Fatal("normal accepted as an automatic class")
+		t.Fatal("an unknown class accepted as an automatic class")
 	}
-	contains(t, stderr, "only low and security-patch", "helm template")
+	contains(t, stderr, "use low, security-patch, normal or sensitive", "helm template")
 }
 
 // feature branches

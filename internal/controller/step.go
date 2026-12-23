@@ -99,6 +99,7 @@ type MergeInputs struct {
 	MergeabilityPending bool
 	SecurityPatch       *policy.SecurityCheck
 	SecurityFindings    int
+	PersonOnly          string // why a person merges whatever the class, or ""
 	Reviews             []RoleReview
 }
 
@@ -613,7 +614,7 @@ func finish(v View, rnd int, route *Route, verdicts merge.Verdicts, handoff stri
 	mview := merge.View{Class: route.Class, Head: v.PR.Head, Statuses: states, Required: d.Checks.Required,
 		Verdicts: verdicts, SecurityReviewers: d.securityReviewers(),
 		Rounds: rnd, MaxRounds: d.Limits.Rounds, Behind: inputs.Behind, SecurityPatch: inputs.SecurityPatch,
-		SecurityFindings: inputs.SecurityFindings}
+		SecurityFindings: inputs.SecurityFindings, PersonOnly: inputs.PersonOnly}
 	auto := v.AutoClasses
 	decide := func(m merge.View) merge.Decision {
 		decision := merge.Decide(m, auto)

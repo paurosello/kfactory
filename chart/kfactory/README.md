@@ -513,11 +513,16 @@ class on, list it and upgrade:
 
 ```sh
 helm upgrade kfactory ./kfactory -n kfactory -f my-values.yaml --set 'merge.autoClasses={security-patch}'
-# later, both:  --set 'merge.autoClasses={security-patch,low}'
+# every class:  --set 'merge.autoClasses={low,security-patch,normal,sensitive}'
 ```
 
-Only `low` and `security-patch` can merge automatically; the chart refuses anything else. Even
-when a class is listed, the controller merges only when every reviewer of the definition's
+Any of `low`, `security-patch`, `normal` and `sensitive` can be listed, each on its own: listing one
+does not switch on the others. Listing `normal` or `sensitive` lets the factory merge features, and
+changes to permissions, secrets or dependencies, into the default branch with no person looking at
+them. `protected_paths` and `sensitive_paths` only make a change `sensitive`, so with `sensitive`
+listed they no longer bring in a person. A person still merges every change to `.kfactory/`, whatever is listed.
+
+Even when a class is listed, the controller merges only when every reviewer of the definition's
 `review` stage answered `pass`, at least one of them is a security reviewer (`security: true` in
 its role file) and none of those left a finding, every required context is success on the current
 head, the branch is not behind, the round limit was not passed, and for `security-patch` the reviewers agree

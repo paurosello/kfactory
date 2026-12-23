@@ -202,7 +202,7 @@ jwtAuthentication:
 {{- if not .Values.substrate.snapshotLocation }}{{ fail "substrate.snapshotLocation is required, for example s3://<bucket>/kfactory" }}{{ end }}
 {{- end }}
 {{- range (.Values.merge.autoClasses | default list) }}
-{{- if not (has . (list "low" "security-patch")) }}{{ fail (printf "merge.autoClasses: %q cannot merge automatically; only low and security-patch can" .) }}{{ end }}
+{{- if not (has . (list "low" "security-patch" "normal" "sensitive")) }}{{ fail (printf "merge.autoClasses: %q is not a class; use low, security-patch, normal or sensitive" .) }}{{ end }}
 {{- end }}
 {{- if not (kindIs "bool" .Values.features.enabled) }}{{ fail "features.enabled must be a boolean" }}{{ end }}
 {{- if not (and (kindIs "bool" .Values.runs.enabled) (kindIs "bool" .Values.runs.includeTitles)) }}{{ fail "runs.enabled and runs.includeTitles must be booleans" }}{{ end }}

@@ -113,8 +113,9 @@ dropped by accident.
 
 ### How a diff is classified
 
-Protected or sensitive matches always require a person. The loader always protects
-`.kfactory/**`. Explicit manifest rules reserve isolated modifications for security
+Protected or sensitive matches are always `sensitive`: a person merges them unless the operator
+lists `sensitive` in `merge.autoClasses`. The loader always protects `.kfactory/**`, and only a
+person merges a change there. Explicit manifest rules reserve isolated modifications for security
 patch review and make mixed changes sensitive. Otherwise, small diffs start at low,
 large or empty diffs at normal, and so does a diff that adds a line silencing a linter or
 scanner finding (`nosec`, `nolint`, `eslint-disable` and the like). The router inspects
