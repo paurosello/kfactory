@@ -11,24 +11,25 @@ To turn ideas into issues for a factory, install the
 [kfactory Studio plugin](../plugins/kfactory-studio/README.md) instead.
 
 The [standalone guide](../ONBOARD.md) also works without the CLI. For repeated use,
-install the skill below.
+install the skills below.
 
-One skill an agent can follow to put a repository under the factory. It is a folder with a
-`SKILL.md` (when to use it, and the workflow) and the reference it reads.
+Two skills an agent can follow to put a repository under the factory. Each is a folder with a
+`SKILL.md` (when to use it, and the workflow) and any reference it reads.
 
 | Skill | What it does |
 |---|---|
 | [kfactory-definition](kfactory-definition/SKILL.md) | Writes the starter `.kfactory/` files with `kfactory init`, edits them to fit the repository (`factory.yaml`, `policy.yaml`, `roles/*.yaml`) and checks them with the factory's own loader (`kfactory validate --hints REPO_ROOT`). |
+| [kfactory-setup](kfactory-setup/SKILL.md) | Starts `kfactory setup`, the local page where a person creates the GitHub Apps, and helps with the step they are on. |
 
-To make it available to an agent, copy or link the folder into the place its harness reads
+To make one available to an agent, copy or link its folder into the place its harness reads
 skills from (for Claude Code, `.claude/skills/` in a project or in the home directory). The
-skill needs the `kfactory` binary on the path (`go build -o kfactory .` in a kfactory checkout).
+skills need the `kfactory` binary on the path (`go build -o kfactory .` in a kfactory checkout).
 
 Platform AgentTemplate bindings are [installation settings](../chart/kfactory/README.md#platform-managed-agents);
 they apply on top of any repository's definition.
 
-The GitHub Apps are not covered by a skill: a person creates and installs them by hand, as
-the prerequisites in [the chart README](../chart/kfactory/README.md) describe.
+The skills never handle App keys: a person creates the GitHub Apps on the page that `kfactory setup`
+opens, or by hand as the prerequisites in [the chart README](../chart/kfactory/README.md) describe.
 
 A repository without `.kfactory/factory.yaml` is not run by the factory. Begin with
 `kfactory init` and `kfactory doctor --local`. `init` writes the starter definition once; from

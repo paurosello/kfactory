@@ -278,7 +278,8 @@ the proof bundle names it.
    `credentialProvider.namespacePolicies`, so sessions may use the model key and the read token.
 4. **A snapshot location** the Substrate install can write to.
 5. **Three GitHub Apps**, and preferably the optional gate App, each installed on every repository in `github.repositories`
-   (repository permissions, plus Metadata read):
+   (repository permissions, plus Metadata read). `kfactory setup --repo OWNER/REPO` creates them and
+   their Secrets from a local page ([reference](../../docs/cli.md#setup)); by hand:
 
    | App | Permissions | Used for |
    |---|---|---|

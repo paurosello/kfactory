@@ -69,6 +69,17 @@ Configure the stack as follows:
 
 ## GitHub Apps
 
+The quickest way is `kfactory setup`, once the namespace exists:
+
+```sh
+kubectl create namespace kfactory
+kfactory setup --repo example-org/orders
+```
+
+It opens a page on your computer that creates the four Apps below with the right permissions, stores
+their keys as Secrets in the cluster and shows what is left to do. See the
+[CLI reference](../../reference/cli#setup). To do it by hand instead, follow the rest of this section.
+
 Create three GitHub Apps, and preferably the fourth for the gate, and install each on every watched
 repository. Each needs Metadata: read plus
 the repository permissions below.
@@ -123,6 +134,8 @@ Compare the required checks with your actual CI job names, confirm any mandatory
 merge the configuration into the default branch.
 
 ## Secrets
+
+If you used `kfactory setup`, the namespace and the App keys exist already. Create only the model key.
 
 ```sh
 kubectl create namespace kfactory

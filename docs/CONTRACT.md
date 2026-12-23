@@ -22,6 +22,8 @@ Everything two parts of kfactory must agree on.
   or `--cluster` for installation checks. Only `--apply` creates missing labels. The
   preview and `init` use the same starter definition.
 - [CLI onboarding](ONBOARDING.md) covers init, doctor, plan and onboard.
+- `kfactory setup` creates the App key Secrets with the annotations `kfactory.dev/github-app-id`
+  and `kfactory.dev/github-app-slug`. It never replaces an existing Secret.
   If detected jobs exceed the required-check limit, `init` and `onboard` warn and keep the
   starter's required checks. Each repeated `plan --files` argument describes an independent change
   evaluated against the same loaded policy. The [agent report](cli.md#read-only-agent-report)
@@ -108,7 +110,7 @@ internal/validate/                   the check of a repository's .kfactory/ file
 internal/configcmd/                  kfactory config resolve [root]
 internal/blueprint/                  kfactory blueprint: review planned issues locally and send them through gh
 internal/dependency/                 dependency cycles in blueprints and feature plans
-internal/onboard/                    kfactory init, doctor, plan and onboard
+internal/onboard/                    kfactory setup, init, doctor, plan and onboard
 internal/catalog/                    the llms.txt index reader; generate/ writes sources_gen.go
 internal/runs/                       shared KFactoryRun API and paged reads
 internal/web/                        read-only browser dashboard (kfactory web)
