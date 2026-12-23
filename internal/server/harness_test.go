@@ -28,12 +28,13 @@ import (
 const (
 	authorToken = "ghs_AUTHORtokenDoNotLeak1111"
 	reviewToken = "ghs_REVIEWtokenDoNotLeak2222"
+	gateToken   = "ghs_GATEtokenDoNotLeak3333"
 	testIssue   = 7
 	testPR      = 12
 	branch      = fg.Branch
 )
 
-var secrets = []string{authorToken, reviewToken, "jwt-raw"}
+var secrets = []string{authorToken, reviewToken, gateToken, "jwt-raw"}
 
 var sid = map[string]string{"spec-gate": "s-spec", "author": "s-author", "router": "s-route", "acceptance-tester": "s-tester",
 	"security": "s-sec", "perf": "s-perf"}
@@ -198,7 +199,7 @@ func newHarness(t *testing.T) *harness {
 	}}
 	verify := func(raw string) (string, error) { return "actor/kfactory/session-" + strings.Split(raw, ".")[1], nil }
 	github := func(token, method, path string, body any) (int, any, error) {
-		if token != authorToken && token != reviewToken {
+		if token != authorToken && token != reviewToken && token != gateToken {
 			t.Errorf("GitHub called with token %q", token)
 		}
 		// The server holds no rules of its own: it never reads them from the repository.
@@ -251,6 +252,9 @@ func headers(role, route string) http.Header {
 	}
 	if route == "review" || route == "both" {
 		h.Set("X-Github-Review-Token", reviewToken)
+	}
+	if route == "gate" {
+		h.Set("X-Github-Gate-Token", gateToken)
 	}
 	return h
 }

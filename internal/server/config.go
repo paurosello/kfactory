@@ -23,6 +23,7 @@ import (
 //	| KFACTORY_KUBE_API             | no       | https://kubernetes.default.svc      |
 //	| KFACTORY_AGENT_RESYNC_SECONDS | no       | 10                                  |
 //	| KFACTORY_AUTHOR_BOT_LOGIN     | no       | (empty)                             |
+//	| KFACTORY_GATE_BOT_LOGIN       | no       | (empty)                             |
 //	| KFACTORY_REVIEW_BOT_LOGIN     | no       | (empty)                             |
 //	| KFACTORY_GATEWAY_URL          | no       | (empty)                             |
 //	| GITHUB_API                    | no       | https://api.github.com              |
@@ -33,7 +34,8 @@ import (
 // repositories of the install (owner/name, separated by commas or spaces), and Agents naming
 // another are not served. With an https
 // KFACTORY_KUBE_API the service account token and CA are read from the pod. An empty bot login
-// means no criteria (author) or no reviews (reviewer) are ever found. KFACTORY_GATEWAY_URL is
+// means no criteria (author) or no reviews (reviewer) are ever found; an empty gate login means the
+// install has no gate App. KFACTORY_GATEWAY_URL is
 // written into get_task's submit command; empty, the command uses $KFACTORY_GATEWAY from the
 // sandbox's environment.
 type Config struct {
@@ -46,6 +48,7 @@ type Config struct {
 	KubeAPI        string
 	Resync         time.Duration
 	AuthorBotLogin string
+	GateBotLogin   string // the gate's own App; "" when it uses the author App
 	ReviewBotLogin string
 	GatewayURL     string // without a trailing slash
 	GitHubAPI      string
@@ -80,6 +83,7 @@ func ConfigFromEnv(lookup func(string) (string, bool)) (Config, error) {
 		JWKSCA:         opt("KFACTORY_JWKS_CA", "/etc/kfactory/substrate-ca/ca.crt"),
 		KubeAPI:        opt("KFACTORY_KUBE_API", "https://kubernetes.default.svc"),
 		AuthorBotLogin: opt("KFACTORY_AUTHOR_BOT_LOGIN", ""),
+		GateBotLogin:   opt("KFACTORY_GATE_BOT_LOGIN", ""),
 		ReviewBotLogin: opt("KFACTORY_REVIEW_BOT_LOGIN", ""),
 		GatewayURL:     strings.TrimRight(opt("KFACTORY_GATEWAY_URL", ""), "/"),
 		GitHubAPI:      opt("GITHUB_API", "https://api.github.com"),

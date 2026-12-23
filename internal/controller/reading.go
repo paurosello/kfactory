@@ -361,10 +361,18 @@ func (c *Controller) labeler(number int, trigger string) (string, error) {
 // token the controller posts with. Only these can hold one of the controller's markers. Fails
 // when that login is unknown, as a marker that cannot be found again would be posted every pass.
 func (c *Controller) ownComments(number int) ([]ghComment, error) {
-	login := c.logins["author"]
-	if login == "" {
-		return nil, fmt.Errorf("the author App's login is unknown (GitHub gave no app_slug): " +
-			"the controller cannot tell its own comments")
+	return c.commentsBy(number, "author")
+}
+
+// commentsBy are the comments on an issue or pull request written by these factory Apps. Fails
+// when one's login is unknown.
+func (c *Controller) commentsBy(number int, apps ...string) ([]ghComment, error) {
+	logins := make([]string, len(apps))
+	for i, app := range apps {
+		if logins[i] = c.logins[app]; logins[i] == "" {
+			return nil, fmt.Errorf("the %s App's login is unknown (GitHub gave no app_slug): "+
+				"the controller cannot tell the factory's own comments", app)
+		}
 	}
 	comments, err := listInto[ghComment](c, fmt.Sprintf("/repos/%s/issues/%d/comments", c.cfg.Repo, number))
 	if err != nil {
@@ -372,7 +380,7 @@ func (c *Controller) ownComments(number int) ([]ghComment, error) {
 	}
 	out := []ghComment{}
 	for _, cm := range comments {
-		if cm.User != nil && cm.User.Login == login {
+		if cm.User != nil && slices.Contains(logins, cm.User.Login) {
 			out = append(out, cm)
 		}
 	}

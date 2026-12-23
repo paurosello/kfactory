@@ -123,7 +123,8 @@ controller:
 - `reviewer/<role>` wins over `reviewer`. Other keys match by kind, even if the repository
   renames a role. Unbound kinds stay inline.
 - The template supplies the prompt, description, model and tools. Bind `kfactory-author` for
-  gate and author, and `kfactory-review` for router and reviewer. Keep the role's tool
+  gate and author, and `kfactory-review` for router and reviewer. With a gate App, bind
+  `kfactory-gate` for gate. Keep the role's tool
   instructions, and write the real gateway URL wherever the inline prompt uses
   `${KFACTORY_GATEWAY}`: the controller cannot substitute inside a template.
 - A missing template never falls back to inline. Check with

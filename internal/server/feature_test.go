@@ -53,7 +53,7 @@ func TestIssueSpecReachesTheGateAndItsComments(t *testing.T) {
 		t.Fatal(out)
 	}
 	h.ok("accept", "spec-gate", map[string]any{"summary": "A guide.", "acceptance_criteria": "- guide exists"})
-	want := "## Acceptance criteria\n\n" + gateNote + "\n\n- guide exists\n\n## Summary\n\nA guide.\n\nChecked against the issue spec at 29a8345."
+	want := "## Acceptance criteria\n\n- guide exists\n\n## Summary\n\nA guide.\n\nChecked against the issue spec at 29a8345."
 	if got := lastIssueComment(h, testIssue); got != want {
 		t.Fatalf("%q", got)
 	}
@@ -65,7 +65,7 @@ func TestIssueSpecReachesTheGateAndItsComments(t *testing.T) {
 		t.Fatal(out)
 	}
 	h.ok("ask", "spec-gate", map[string]any{"questions": "Why?"})
-	if got := lastIssueComment(h, testIssue); got != questionsHeading+"\n\n"+gateNote+"\n\nWhy?" {
+	if got := lastIssueComment(h, testIssue); got != questionsHeading+"\n\nWhy?" {
 		t.Fatalf("%q", got)
 	}
 }

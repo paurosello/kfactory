@@ -5,13 +5,14 @@ weight: 30
 
 # MCP tools
 
-The MCP server is the agents' only way to GitHub. It is reached through two gateway routes, each
-adding a different token:
+The MCP server is the agents' only way to GitHub. It is reached through two gateway routes, or
+three with a gate App, each adding a different token:
 
 | Route | Header added | Kinds | RemoteMCPServer |
 | --- | --- | --- | --- |
 | `/author/mcp`, `/author/change`, `/author/submit.sh` | `x-github-author-token` | gate, author | `kfactory-author` |
 | `/review/mcp` | `x-github-review-token` | router, reviewer | `kfactory-review` |
+| `/gate/mcp` (only with a [gate App](../../concepts/credentials#the-github-apps)) | `x-github-gate-token` | gate | `kfactory-gate` |
 
 No tool takes a repository, issue or pull request argument: the server finds them on the
 calling Agent. A tool called by the wrong kind is denied. While the definition ConfigMap is

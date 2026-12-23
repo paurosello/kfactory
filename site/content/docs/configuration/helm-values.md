@@ -31,7 +31,7 @@ The chart refuses to install, with a message naming the value, until these are s
 - `substrate.caBundle`, when the chart is rendered without cluster access, as Argo CD and
   `helm template` do
 
-You also create the Secrets the values name: the three GitHub App private keys and the model
+You also create the Secrets the values name: the GitHub App private keys and the model
 provider's API key. The chart never creates a Secret.
 
 An App ID may be written with or without quotes. The chart refuses one that is not a positive
@@ -41,16 +41,19 @@ whole number in plain digits.
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `github.repositories` | `[]` | The repositories this install works on, each `owner/name`, all of one owner. All three GitHub Apps are installed on each, and the token Secrets cover every one of them. |
+| `github.repositories` | `[]` | The repositories this install works on, each `owner/name`, all of one owner. Every GitHub App is installed on each, and the token Secrets cover every one of them. |
 | `github.apiUrl` | `https://api.github.com` | GitHub REST base URL. GraphQL is `<apiUrl>/graphql`. |
 | `github.apps.author.appId` | `""` | ID of the author App. |
-| `github.apps.author.botLogin` | `""` | The author App's login as it appears on comments, `<app-slug>[bot]`. Only its "Acceptance criteria" comment counts; empty means criteria are never found. |
+| `github.apps.author.botLogin` | `""` | The author App's login as it appears on comments, `<app-slug>[bot]`. Only its "Acceptance criteria" comment, or the gate App's, counts; empty means criteria are never found. |
 | `github.apps.author.keySecret` | `{name: kfactory-author-app-key, key: private-key.pem}` | Existing Secret holding the App's private key (PEM). |
 | `github.apps.reviewer.appId` | `""` | ID of the reviewer App. |
 | `github.apps.reviewer.botLogin` | `""` | The reviewer App's login, `<app-slug>[bot]`. Only its reviews are counted. |
 | `github.apps.reviewer.keySecret` | `{name: kfactory-reviewer-app-key, key: private-key.pem}` | Existing Secret holding the App's private key. |
 | `github.apps.merger.appId` | `""` | ID of the merger App. Its token stays in the controller's memory; no gateway route carries it. |
 | `github.apps.merger.keySecret` | `{name: kfactory-merger-app-key, key: private-key.pem}` | Existing Secret holding the App's private key. |
+| `github.apps.gate.appId` | `""` | ID of the optional gate App, under whose name the spec gate comments on issues. Empty: it comments as the author App. |
+| `github.apps.gate.botLogin` | `""` | The gate App's login, `<app-slug>[bot]`. Required with `github.apps.gate.appId`. |
+| `github.apps.gate.keySecret` | `{name: kfactory-gate-app-key, key: private-key.pem}` | Existing Secret holding the App's private key. |
 
 The permissions each App needs are listed under
 [Install: GitHub Apps](../../getting-started/install#github-apps).

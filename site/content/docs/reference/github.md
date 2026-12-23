@@ -56,16 +56,13 @@ needs exactly one matching review on the head by the reviewer bot.
 
 | Comment | Where | By |
 | --- | --- | --- |
-| **kfactory spec gate: questions** | issue | author App, for the gate |
-| **Acceptance criteria** | issue | author App (the gate, or the controller without a gate) |
+| Questions from the gate | issue | gate App, or the author App without one |
+| **Acceptance criteria** | issue | gate App, or the author App without one; the controller, as the author App, without a gate stage |
 | **kfactory author: no change in round N** and the reason | pull request | author App, on `decline` |
 | **kfactory: with a person** and the reason | pull request, or the issue when there is none | author App, once per hand-off |
 | **kfactory: built from its sub-issues** | parent issue | author App, once, before the feature branch is made |
 | **kfactory: a sub-issue is with a person** and what waits for it | parent issue | author App, once per hand-off |
 | **kfactory proof bundle** | pull request | author App |
-
-GitHub shows the author App's name on all of these, whichever part of kfactory wrote them. Under its
-heading, each comment of the gate says that the gate posted it and not the author agent.
 
 Reviews start with `**kfactory <role> review: pass|changes**`, written by the server as the
 reviewer App. Only comments by the configured bots with the right heading count.

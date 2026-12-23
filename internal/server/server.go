@@ -11,8 +11,10 @@
 //     reviewer) and denies a tool the kind does not own, whatever route the call came in on; an
 //     Agent without a kind is denied everything. The role name (kfactory.dev/role) only names the
 //     reviewer's marker and status context and the profile get_pr reports;
-//   - takes the GitHub token from the header that belongs to the kind (x-github-author-token for
-//     gate and author, x-github-review-token for router and reviewer), never from the other one;
+//   - takes the GitHub token from the header that belongs to the kind (x-github-gate-token for
+//     gate, x-github-author-token for author, x-github-review-token for router and reviewer), never
+//     from another one. Only a gate call without its header takes the author's: an install without
+//     a gate App, or a gate Agent from before it had one;
 //   - takes no repository, issue or pull request argument: all of them come from the Agent;
 //   - takes the base of a sub-issue's change, its parent's branch, from the Agent too;
 //   - caps sizes and counts, refuses text that names the factory's environment (forbidden);
@@ -35,7 +37,7 @@
 // HTTP paths served:
 //
 //	/mcp                   the MCP endpoint (streamable HTTP, stateless, JSON responses). The
-//	                       gateway's /author/mcp and /review/mcp routes must both rewrite to /mcp.
+//	                       gateway's /author/mcp, /review/mcp and /gate/mcp routes must all rewrite to /mcp.
 //	POST /author/change    the write path; Content-Type application/x-tar, optionally base64
 //	                       text; kind author only.
 //	GET /author/submit.sh  the helper the author runs in its sandbox (embedded in the binary). It
@@ -58,10 +60,7 @@ const (
 	ctxRoute         = "kfactory/route"
 	criteriaHeading  = "## Acceptance criteria"
 	questionsHeading = "**kfactory spec gate: questions**"
-	// gateNote follows the heading of both gate comments: GitHub shows them under the author App.
-	// It stays below the heading, which is what the server and the controller read.
-	gateNote   = "_Posted by the kfactory spec gate, not the author agent. Both use the same GitHub App._"
-	maxDecline = 2000
+	maxDecline       = 2000
 
 	maxComments        = 30
 	maxBody            = 20000
@@ -84,10 +83,10 @@ const (
 // forbidden are strings that only exist inside the factory's environment; text that contains one
 // is not posted.
 var forbidden = []string{"svc.cluster.local", "kagent-credential-injected", "kfactory-gw", "x-github-token",
-	"x-github-author-token", "x-github-review-token", "/data/workspace", "/data/submit.sh",
+	"x-github-author-token", "x-github-review-token", "x-github-gate-token", "/data/workspace", "/data/submit.sh",
 	"/data/description.md"}
 
-var tokenHeader = map[string]string{"gate": "x-github-author-token", "author": "x-github-author-token",
+var tokenHeader = map[string]string{"gate": "x-github-gate-token", "author": "x-github-author-token",
 	"router": "x-github-review-token", "reviewer": "x-github-review-token"}
 
 var owners = map[string][]string{

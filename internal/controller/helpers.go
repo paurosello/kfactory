@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -83,17 +84,17 @@ const questionsHeading = "**kfactory spec gate: questions**"
 
 // personReply is the id of the newest comment by a person that is newer than the gate's last decision
 // (its questions or the acceptance criteria), or "", and when that comment was made (seconds since
-// the epoch). With the needsInfo label this is the reply to the gate's questions. factory is the
-// login of the author App, which posts both. Its other comments, such as a hand-off, and those of
-// any other bot are no reply and do not hide one. When factory is "" (GitHub gave no app_slug) a
+// the epoch). With the needsInfo label this is the reply to the gate's questions. factory are
+// the logins of the Apps that post both (Config.gateApps). Their other comments, such as a hand-off, and those of
+// any other bot are no reply and do not hide one. When a login is "" (GitHub gave no app_slug) a
 // decision by any bot counts. The server's gateDecision reads the comments the same way.
-func personReply(comments []ghComment, factory string) (string, float64) {
+func personReply(comments []ghComment, factory ...string) (string, float64) {
 	reply, at := "", 0.0
 	for _, c := range comments {
 		switch {
 		case !isApp(c.User):
 			reply, at = strconv.FormatInt(c.ID, 10), parseISO(c.CreatedAt)
-		case (factory == "" || c.User.Login == factory) &&
+		case (slices.Contains(factory, "") || slices.Contains(factory, c.User.Login)) &&
 			(strings.HasPrefix(c.Body, questionsHeading) || strings.HasPrefix(c.Body, criteriaHeading)):
 			reply, at = "", 0
 		}

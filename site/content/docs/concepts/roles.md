@@ -11,7 +11,7 @@ marker.
 
 | Kind | Stage | Tools | Token behind the route |
 | --- | --- | --- | --- |
-| `gate` | `gate` | `get_issue`, `ask`, `accept` | author |
+| `gate` | `gate` | `get_issue`, `ask`, `accept` | gate App, or author without one |
 | `author` | `author` | `get_task`, `get_feedback`, `resolve_base`, `decline`, plus the write path | author |
 | `router` | `route` | `get_pr`, `set_route` | reviewer |
 | `reviewer` | `review` | `get_pr`, `post_review`, and `read_security_source` for a reviewer with `security: true` | reviewer |

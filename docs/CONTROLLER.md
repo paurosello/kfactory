@@ -16,8 +16,8 @@ invalid definition or a failed GitHub read, is logged with its name and does not
 A webhook delivery from any of them starts a full pass of all of them.
 
 Before minting tokens at startup and on refresh, the controller checks each watched repository
-with the author, reviewer and merger Apps. It names each failed check in the log. Only repositories
-that pass all three checks share the five new tokens and receive full passes and ticks. A missing
+with the author, reviewer and merger Apps, and the gate App when the install has one. It names each failed check in the log. Only repositories
+that pass every check share the new tokens and receive full passes and ticks. A missing
 installation on the first repository has the same effect as one on the last.
 
 When some checks fail, the controller retries after five minutes or the configured token refresh
@@ -25,10 +25,10 @@ interval, whichever comes first, even with webhook resync disabled. The poll int
 the retry. If no repository passes, the controller requests no token and retries on the next poll.
 During a failed refresh, previously issued tokens can continue to serve their repositories, except
 where GitHub reported 403, 404 or a suspended installation. GitHub token minting must succeed for
-all five tokens before the controller updates any Secret. Existing Secrets are never deleted.
+every token before the controller updates any Secret. Existing Secrets are never deleted.
 
-The gateway adds the author and review tokens to the sessions' MCP calls, and Substrate uses the
-read token for checkouts. Those three Secrets can reach every repository in the shared scope.
+The gateway adds the author, review and gate tokens to the sessions' MCP calls, and Substrate uses the
+read token for checkouts. Those Secrets can reach every repository in the shared scope.
 The MCP server takes the repository from the session's Agent and serves only listed repositories.
 Watch repositories together only when they may share that reach. Otherwise install once per
 repository.

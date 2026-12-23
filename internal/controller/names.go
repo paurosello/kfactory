@@ -89,6 +89,15 @@ const (
 var mcpServers = map[string]string{"gate": "kfactory-author", "author": "kfactory-author",
 	"router": "kfactory-review", "reviewer": "kfactory-review"}
 
+// mcpServer is the RemoteMCPServer of a kind's inline Agents. The gate has its own, whose route
+// carries the gate App's token, when the install has that App.
+func (c *Config) mcpServer(kind string) string {
+	if _, ok := c.Apps["gate"]; ok && kind == "gate" {
+		return "kfactory-gate"
+	}
+	return mcpServers[kind]
+}
+
 // roleKinds is definition.ROLE_KINDS.
 var roleKinds = map[string]bool{"gate": true, "author": true, "router": true, "reviewer": true}
 

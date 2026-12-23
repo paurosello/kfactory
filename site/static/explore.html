@@ -537,7 +537,7 @@ function ops(){
    'The controller watches GitHub for labelled issues. It asks kagent to start agents, each working in a separate environment on your Kubernetes cluster.',
    [
     ['Prepare the cluster','Start with a disposable repository. Check that kagent, Agent Substrate, the gateway and your chosen models are available.'],
-    ['Connect GitHub','Give the author, reviewer and merger GitHub Apps access to the intended repository. Check for already labelled issues because work can start as soon as the controller connects.'],
+    ['Connect GitHub','Give the author, reviewer and merger GitHub Apps, and the gate App if you use one, access to the intended repository. Check for already labelled issues because work can start as soon as the controller connects.'],
     ['Start small','Use the Helm chart to configure the controller and tool server. Keep human merging on. By default, each repository has one worker, but reviewers can still run together.']
    ]],
   ['access','Manage access','Limit what agents can do','Who can act on GitHub?',
@@ -556,7 +556,7 @@ function ops(){
    ],'kfactory plan --issue 123\nkfactory web']
  ]
  const cases=[
-  ['I labelled an issue, but nothing started.','Check that the issue is open, the label matches the repository settings and the controller watches this repository. Check access for all three GitHub Apps. If the controller hits a temporary error, it waits before trying again, starting at one second and doubling up to five minutes.'],
+  ['I labelled an issue, but nothing started.','Check that the issue is open, the label matches the repository settings and the controller watches this repository. Check access for every GitHub App. If the controller hits a temporary error, it waits before trying again, starting at one second and doubling up to five minutes.'],
   ['The agent asked a question. What should I do?','Reply on the GitHub issue with the missing details. Describe the result you expect and how someone could verify it. The agent reads the conversation again before work starts.'],
   ['A required check never appeared.','Compare the check names in the workflow with the results GitHub reports on the latest commit. Check that the automation runs on draft pull requests. If a required result never arrives, the factory asks a person for help after 30 minutes by default.'],
   ['Why is the author working on the same pull request again?','A failed check or review can send the change back for another attempt. The author updates the same branch and the new version goes through checks and review again. The default limit is three rounds, including the first draft.'],

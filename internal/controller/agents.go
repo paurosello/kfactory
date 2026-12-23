@@ -195,7 +195,7 @@ func (c *Controller) agentTemplate(role, kind string, specRole DefRole) (map[str
 		model = step.ModelConfig
 	}
 	inline := map[string]any{"systemPrompt": prompt, "modelConfig": map[string]any{"name": model},
-		"tools": []any{map[string]any{"mcp": map[string]any{"server": map[string]any{"name": mcpServers[kind]}}}}}
+		"tools": []any{map[string]any{"mcp": map[string]any{"server": map[string]any{"name": c.cfg.mcpServer(kind)}}}}}
 	if specRole.Description != "" {
 		inline["description"] = specRole.Description
 	}

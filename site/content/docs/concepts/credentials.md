@@ -8,23 +8,30 @@ weight: 50
 No agent holds a GitHub credential. Agents reach GitHub only through the MCP server, behind
 agentgateway, and each call is held to the one issue or pull request of the calling agent.
 
-## Three GitHub Apps
+## The GitHub Apps
+
+Every install has an author, a reviewer and a merger App. A fourth, for the gate, is optional.
 
 | App | Token | Held by | Used for |
 | --- | --- | --- | --- |
 | Author | `kfactory-git-read` (contents read) | Substrate, for checkouts | Cloning the repository into sandboxes |
-| Author | `kfactory-author-token` | the gateway, on `/author/*` | Gate and author tools, the write path |
+| Author | `kfactory-author-token` | the gateway, on `/author/*` | Author tools and the write path; the gate's tools without a gate App |
 | Reviewer | `kfactory-review-token` | the gateway, on `/review/*` | Router and reviewer tools: reviews and their statuses |
+| Gate (optional) | `kfactory-gate-token` (issues write) | the gateway, on `/gate/*` | Gate tools: its comments and labels |
 | Merger | in memory only | the controller | `kfactory/decision`, `kfactory/definition`, the approval and the merge |
 
-The controller holds the three App keys and mints installation tokens into Secrets
+The controller holds the App keys and mints installation tokens into Secrets
 every `controller.tokenRefreshSeconds` (tokens live one hour). The Secrets are patched in place
 and never deleted. The merger token never leaves the controller's memory, so no agent can
 reach the merge.
 
 Splitting author and reviewer means an author cannot post a review that counts: the controller
 counts only reviews by the reviewer App's bot (`github.apps.reviewer.botLogin`), and only
-"Acceptance criteria" comments by the author App's bot.
+"Acceptance criteria" comments by the author or gate App's bot.
+
+The gate App makes GitHub show the spec gate's questions, acceptance criteria and labels under the
+gate's own name. Without it they appear under the author App's, as if the author had written them.
+It also gives the gate a token that can do nothing but read and write issues.
 
 ## Session identity
 
@@ -45,7 +52,8 @@ sequenceDiagram
 
 - Each session presents an Actor JWT issued by Agent Substrate (audience `kfactory-mcp`).
 - The gateway verifies it and adds the token header for its route: `x-github-author-token` on
-  `/author/*`, `x-github-review-token` on `/review/*`.
+  `/author/*`, `x-github-review-token` on `/review/*`,
+  `x-github-gate-token` on `/gate/*`.
 - The MCP server verifies the JWT itself and maps its subject to the Agent carrying that
   session id in the label `kfactory.dev/session-id`.
 - It reads the kind and role from the Agent's labels. A tool called by a kind that does not own

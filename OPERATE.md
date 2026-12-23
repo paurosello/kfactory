@@ -45,7 +45,7 @@ For local repository changes only, follow [ONBOARD.md](ONBOARD.md).
 
 - Confirm the full owner/name, the definition on the default branch (a repository without
   `.kfactory/factory.yaml` is not run; its owner writes one with `kfactory init`), required checks, labels,
-  branch protection and access for author, reviewer and merger Apps. Check the
+  branch protection and access for author, reviewer and merger Apps, and the gate App if there is one. Check the
   per-repo webhook if enabled; with [feature branches](chart/kfactory/README.md#feature-branches)
   it also needs the events Sub issues and Issue dependencies, else changes wait for the resync. Report any missing repo setup separately.
 - **Shared Helm release.** Confirm the same owner and permission to share credentials.

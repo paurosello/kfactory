@@ -18,7 +18,7 @@ the factory, or use the Studio to write good issues for people.
 | | Studio | Factory |
 | --- | --- | --- |
 | Runs on | Your computer, in Claude Code or Codex | A Kubernetes cluster |
-| Signs in to GitHub as | You, through `gh` | Three GitHub Apps |
+| Signs in to GitHub as | You, through `gh` | Its own GitHub Apps |
 | Produces | Issues | Pull requests |
 
 - [Install the plugin](install)

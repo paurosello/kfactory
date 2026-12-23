@@ -93,7 +93,7 @@ func (s *Server) ask(h http.Header, a toolArgs) (wp.Obj, error) {
 	}
 	n, label := c.e.Issue, c.d.NeedsInfo
 	comment, err := s.call(c.token, "POST", s.repoPath(c.e.Repo, "/issues/%d/comments", n),
-		wp.Obj{{"body", questionsHeading + "\n\n" + gateNote + "\n\n" + questions + checkedAgainst(c.d)}})
+		wp.Obj{{"body", questionsHeading + "\n\n" + questions + checkedAgainst(c.d)}})
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func (s *Server) accept(h http.Header, a toolArgs) (wp.Obj, error) {
 		return nil, err
 	}
 	n, label := c.e.Issue, c.d.Ready
-	body := fmt.Sprintf("%s\n\n%s\n\n%s\n\n## Summary\n\n%s", criteriaHeading, gateNote, strings.TrimSpace(criteria), strings.TrimSpace(summary)) +
+	body := fmt.Sprintf("%s\n\n%s\n\n## Summary\n\n%s", criteriaHeading, strings.TrimSpace(criteria), strings.TrimSpace(summary)) +
 		checkedAgainst(c.d)
 	comment, err := s.call(c.token, "POST", s.repoPath(c.e.Repo, "/issues/%d/comments", n), wp.Obj{{"body", body}})
 	if err != nil {
@@ -139,7 +139,7 @@ func isApp(user any) bool {
 }
 
 // gateDecision is the gate's newest decision comment (questions or acceptance criteria) by the
-// author App's bot when no comment by a person is newer, or nil. The controller starts a gate
+// author or gate App's bot when no comment by a person is newer, or nil. The controller starts a gate
 // turn for the issue, then for a person's comment newer than the gate's last decision or an
 // edit of the issue, so a decision with no person's comment after it was made in this turn or an earlier one.
 // Any other comment of an App, the author App's own hand-offs included, changes nothing. Without the author App's login, a decision comment by
@@ -161,7 +161,7 @@ func (s *Server) gateDecision(comments []any, editedAt time.Time) any {
 		body := wp.Str(wp.Get(cm, "body"))
 		gate := strings.HasPrefix(body, criteriaHeading) || strings.HasPrefix(body, questionsHeading)
 		switch login := wp.Str(wp.Get(user, "login")); {
-		case gate && (s.cfg.AuthorBotLogin == "" || login == s.cfg.AuthorBotLogin):
+		case gate && (s.cfg.AuthorBotLogin == "" || s.postsCriteria(login)):
 			decision = cm
 		}
 	}

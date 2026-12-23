@@ -72,6 +72,9 @@ spec:
             - {name: KFACTORY_KUBE_API, value: {{ .Values.kubeApi | quote }}}
             - {name: KFACTORY_AGENT_RESYNC_SECONDS, value: {{ include "kfactory.plain" .Values.mcpServer.agentResyncSeconds | quote }}}
             - {name: KFACTORY_AUTHOR_BOT_LOGIN, value: {{ .Values.github.apps.author.botLogin | quote }}}
+            {{- with .Values.github.apps.gate.botLogin }}
+            - {name: KFACTORY_GATE_BOT_LOGIN, value: {{ . | quote }}}
+            {{- end }}
             - {name: KFACTORY_REVIEW_BOT_LOGIN, value: {{ .Values.github.apps.reviewer.botLogin | quote }}}
             # Written into get_task's submit command, as the sandbox reaches the gateway.
             - {name: KFACTORY_GATEWAY_URL, value: {{ include "kfactory.sandboxGatewayUrl" . | quote }}}

@@ -454,6 +454,38 @@ func TestRoutesMatchServerPaths(t *testing.T) {
 	}
 }
 
+// github.apps.gate: the gate's own App gets a key, a token Secret, a route and a tool binding.
+func TestGateApp(t *testing.T) {
+	const id, login = "github.apps.gate.appId=100004", "github.apps.gate.botLogin=example-gate[bot]"
+	out, stderr, ok := helmTemplate(t, "-f", valuesFile, "--set", id+","+login)
+	if !ok {
+		t.Fatal(stderr)
+	}
+	docs := documents(out)
+	ctl, srv := find(t, docs, "Deployment", "kfactory-controller"), find(t, docs, "Deployment", "kfactory-mcp-server")
+	wantEnv(t, ctl, "KFACTORY_GATE_APP_ID", "100004")
+	wantEnv(t, ctl, "KFACTORY_GATE_APP_KEY", "/etc/kfactory/gate/private-key.pem")
+	contains(t, ctl, "mountPath: /etc/kfactory/gate, readOnly: true", "controller")
+	contains(t, ctl, "secretName: kfactory-gate-app-key", "controller")
+	wantEnv(t, srv, "KFACTORY_GATE_BOT_LOGIN", "example-gate[bot]")
+	contains(t, find(t, docs, "Role", "kfactory-controller"), "kfactory-review-token, kfactory-gate-token]", "controller Role")
+	contains(t, find(t, docs, "RemoteMCPServer", "kfactory-gate"), "/gate/mcp\n", "gate tools")
+	contains(t, find(t, docs, "HTTPRoute", "kfactory-gate"), "value: /gate/mcp}}]", "gate route")
+	contains(t, find(t, docs, "AgentgatewayPolicy", "kfactory-gate-tools"), `mcp.tool.name in ["get_issue", "ask", "accept"]`, "gate tools")
+	p := find(t, docs, "AgentgatewayPolicy", "kfactory-gate-route")
+	contains(t, p, "secretRef: {name: kfactory-gate-token, key: token}", "gate route")
+	contains(t, p, "location: {header: {name: x-github-gate-token}}", "gate route")
+
+	plain, _ := rendered(t)
+	notContains(t, plain, "name: kfactory-gate", "an install without a gate App")
+	for set, want := range map[string]string{id: "github.apps.gate.botLogin is required", login: "github.apps.gate.botLogin needs",
+		"github.apps.gate.appId=x," + login: "github.apps.gate.appId must be a positive whole number"} {
+		if _, stderr, ok := helmTemplate(t, "-f", valuesFile, "--set", set); ok || !strings.Contains(stderr, want) {
+			t.Errorf("%s: %s", set, stderr)
+		}
+	}
+}
+
 // RBAC
 
 type rule struct{ apiGroups, resources, resourceNames, verbs string }

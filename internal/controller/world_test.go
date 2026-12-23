@@ -35,8 +35,8 @@ const repoName = "o/r"
 const now0 = 1_900_000_000.0
 const cve = "CVE-2099-1234"
 
-var appOfInstallation = map[int64]string{11: "author", 12: "reviewer", 13: "merger"}
-var installationOfApp = map[string]int64{"author": 11, "reviewer": 12, "merger": 13}
+var appOfInstallation = map[int64]string{11: "author", 12: "reviewer", 13: "merger", 14: "gate"}
+var installationOfApp = map[string]int64{"author": 11, "reviewer": 12, "merger": 13, "gate": 14}
 
 func shaOf(text string) string {
 	sum := sha1.Sum([]byte(text))
@@ -214,6 +214,7 @@ type world struct {
 	findings      int
 	patchLine     string
 	authorScript  map[int][]string
+	gateLogin     string // who the gate comments as
 	declineReason func(number int, head string) string
 	files         []map[string]any
 	act           func(agent, text string)
@@ -238,7 +239,7 @@ func newWorld(t *testing.T, c *clock) *world {
 		nextNumber: 1, nextID: 1000,
 		sessions: map[string]string{}, tasks: map[string]*fTask{}, sessionRequests: map[string]string{},
 		specScript: []string{"accept"}, route: "class=low",
-		ci: map[int]map[string]string{}, verdicts: map[[2]string]string{}, authorScript: map[int][]string{},
+		ci: map[int]map[string]string{}, verdicts: map[[2]string]string{}, authorScript: map[int][]string{}, gateLogin: "kfactory-author[bot]",
 		subs: map[int][]int{}, blockedBy: map[int][]int{}, elsewhere: map[int]string{}, branchLog: map[string][]string{}, routes: map[int]string{},
 	}
 	main := shaOf("main-0")
@@ -464,10 +465,10 @@ func (w *world) defaultAct(agentName, text string) {
 		}
 		switch what {
 		case "ask":
-			w.comment(n, questionsHeading+"\n\nWhich language should the greeting be in?", "kfactory-author[bot]", true)
+			w.comment(n, questionsHeading+"\n\nWhich language should the greeting be in?", w.gateLogin, true)
 			w.addLabel(n, "kfactory:needs-info")
 		case "accept":
-			w.comment(n, criteriaHeading+"\n\n- it greets", "kfactory-author[bot]", true)
+			w.comment(n, criteriaHeading+"\n\n- it greets", w.gateLogin, true)
 			w.addLabel(n, "kfactory:ready")
 		}
 		// "nothing": the turn ends with no effect

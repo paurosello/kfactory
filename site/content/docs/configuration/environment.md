@@ -26,6 +26,8 @@ used when a variable is unset.
 | `KFACTORY_REVIEWER_APP_KEY` | (mounted `keySecret`) | Path to the reviewer App's private key. Default `/etc/kfactory/reviewer/private-key.pem`. |
 | `KFACTORY_MERGER_APP_ID` | `github.apps.merger.appId` | Merger App ID. |
 | `KFACTORY_MERGER_APP_KEY` | (mounted `keySecret`) | Path to the merger App's private key. Default `/etc/kfactory/merger/private-key.pem`. |
+| `KFACTORY_GATE_APP_ID` | `github.apps.gate.appId` | Gate App ID. Empty (default): the gate uses the author App. |
+| `KFACTORY_GATE_APP_KEY` | (mounted `keySecret`) | Path to the gate App's private key. Default `/etc/kfactory/gate/private-key.pem`. |
 | `KFACTORY_GITHUB_API` | `github.apiUrl` | GitHub REST base URL; GraphQL is `<this>/graphql`. Default `https://api.github.com`. |
 | `KFACTORY_KUBE_API` | `kubeApi` | Kubernetes API URL. Default `https://kubernetes.default.svc`. |
 | `KFACTORY_KAGENT_URL` | `kagent.url` | kagent controller URL. |
@@ -51,7 +53,7 @@ used when a variable is unset.
 | `KFACTORY_TOOLING_IMAGES` | `tooling.allowedImages` | Comma-separated image repository prefixes that a definition's `tooling.images` may use. Empty (default): tooling is ignored. |
 | `KFACTORY_GATEWAY_URL` | `gateway.url` | Replaces `${KFACTORY_GATEWAY}` in role prompts. Empty by default: no replacement. |
 
-`KFACTORY_REPOS`, `KFACTORY_REVIEW_BOT_LOGIN`, the three `KFACTORY_*_APP_ID` and
+`KFACTORY_REPOS`, `KFACTORY_REVIEW_BOT_LOGIN`, the author, reviewer and merger `KFACTORY_*_APP_ID` and
 `KFACTORY_KAGENT_URL` are required; the controller refuses to start without them.
 
 ## `kfactory mcp-server`
@@ -66,7 +68,8 @@ used when a variable is unset.
 | `KFACTORY_JWKS_CA` | (Substrate CA bundle) | CA certificate for the JWKS endpoint. Default `/etc/kfactory/substrate-ca/ca.crt`. |
 | `KFACTORY_KUBE_API` | `kubeApi` | Kubernetes API URL. Default `https://kubernetes.default.svc`. |
 | `KFACTORY_AGENT_RESYNC_SECONDS` | `mcpServer.agentResyncSeconds` | Agent list interval. Default `10`. |
-| `KFACTORY_AUTHOR_BOT_LOGIN` | `github.apps.author.botLogin` | Only this bot's "Acceptance criteria" comment counts. Empty (default): none is found. |
+| `KFACTORY_AUTHOR_BOT_LOGIN` | `github.apps.author.botLogin` | Only this bot's "Acceptance criteria" comment, or the gate App's, counts. Empty (default): none is found. |
+| `KFACTORY_GATE_BOT_LOGIN` | `github.apps.gate.botLogin` | The gate App's bot. Empty (default): the install has no gate App. |
 | `KFACTORY_REVIEW_BOT_LOGIN` | `github.apps.reviewer.botLogin` | Only this bot's reviews count. Empty (default): none is found. |
 | `KFACTORY_GATEWAY_URL` | `gateway.url` | Written into the author's submit command. Empty (default): the command uses `$KFACTORY_GATEWAY` from the sandbox. |
 | `GITHUB_API` | `github.apiUrl` | GitHub REST base URL. Default `https://api.github.com`. |

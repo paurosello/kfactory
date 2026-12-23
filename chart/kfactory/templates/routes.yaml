@@ -1,4 +1,4 @@
-# Two routes on kfactory-gw onto the one MCP server, one per
+# Two routes on kfactory-gw, three with the gate's own GitHub App, onto the one MCP server, one per
 # GitHub token. The gateway verifies the session's Actor JWT (audience mcpServer.audience) and adds
 # the route's token header on the way to the server; the server verifies the JWT again and uses
 # only the header that belongs to the caller's kind of role.
@@ -6,8 +6,11 @@
 #   /author/mcp                          MCP, header x-github-author-token (kinds gate, author)
 #   /author/change, /author/submit.sh    plain HTTP, same header and policy, no rewrite
 #   /review/mcp                          MCP, header x-github-review-token (kinds router, reviewer)
+#   /gate/mcp                            MCP, header x-github-gate-token (kind gate), only with
+#                                        github.apps.gate. /author/mcp keeps the gate's tools for
+#                                        installs without it and for gate Agents made before it.
 #
-# The server serves MCP at /mcp only. Both MCP routes reach it through an
+# The server serves MCP at /mcp only. The MCP routes reach it through an
 # AgentgatewayBackend of type mcp whose target path is /mcp;
 # no URLRewrite filter is needed. /author/change and /author/submit.sh
 # go to the Service under the same paths, which the MCP server serves as they are.
@@ -21,6 +24,11 @@
             "tools" (list "get_issue" "ask" "accept" "get_task" "get_feedback" "resolve_base" "decline"))
       (dict "name" "review" "header" "x-github-review-token" "secret" "kfactory-review-token"
             "tools" (list "get_pr" "set_route" "post_review" "read_security_source")) }}
+{{- if .Values.github.apps.gate.appId }}
+{{- $routes = append $routes
+      (dict "name" "gate" "header" "x-github-gate-token" "secret" "kfactory-gate-token"
+            "tools" (list "get_issue" "ask" "accept")) }}
+{{- end }}
 {{- range $r := $routes }}
 ---
 apiVersion: agentgateway.dev/v1alpha1

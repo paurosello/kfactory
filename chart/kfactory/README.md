@@ -18,13 +18,13 @@ Agent Substrate OSS `v1.1.0-alpha2`, agentgateway OSS, the `claude` harness, API
 
 | Object | Purpose |
 |---|---|
-| Deployment `kfactory-controller` (1 replica) | Reads each repository's definition, polls the labelled issues of every repository in `github.repositories`, creates the Agents of each issue from the definition's role files (gate and author for the whole issue, router and reviewers per pull request head), moves each issue on by at most one step per poll, writes the proof bundle, sets `kfactory/decision` and runs the merge step. Mints the GitHub tokens into the three token Secrets and publishes each repository's definition in the ConfigMap `kfactory-definition`, under the key `<owner>.<name>.json`. Runs `kfactory controller`. |
+| Deployment `kfactory-controller` (1 replica) | Reads each repository's definition, polls the labelled issues of every repository in `github.repositories`, creates the Agents of each issue from the definition's role files (gate and author for the whole issue, router and reviewers per pull request head), moves each issue on by at most one step per poll, writes the proof bundle, sets `kfactory/decision` and runs the merge step. Mints the GitHub tokens into the token Secrets and publishes each repository's definition in the ConfigMap `kfactory-definition`, under the key `<owner>.<name>.json`. Runs `kfactory controller`. |
 | Service `kfactory-controller-webhook` (only with `controller.webhook.enabled`) | Where GitHub's webhook deliveries reach the controller, so a change on GitHub starts a pass at once instead of at the next poll. ClusterIP; the chart does not expose it. See [Webhook instead of polling](#webhook-instead-of-polling). |
 | CRD `kfactoryruns.kfactory.dev` | Cluster-wide API for namespaced [run history](#run-history). |
 | Deployment `kfactory-web` (only with `web.enabled`) | Read-only dashboard with a dedicated ServiceAccount, Role, RoleBinding and NetworkPolicy. See [Dashboard](#dashboard). |
 | Deployment `kfactory-mcp-server` (2 replicas) and Service | The agents' tools and the author's write path (`POST /author/change`, `GET /author/submit.sh`). It verifies each session's Actor JWT itself and finds the session's issue, pull request, role and kind on the Agent labelled with the session id; which tools a session may call follows the kind. It reads the definitions from `kfactory-definition` and serves only Agents of the listed repositories, each with its own repository's definition. Its ServiceAccount may list Agents and get that one ConfigMap, nothing else. Runs `kfactory mcp-server`; `submit.sh` is built into the binary. |
-| Gateway `kfactory-gw`, HTTPRoutes `kfactory-author` and `kfactory-review` with their backends and policies | The only path from a session to the tools. Each route verifies the session's Actor JWT (audience `kfactory-mcp`) and adds its own token header: `/author/*` adds `x-github-author-token` from Secret `kfactory-author-token`, `/review/*` adds `x-github-review-token` from Secret `kfactory-review-token`. |
-| RemoteMCPServers `kfactory-author`, `kfactory-review` | The tool bindings, one per route. The chart creates no AgentTemplates. Use inline templates or bind existing ones below. |
+| Gateway `kfactory-gw`, HTTPRoutes `kfactory-author` and `kfactory-review` with their backends and policies | The only path from a session to the tools. Each route verifies the session's Actor JWT (audience `kfactory-mcp`) and adds its own token header: `/author/*` adds `x-github-author-token` from Secret `kfactory-author-token`, `/review/*` adds `x-github-review-token` from Secret `kfactory-review-token`. With `github.apps.gate`, `kfactory-gate` serves `/gate/*` and adds `x-github-gate-token` from Secret `kfactory-gate-token`. |
+| RemoteMCPServers `kfactory-author`, `kfactory-review`, and `kfactory-gate` with `github.apps.gate` | The tool bindings, one per route. The chart creates no AgentTemplates. Use inline templates or bind existing ones below. |
 | WorkerPool `kfactory-pool`, Harness `kfactory` (claude), ModelConfigs `kfactory-model` and `kfactory-security-model` | Where the agents run and which models they use. A role file with `model: security` uses `kfactory-security-model`, which is the same model unless `securityModel` says otherwise. `model.existingModelConfig` and `securityModel.existingModelConfig` name existing ModelConfigs to use instead; the chart then skips its own. |
 | ModelConfig `kfactory-model-<step>` per `stepModels` entry, Harnesses `kfactory-codex` and `kfactory-kagent` when an entry asks for them | A model for one step. See [A model per step](#a-model-per-step). |
 | ConfigMap `kfactory-substrate-ca` | Substrate's CA (`substrate.caBundle`, or copied from the ClusterTrustBundle `substrate.trustBundle` at install and upgrade; see [Substrate's CA without cluster access](#substrates-ca-without-cluster-access)), with which the gateway and the MCP server read the issuer's keys. |
@@ -37,14 +37,15 @@ Routes and paths:
 | `/author/mcp` | MCP backend, server path `/mcp` | `x-github-author-token` | gate, author |
 | `/author/change`, `/author/submit.sh` | the Service, same path | `x-github-author-token` | author |
 | `/review/mcp` | MCP backend, server path `/mcp` | `x-github-review-token` | router, reviewer |
+| `/gate/mcp` (only with `github.apps.gate`) | MCP backend, server path `/mcp` | `x-github-gate-token` | gate |
 
-The server serves MCP at `/mcp` only. Both MCP routes reach it through an `AgentgatewayBackend`
+The server serves MCP at `/mcp` only. The MCP routes reach it through an `AgentgatewayBackend`
 of type `mcp` whose target path is `/mcp`; that is
 the rewrite. Each MCP backend lists only its route's tools; the server also denies a tool the
 caller's kind does not own.
 
-**Secrets the chart does not create.** The three token Secrets (`kfactory-git-read`,
-`kfactory-author-token`, `kfactory-review-token`) are created and then patched in place by the
+**Secrets the chart does not create.** The token Secrets (`kfactory-git-read`,
+`kfactory-author-token`, `kfactory-review-token`, and `kfactory-gate-token` with `github.apps.gate`) are created and then patched in place by the
 controller (a merge patch, and a create when the patch finds none). They are not part of the release, so `helm upgrade` never resets them and `helm uninstall`
 leaves them. Until the controller's first mint they do not exist, and the routes have no token to
 add. The ConfigMap `kfactory-definition` is handled the same way: the controller creates and
@@ -167,7 +168,8 @@ updates your templates. Use versioned names and retain old templates while Agent
 - A `reviewer/<role>` entry wins over `reviewer`. The other keys match by kind even when
   the repository renames a role. Omit a binding to keep that kind inline. The default is `{}`.
 - The template supplies the prompt, description, model and tools. Bind `kfactory-author` for
-  gate and author, and `kfactory-review` for router and reviewer. Preserve the role's tool
+  gate and author, and `kfactory-review` for router and reviewer. With a gate App, bind
+  `kfactory-gate` for gate. Preserve the role's tool
   instructions and supply the actual sandbox gateway URL wherever the inline prompt uses
   `${KFACTORY_GATEWAY}`. The controller cannot substitute text inside an external template.
 - A repository can use the embedded definition without any files. Version 1 definitions still
@@ -275,7 +277,7 @@ the proof bundle names it.
    release): add `{atespace: <namespace>, allowedNamespaces: [<namespace>]}` to its
    `credentialProvider.namespacePolicies`, so sessions may use the model key and the read token.
 4. **A snapshot location** the Substrate install can write to.
-5. **Three GitHub Apps**, each installed on every repository in `github.repositories`
+5. **Three GitHub Apps**, and preferably the optional gate App, each installed on every repository in `github.repositories`
    (repository permissions, plus Metadata read):
 
    | App | Permissions | Used for |
@@ -283,6 +285,7 @@ the proof bundle names it.
    | Author | Issues: write, Contents: write, Pull requests: write, Commit statuses: read, Checks: read, Actions: read. **No Workflows permission.** | The controller's own calls; Secret `kfactory-git-read` (contents read, checkouts); Secret `kfactory-author-token` (the `/author/*` route) |
    | Reviewer | Contents: read, Issues: read, Pull requests: write, Commit statuses: write | Secret `kfactory-review-token` (the `/review/*` route) |
    | Merger | Pull requests: write, Contents: write, Commit statuses: write | `kfactory/decision`, `kfactory/definition` on the default branch head, `kfactory/route` when the definition has no route stage, the approval and the merge, in the controller's memory only |
+   | Gate (optional) | Issues: write | Secret `kfactory-gate-token` (the `/gate/*` route) |
 
    The reviewer App needs Issues: read so that `get_pr` can give the reviewers the issue and its
    acceptance criteria. Without it the default acceptance tester answers `changes` on every
@@ -293,10 +296,14 @@ the proof bundle names it.
    own. Without it the author still sees the failed check, with no reason; the controller logs that
    the permission is missing.
 
-   The gate and the controller comment on issues through the author App too, so give it a neutral
-   name such as `<org>-kfactory` rather than one with "author".
+   With the gate App (`github.apps.gate`), the spec gate's questions, acceptance criteria and labels
+   appear on issues under its own name. Without it they appear under the author App's. It can be
+   added to a running install: issues in flight carry on, and gate Agents that already exist keep
+   posting as the author App. A bound AgentTemplate for `gate` must name the RemoteMCPServer
+   `kfactory-gate` to use it.
+   Before you remove it, let the open issues finish: without it the comments it posted no longer count.
 
-   Note each App's ID, the logins `<app-slug>[bot]` of the author and reviewer Apps, and download a
+   Note each App's ID, the logins `<app-slug>[bot]` of the author, reviewer and gate Apps, and download a
    private key for each.
 6. **Branch protection on the default branch** of the repository: every context in the
    definition's `checks.required` (default `ci`, `security-scan`) as a required status check, one
@@ -337,10 +344,11 @@ built with.
 ```sh
 kubectl create namespace kfactory
 
-# the three App keys
+# the App keys
 kubectl -n kfactory create secret generic kfactory-author-app-key --from-file=private-key.pem=<author .pem>
 kubectl -n kfactory create secret generic kfactory-reviewer-app-key --from-file=private-key.pem=<reviewer .pem>
 kubectl -n kfactory create secret generic kfactory-merger-app-key --from-file=private-key.pem=<merger .pem>
+kubectl -n kfactory create secret generic kfactory-gate-app-key --from-file=private-key.pem=<gate .pem>   # only with a gate App
 
 # the model provider's API key
 kubectl -n kfactory create secret generic kfactory-model --from-file=api-key=<file with the key>
@@ -407,7 +415,7 @@ github:
 ```
 
 Use one owner and install each factory App on every listed repository. At startup and each token
-refresh, the controller checks access for the author, reviewer and merger Apps. It logs the
+refresh, the controller checks access for the author, reviewer and merger Apps, and the gate App if there is one. It logs the
 repository and App for any failed check and skips that repository while serving the others. The
 controller rechecks partial access after five minutes or `controller.tokenRefreshSeconds`, whichever
 comes first. If none pass it mints no tokens and retries on the next poll. See

@@ -91,7 +91,7 @@ its comments name one.
 
 | Stage | Kind | Tools come from |
 | --- | --- | --- |
-| `gate` | `gate` | the author binding (`kfactory-author`) |
+| `gate` | `gate` | the author binding (`kfactory-author`), or `kfactory-gate` with a gate App |
 | `author` | `author` | the author binding, plus the submit helper |
 | `route` | `router` | the review binding (`kfactory-review`) |
 | `review` | `reviewer` | the review binding |

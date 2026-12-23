@@ -1,8 +1,9 @@
 # The kfactory controller: polls the labelled issues of the watched repositories, keeps the Agents of
 # each issue (spec gate and author for the whole issue, router and reviewers per pull request
 # head), moves each issue on by at most one step per poll, and runs the merge step. State lives on
-# the Agents and on GitHub, so a restart loses nothing. It keeps the three token Secrets fresh
-# (kfactory-git-read, kfactory-author-token, kfactory-review-token): it patches them in place and
+# the Agents and on GitHub, so a restart loses nothing. It keeps the token Secrets fresh
+# (kfactory-git-read, kfactory-author-token, kfactory-review-token, and kfactory-gate-token with the
+# gate's own App): it patches them in place and
 # creates them when they do not exist; they are not part of the release, so an upgrade never
 # resets them. It runs the kfactory image with the argument `controller`
 # and signs the App JWTs itself; it writes no files, so the root file system is read-only and no
@@ -32,13 +33,13 @@ rules:
     resources: [agents]
     # patch records each step on the Agent; delete removes the Agents of closed issues and moved heads.
     verbs: [list, create, patch, delete]
-  # create cannot be limited by name; patch is limited to the three token Secrets.
+  # create cannot be limited by name; patch is limited to the token Secrets.
   - apiGroups: [""]
     resources: [secrets]
     verbs: [create]
   - apiGroups: [""]
     resources: [secrets]
-    resourceNames: [kfactory-git-read, kfactory-author-token, kfactory-review-token]
+    resourceNames: [kfactory-git-read, kfactory-author-token, kfactory-review-token{{ if .Values.github.apps.gate.appId }}, kfactory-gate-token{{ end }}]
     verbs: [patch]
   # The definition it publishes for the MCP server: create cannot be limited by name; get and
   # patch are limited to that one ConfigMap.
@@ -108,6 +109,10 @@ spec:
             - {name: KFACTORY_REVIEWER_APP_KEY, value: /etc/kfactory/reviewer/private-key.pem}
             - {name: KFACTORY_MERGER_APP_ID, value: {{ include "kfactory.plain" .Values.github.apps.merger.appId | quote }}}
             - {name: KFACTORY_MERGER_APP_KEY, value: /etc/kfactory/merger/private-key.pem}
+            {{- if .Values.github.apps.gate.appId }}
+            - {name: KFACTORY_GATE_APP_ID, value: {{ include "kfactory.plain" .Values.github.apps.gate.appId | quote }}}
+            - {name: KFACTORY_GATE_APP_KEY, value: /etc/kfactory/gate/private-key.pem}
+            {{- end }}
             - {name: KFACTORY_GITHUB_API, value: {{ .Values.github.apiUrl | quote }}}
             - {name: KFACTORY_KUBE_API, value: {{ .Values.kubeApi | quote }}}
             - {name: KFACTORY_KAGENT_URL, value: {{ .Values.kagent.url | quote }}}
@@ -159,10 +164,13 @@ spec:
             - {name: author-key, mountPath: /etc/kfactory/author, readOnly: true}
             - {name: reviewer-key, mountPath: /etc/kfactory/reviewer, readOnly: true}
             - {name: merger-key, mountPath: /etc/kfactory/merger, readOnly: true}
+            {{- if .Values.github.apps.gate.appId }}
+            - {name: gate-key, mountPath: /etc/kfactory/gate, readOnly: true}
+            {{- end }}
             - {name: kagent-token, mountPath: /var/run/secrets/kagent, readOnly: true}
       volumes:
-        # The three App keys, from Secrets you create; the chart never creates or reads them.
-        {{- range $app := list "author" "reviewer" "merger" }}
+        # The App keys, from Secrets you create; the chart never creates or reads them.
+        {{- range $app := include "kfactory.apps" . | fromJsonArray }}
         {{- $s := (index $.Values.github.apps $app).keySecret }}
         - name: {{ $app }}-key
           secret:

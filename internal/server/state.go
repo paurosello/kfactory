@@ -381,6 +381,9 @@ func (s *Server) identify(h http.Header, action string) (*caller, error) {
 		return nil, &deniedError{fmt.Sprintf("%s is not available to a role of kind %s", action, e.Kind)}
 	}
 	token := strings.TrimSpace(h.Get(tokenHeader[e.Kind]))
+	if token == "" && e.Kind == "gate" { // no gate App, or an Agent made before the install had one
+		token = strings.TrimSpace(h.Get(tokenHeader["author"]))
+	}
 	if token == "" {
 		s.log.info("denied sub=%s repo=%s action=%s role=%s reason=no-credential-for-kind", sub, e.Repo, action, e.Role)
 		return nil, &deniedError{"the GitHub credential for this role is missing on this route; try again later"}

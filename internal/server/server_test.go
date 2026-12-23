@@ -357,7 +357,7 @@ func TestAsk(t *testing.T) {
 	if out := h.ok("ask", "spec-gate", map[string]any{"questions": "Which page?"}); out["status"] != "asked" {
 		t.Fatal(out)
 	}
-	if !strings.HasPrefix(lastIssueComment(h, testIssue), questionsHeading+"\n\n"+gateNote+"\n\nWhich page?\n\nChecked against the issue spec") {
+	if !strings.HasPrefix(lastIssueComment(h, testIssue), questionsHeading+"\n\nWhich page?\n\nChecked against the issue spec") {
 		t.Fatal(lastIssueComment(h, testIssue))
 	}
 	if !reflect.DeepEqual(h.gh.IssueLabels[testIssue], []string{"kfactory:needs-info"}) {
@@ -368,7 +368,7 @@ func TestAsk(t *testing.T) {
 func TestAccept(t *testing.T) {
 	h := newHarness(t)
 	h.ok("accept", "spec-gate", map[string]any{"summary": "A guide.", "acceptance_criteria": "- guide exists"})
-	if !strings.HasPrefix(lastIssueComment(h, testIssue), "## Acceptance criteria\n\n"+gateNote+"\n\n- guide exists") {
+	if !strings.HasPrefix(lastIssueComment(h, testIssue), "## Acceptance criteria\n\n- guide exists") {
 		t.Fatal(lastIssueComment(h, testIssue))
 	}
 	if !reflect.DeepEqual(h.gh.IssueLabels[testIssue], []string{"kfactory:ready"}) {
