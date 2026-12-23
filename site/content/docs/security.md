@@ -29,7 +29,8 @@ private repository content.
   and the MCP server acts only on the repository of the session's issue. A flaw in that chain
   would reach every listed repository, so watch together only repositories with the same trust
   level, and install separately otherwise.
-- **Keep automatic merging off** (`merge.autoClasses: []`) while evaluating.
+- **Keep automatic merging off** (`merge.autoClasses: []`) while evaluating. Listing
+  `normal` or `sensitive` later removes the person from [changes that carry real risk](../concepts/merging#the-automatic-route).
 - **Isolate sandboxes.** Review [sandbox egress by step](../operations/network-isolation).
   Use a dedicated cluster until you verify that runtime access cannot control other sessions.
 - **Know your data flows.** Confirm what the model provider and the snapshot store receive.
@@ -53,7 +54,7 @@ These are what the code is built to do. Most have not been exercised on a live c
 | No agent holds a GitHub token | The gateway adds tokens per route; Substrate injects private checkout credentials outside the guest during preparation. See [Credentials](../concepts/credentials). |
 | An agent acts only on its own issue | The MCP server maps each session's JWT to its Agent and takes the issue and pull request from there. |
 | Tools follow the kind | The server denies tools the caller's kind does not own. |
-| An author cannot change its reviewers | The definition is read from the default branch only, and `.kfactory/**` is always protected. |
+| An author cannot change its reviewers | The definition is read from the default branch only, and only a person merges a change to `.kfactory/**`, whatever `merge.autoClasses` lists. |
 | An author cannot edit workflows | The write path refuses `.github/workflows/**`, and the author App has no Workflows permission. |
 | An author cannot overwrite others' changes | The write path checks each file's base blob and answers with a conflict. |
 | A repository cannot pick an arbitrary sandbox image | A [tooling image](../configuration/tooling) must be pinned by digest and come from a registry in the install's `tooling.allowedImages`; otherwise the step keeps the install's Harness. With the list empty the controller has no access to Harnesses. |

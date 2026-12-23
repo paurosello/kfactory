@@ -63,8 +63,8 @@ To tell the author how the repository is built and tested, edit its prompt in
   cached by that commit. A change takes effect once it is merged.
 - It is never read from a pull request's head: an author could otherwise rewrite its own
   reviewers.
-- `.kfactory/**` is always a protected path, so a change to the definition always goes to a
-  person.
+- `.kfactory/**` is always a protected path, and the factory never merges a change to it: a person
+  does, whatever `merge.autoClasses` lists.
 - A repository without `.kfactory/factory.yaml` is not run: the commit status
   `kfactory/definition` is `failure` and no issue starts. Run `kfactory init` and merge the
   files it writes.
@@ -169,7 +169,7 @@ The starter includes the router. It reads the patches for each head. It can
 recognize a security update in any ecosystem without a manifest list. Automatic
 patch merges require every security reviewer to verify the same isolated fix on
 the current head and cite evidence for the same advisory. Use `protected_paths` or `sensitive_paths` only for mandatory
-review, including comments. The factory always protects `.kfactory/**`.
+review, including comments; it holds while the install does not list `sensitive` in `merge.autoClasses`. The factory always protects `.kfactory/**`.
 
 The router uses the security model. The operator can select the strongest available
 code reasoning model with `stepModels.router`. A platform template supplies its own

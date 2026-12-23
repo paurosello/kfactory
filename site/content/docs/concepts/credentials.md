@@ -65,6 +65,6 @@ sequenceDiagram
 
 The definition decides which reviewers run and with which prompts. If it were read from a pull
 request's head, an author could rewrite its own reviewers. It is read only from the default
-branch, and `.kfactory/**` is always a protected path, so changing it always needs a person.
+branch, and the factory never merges a change to `.kfactory/**`, so changing it always needs a person.
 
 See [Security](../../security) for the operator's checklist.

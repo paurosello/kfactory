@@ -196,7 +196,8 @@ controller:
 # repository without .kfactory/factory.yaml is not run (kfactory init writes one).
 
 merge:
-  # Classes the controller merges by itself (low, security-patch). Empty: every pull request is
+  # Classes the controller merges by itself: any of low, security-patch, normal and sensitive. A
+  # change to .kfactory/ is always merged by a person. Empty: every pull request is
   # merged by a person, and kfactory/decision records "automatic (shadow)" where it would have
   # merged. This is the only switch for automatic merges into the default branch.
   autoClasses: []

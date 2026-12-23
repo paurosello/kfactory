@@ -348,9 +348,14 @@ func TestNextStepTable(t *testing.T) {
 		check(t, readyView(d, bothPass, withInputs(inputs)), "finish", human(false), routeIs("automatic (shadow)"))
 		check(t, readyView(d, bothPass, withInputs(inputs), withAuto("low")), "finish", routeIs("automatic"))
 		s := check(t, readyView(d, merged(bothPass, map[string]StatusView{cRoute: st("success", "class=normal")}),
-			withInputs(inputs), withAuto("low", "normal")), "finish", routeIs("human"))
+			withInputs(&MergeInputs{PersonOnly: "why"}), withAuto("low", "normal")), "finish", routeIs("human"))
 		if !s.Decision.Ready {
 			t.Error("ready")
+		}
+		for _, class := range []string{"normal", "sensitive"} {
+			statuses := merged(bothPass, map[string]StatusView{cRoute: st("success", "class="+class)})
+			check(t, readyView(d, statuses, withInputs(inputs), withAuto("low")), "finish", routeIs("automatic (shadow)"))
+			check(t, readyView(d, statuses, withInputs(inputs), withAuto(class)), "finish", routeIs("automatic"))
 		}
 	})
 	t.Run("inline security findings override pass but missing evidence alone goes to a person", func(t *testing.T) {

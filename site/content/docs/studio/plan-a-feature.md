@@ -106,8 +106,9 @@ security reviewer, no security finding is open and its branch is up to date with
 
 **The class of the final pull request is never lower than the highest class among its sub-issues.** The router
 reads the whole diff again and may raise the class, but not lower it. A feature with one `sensitive`
-sub-issue is `sensitive` as a whole, and goes to a person. So do most features: `low` means at most 5
-files and 80 lines unless your [`policy.yaml`](../../configuration/policy) says otherwise.
+sub-issue is `sensitive` as a whole, and goes to a person unless the operator lists `sensitive`. Most features are at
+least `normal`: `low` means at most 5 files and 80 lines unless your
+[`policy.yaml`](../../configuration/policy) says otherwise.
 
 ## When something does not go to plan
 

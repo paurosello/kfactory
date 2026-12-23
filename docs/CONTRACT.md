@@ -354,7 +354,8 @@ after a second time limit. `Pending` has only its own limit, the Agent's Ready t
 
 The automatic route is off unless the class is listed in `KFACTORY_AUTO_CLASSES` (default
 empty). When a class would merge automatically but is not listed, the `kfactory/decision` description says
-`automatic (shadow)` and a person merges.
+`automatic (shadow)` and a person merges. Any class can be listed. A change to `.kfactory/**`, or a
+`normal` or `sensitive` one with more files than GitHub lists (3000), is `human` whatever is listed.
 
 ### Feature branches
 
@@ -512,19 +513,22 @@ decide(view, auto_classes) -> {route: "human" | "automatic" | "automatic (shadow
                                reasons: [string]}
     Pure. view: {class, head, statuses: {context: state}, required: [contexts],
     verdicts: {role: "pass" | "changes" | null}, security_reviewers: [role], rounds,
-    max_rounds, behind: bool, security_patch: {ok, reasons} | null, security_findings: int}.
+    max_rounds, behind: bool, security_patch: {ok, reasons} | null, security_findings: int,
+    person_only: string}.
     verdicts has one entry per reviewer of the definition's review stage (possibly none);
     security_reviewers names those with security: true; max_rounds is the definition's
     limits.rounds.
     ready: every required context success and every verdict pass.
-    automatic only for class low or security-patch, ready, at least one security reviewer, not
-    behind, no security finding, rounds <= max_rounds, and for security-patch the check ok. A
+    person_only: why a person merges whatever the class, "" for none. The controller sets it when a
+    normal or sensitive head changes .kfactory/** or has more files than GitHub lists.
+    automatic for every class when ready, at least one security reviewer, not behind, no security
+    finding, rounds <= max_rounds, person_only empty, and for security-patch the check ok. A
     class that qualifies but is not in auto_classes gives "automatic (shadow)".
 
 decide_feature(view) -> as decide
     For a sub-issue's pull request into its feature branch. Every class is automatic, whatever auto_classes
     says, and there is no shadow route. ready, a security reviewer, not behind, no security
-    finding and rounds <= max_rounds are asked for as in decide; the security patch check is not.
+    finding and rounds <= max_rounds are asked for as in decide; person_only and the security patch check are not.
 
 execute(github, repo, number, head, commit) -> {merged: bool, status, message}
     Approves the pull request and squash-merges it with the merger token, passing `sha=head` so
@@ -878,7 +882,8 @@ the stages. It reads the patches of each head, so it can recognize a security up
 ecosystem without a manifest list. An automatic patch merge needs every security reviewer to
 verify the same isolated fix on the current head and cite evidence for the same advisory. Use
 `protected_paths` or `sensitive_paths` only for changes that must always have a person's review,
-including comments; `.kfactory/**` is always protected. The router uses the security model; the
+including comments, in an install that does not list `sensitive` in `merge.autoClasses`; `.kfactory/**`
+is always protected. The router uses the security model; the
 operator can pick a stronger one with `stepModels.router`, and a platform template supplies its
 own model and prompt.
 

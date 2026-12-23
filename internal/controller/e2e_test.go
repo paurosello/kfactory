@@ -213,14 +213,14 @@ func TestEndToEnd(t *testing.T) {
 		h.assertNoTurnTwice()
 	})
 
-	t.Run("test_normal_route_goes_to_a_person", func(t *testing.T) {
+	t.Run("test_normal_route_goes_to_a_person_by_default", func(t *testing.T) {
 		h := newHarness(t)
 		w := h.world
 		n := w.newIssue("", "", "")
 		w.route = "class=normal"
 		w.files = []map[string]any{{"filename": "deploy/service.yaml", "status": "modified", "additions": 1, "deletions": 1}}
 		h.pollUntil(func() bool { return w.gateOn(n) }, 15)
-		if g := w.latest(w.prForIssue(n).Head.SHA)[cDecision].Description; g != "ready: normal, human" {
+		if g := w.latest(w.prForIssue(n).Head.SHA)[cDecision].Description; g != "ready: normal, automatic (shadow)" {
 			t.Error(g)
 		}
 	})
@@ -233,7 +233,7 @@ func TestEndToEnd(t *testing.T) {
 		w.route = "class=normal"
 		h.pollUntil(func() bool { return len(w.turns("author")) == 2 }, 15)
 		h.pollUntil(func() bool { return w.gateOn(n) }, 15)
-		if g := w.latest(w.prForIssue(n).Head.SHA)[cDecision].Description; g != "ready: normal, human" {
+		if g := w.latest(w.prForIssue(n).Head.SHA)[cDecision].Description; g != "ready: normal, automatic (shadow)" {
 			t.Error(g)
 		}
 	})

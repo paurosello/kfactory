@@ -31,7 +31,7 @@
 //	KFACTORY_READY_TIMEOUT_SECONDS  360
 //	KFACTORY_MAX_ATTEMPTS           3
 //	KFACTORY_RETRY_BACKOFF_SECONDS  60
-//	KFACTORY_AUTO_CLASSES           "" (comma separated: low, security-patch)
+//	KFACTORY_AUTO_CLASSES           "" (comma separated: low, security-patch, normal, sensitive)
 //	KFACTORY_ACCEPTANCE_TESTER_HARNESS_NAME optional local Harness for reviewer/acceptance-tester
 //	KFACTORY_HARNESS_NAME          kfactory (existing local Harness)
 //	KFACTORY_RUNS_ENABLED          false (Helm sets true by default)
