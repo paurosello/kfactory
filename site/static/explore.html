@@ -49,15 +49,15 @@ small,.tag,footer,code{font:12px/1.5 var(--mono)}
 .grid{background-color:var(--grid-bg);background-image:radial-gradient(var(--grid-dot) .85px,transparent 1px);background-size:16px 16px}
 .map{height:500px;position:relative;isolation:isolate}
 .map>small{position:absolute;left:22px;top:17px;color:var(--muted)}
-.machine{position:absolute;width:50%;height:92%;left:25%;top:3%;z-index:1}
+.machine{position:absolute;width:55%;height:92%;left:22.5%;top:3%;z-index:1}
 .machine svg{width:100%;height:100%;overflow:visible}
-.node{position:absolute;width:21%;padding:17px 15px;border-radius:10px;border:1px solid var(--edge);text-align:left;background:var(--surface);box-shadow:0 3px 0 #25251f18;z-index:2;line-height:1.45}
+.node{position:absolute;width:19.5%;padding:17px 15px;border-radius:10px;border:1px solid var(--edge);text-align:left;background:var(--surface);box-shadow:0 3px 0 #25251f18;z-index:2;line-height:1.45}
 .node:hover,.node[aria-pressed=true]{border-color:var(--hot);box-shadow:0 0 0 2px #ff692636;background:var(--tint-2)}
 .node b{font-size:17px;letter-spacing:-.4px;display:block}
 .node small{font-family:inherit;color:var(--muted);font-size:13px}
 .node i,.icon{background:var(--chip);display:grid;place-items:center;width:42px;height:42px;border-radius:9px;flex:none}
 .node:after{content:'↗';position:absolute;top:7px;right:11px;color:var(--faint);font-size:13px}
-.n1,.n2{left:3%}.n3,.n4{right:3%}.n1,.n3{top:18%}.n2,.n4{bottom:18%}
+.n1,.n2{left:2%}.n3,.n4,.n5{right:2%}.n1,.n3{top:18%}.n2,.n5{bottom:18%}.n4{top:50%;transform:translateY(-50%)}
 .wires{width:100%;height:100%;position:absolute;inset:0}
 .caption{z-index:3;position:absolute;bottom:15px;left:50%;transform:translateX(-50%);white-space:nowrap;font:12px var(--mono)}
 .caption[aria-pressed=true]{font-weight:bold}
@@ -77,7 +77,7 @@ code,pre{font:13px/1.6 var(--mono);overflow-wrap:anywhere}
 pre{white-space:pre-wrap;background:var(--code-bg);color:#f4f4eb;padding:18px;border-radius:10px}
 .note{font-size:14px;margin:16px 0}
 @media(max-width:950px){
-.node{width:25%;padding:14px 10px;gap:8px}.n1,.n2{left:2%}.n3,.n4{right:2%}
+.node{width:25%;padding:14px 10px;gap:8px}.n1,.n2{left:2%}.n3,.n4,.n5{right:2%}.n3{top:9%}.n5{bottom:12%}
 .node i{width:30px;background:none}.map{height:400px}.machine{width:45%;left:27.5%}
 nav{gap:16px}.flow{padding:25px 14px}.intro{max-width:520px}
 }
@@ -87,7 +87,7 @@ main{padding:26px 0}.row{align-items:flex-start;flex-direction:column}.intro{fon
 .article{grid-template-columns:100%;gap:0}.article,.detail,.bar{padding:20px}.article>div+div{margin-top:22px}
 .map{height:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px}
 .machine,.node,.caption,.map>small{position:static;width:100%;height:auto;transform:none}.machine,.caption,.map>small{grid-column:span 2}
-.machine svg{height:270px}.caption{padding:6px}.wires{display:none}.node{display:block;padding:10px}.node i{height:30px}.node:after{display:none}
+.machine svg{height:270px}.caption{padding:6px}.wires{display:none}.node{display:block;padding:10px}.node i{height:30px}.node:after{display:none}.n5{grid-column:span 2}
 .flow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.flow>*+*:before{display:none}.flow button,.flow div{padding:12px 4px}
 .fact{grid-template-columns:86px 1fr}
 }
@@ -205,7 +205,8 @@ const icons=[
 'M3 12L9 18L21 5','M4 3H20V16H11L5 21V16H4ZM8 8H16M8 12H13',
 'M12 2L21 6V12Q21 18 12 22Q3 18 3 12V6ZM8 12L11 15L16 9',
 'M4 3V21M4 12Q18 12 18 4M14 7L18 3L22 7M14 17L18 21L22 17M4 12Q18 12 18 20',
-'M3 4H21V20H3ZM7 8H11V12H7ZM15 8H17M15 12H17M7 16H17'
+'M3 4H21V20H3ZM7 8H11V12H7ZM15 8H17M15 12H17M7 16H17',
+'M2 4H22V8H2ZM5 8V21M19 8V21M10 13V21M14 13V21M5 16H19'
 ]
 const icon=i=>`<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[i]}"/></svg>`
 function article([tag,title,body,...facts]){
@@ -241,7 +242,7 @@ function drawing(viewBox){
  return {box,poly,dot,decal,thin,svg:()=>s+'</svg>',ink,white,gray,shade,orange,dark}
 }
 function factory(){
- const {box,poly,dot,decal,thin,svg,ink,white,gray,shade,orange,dark}=drawing('-228 -160 444 350')
+ const {box,poly,dot,decal,thin,svg,ink,white,gray,shade,orange,dark}=drawing('-262 -160 492 344')
  // Purple is kept for the two logos, so that they stand out.
  const purple='#942de7',side='#90938d'
  function belt(x,w){
@@ -282,7 +283,7 @@ function factory(){
   decal(kagentHead,left,y+12,64,scale,'#fffef6',line,1.2)
   decal(kagentMark,left,y+12,64,scale,purple)
  }
- const yard=216
+ const yard=200,back=-70,west=-70
  // A low fence runs around the whole site, with gaps where the belts pass.
  function fenceX(y,x,end){
   for(const z of [10,15])box(x,y,z,end-x,2,2,white,white,gray)
@@ -292,10 +293,10 @@ function factory(){
   for(const z of [10,15])box(x,y,z,2,end-y,2,white,white,gray)
   for(let i=y;i<=end-4;i+=12)box(x-1,i,7,4,4,13,white,white,gray)
  }
- box(-15,-8,-3,185,234,4,gray,ink,ink)
- box(-15,-8,1,185,234,6,white,gray,shade)
- thin(()=>{fenceX(-5,-11,167);fenceY(-11,7,43)})
- belt(-87,98);parcel(-75);parcel(-37)
+ box(west-4,back-4,-3,174-west,yard+14-back,4,gray,ink,ink)
+ box(west-4,back-4,1,174-west,yard+14-back,6,white,gray,shade)
+ thin(()=>{fenceX(back,west,167);fenceY(west,back+11,43)})
+ belt(-112,123);parcel(-102);parcel(-64);parcel(-26)
  box(2,0,7,130,105,64)
  for(let x of [19,54]){
   box(x,7,71,22,22,12,gray)
@@ -325,12 +326,13 @@ function factory(){
  box(132,39,7,6,56,48,gray,gray,ink)
  for(let i=0;i<3;i++)box(138,40,44+i*4,2,54,3,gray,ink,shade)
  box(134,35,55,12,64,5,orange,dark,orange)
- thin(()=>fenceY(164,-5,43))
+ thin(()=>fenceY(164,back+11,43))
  belt(138,108);parcel(154);parcel(199)
- thin(()=>fenceY(-11,93,yard-4))
+ thin(()=>fenceY(west,93,yard))
  worker(8,122)
  worker(122,118)
- worker(98,174,true)
+ worker(98,166,true)
+ thin(()=>fenceX(yard,west,-6))
  // agentgateway is the gate: the way in and out of the fenced yard.
  // Its door stands open into the yard.
  thin(()=>{
@@ -403,17 +405,19 @@ const parts=[
 ['Read','Rebuild the issue view from GitHub and kagent Agents. No workflow database is required.'],['Decide','The nextStep function picks an action or a wait. An issue decision log records intent.'],['Confirm','Read the result on the next pass. Only GitHub can confirm a merge.']],
 ['03 / kagent','Separate sessions for separate jobs','kagent manages Agents. Agent Substrate gives sessions their own sandboxes. The author edits a checkout and the acceptance tester independently tests the PR. The router receives patches through tools.',
 ['Reuse','Gate and author Agents can continue across turns. Routing and reviews belong to one head.'],['Identity','Substrate adds an Actor JWT. The gateway checks it and attaches a route-specific GitHub token.'],['Exposure','Every role can send data to its model provider. Worker NetworkPolicies are opt-in.']],
-['04 / MCP server','How code reaches GitHub','The Model Context Protocol server verifies the token identifying the session, resolves its Agent and restricts tools to that role and repository. The sandbox never needs a GitHub token for live tool calls.',
+['04 / agentgateway','The checkpoint between sandboxes and tools','Every tool call from a sandbox goes through agentgateway. It checks the token that identifies the session, then adds the GitHub token for that route before the call reaches the MCP server.',
+['Verify','Only a valid Actor JWT issued by Agent Substrate for kfactory gets through. The MCP server verifies it again.'],['Separate','/author/* carries the author App token and /review/* the reviewer App token.'],['Protect','The GitHub token is added on the way to the MCP server, so the sandbox never holds one.']],
+['05 / MCP server','How code reaches GitHub','The Model Context Protocol server verifies the token identifying the session, resolves its Agent and restricts tools to that role and repository. The sandbox never needs a GitHub token for live tool calls.',
 ['Package','submit.sh sends changed files, deletions and base blob IDs to /author/change.'],['Validate','The server checks paths, limits, round and file conflicts. A stale round or conflicting edit returns 409.'],['Commit','GitHub checks the expected head. Retrying identical content skips the commit and can recover a missing draft.']]
 ]
 function map(){
  const wires=['M245 117H338Q353 117 353 132V158Q353 173 368 173H560','M245 309H346Q361 309 361 294V272Q361 257 376 257H560']
  $('main').innerHTML=intro(2,'Inside the factory','Follow a labelled GitHub issue through a Kubernetes software factory to a tested pull request. A person merges by default.','journey','Trace an issue')+`
  <section class="panel"><div class="map grid"><small>FIG. 01 &nbsp; / &nbsp; Select a component</small>
- <svg class="wires" viewBox="0 0 1160 426" preserveAspectRatio="none" aria-hidden="true">${[0,1].map(side=>`<g transform="${side?'translate(1160 0) scale(-1 1)':''}">${wires.map((d,i)=>`<path d="${d}" style="stroke:var(--faint)" stroke-width="1.6" stroke-dasharray="5 5" fill="none"/><rect class="packet" x="-4" y="-4" width="8" height="8" fill="#ff6828"><animateMotion dur="4s" begin="-${i+side+.7}s" repeatCount="indefinite" path="${d}"/></rect>`).join('')}</g>`).join('')}</svg>
+ <svg class="wires" viewBox="0 0 1160 426" preserveAspectRatio="none" aria-hidden="true">${[wires,[wires[0],'M245 213H560',wires[1]]].map((paths,side)=>`<g transform="${side?'translate(1160 0) scale(-1 1)':''}">${paths.map((d,i)=>`<path d="${d}" style="stroke:var(--faint)" stroke-width="1.6" stroke-dasharray="5 5" fill="none"/><rect class="packet" x="-4" y="-4" width="8" height="8" fill="#ff6828"><animateMotion dur="4s" begin="-${i+side+.7}s" repeatCount="indefinite" path="${d}"/></rect>`).join('')}</g>`).join('')}</svg>
  <button class="machine" data-part="0" aria-label="Factory overview">${factory()}</button>
  <button class="caption" data-part="0">↑ &nbsp; Factory overview</button>
- ${[['GitHub','Issues & pull requests'],['Controller','Workflow decisions'],['kagent','Agents & sandboxes'],['MCP server','Tools & writes']].map(([title,sub],i)=>`<button class="node n${i+1}" data-part="${i+1}"><i>${icon(i+1)}</i><span><b>${title}</b><small>${sub}</small></span></button>`).join('')}
+ ${[['GitHub','Issues & pull requests',1],['Controller','Workflow decisions',2],['kagent','Agents & sandboxes',3],['agentgateway','Identity & tokens',10],['MCP server','Tools & writes',4]].map(([title,sub,mark],i)=>`<button class="node n${i+1}" data-part="${i+1}"><i>${icon(mark)}</i><span><b>${title}</b><small>${sub}</small></span></button>`).join('')}
  </div><div class="article" id="part" aria-live="polite"></div></section>`
  choose('part',0,i=>$('part').innerHTML=article(parts[i]))
 }
