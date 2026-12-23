@@ -47,9 +47,9 @@ small,.tag,footer,code{font:12px/1.5 var(--mono)}
 .btn span{font-size:20px;line-height:1}
 .panel{border:1px solid var(--line);border-radius:16px;margin-top:30px;background:var(--surface);overflow:hidden}
 .grid{background-color:var(--grid-bg);background-image:radial-gradient(var(--grid-dot) .85px,transparent 1px);background-size:16px 16px}
-.map{height:426px;position:relative;isolation:isolate}
+.map{height:500px;position:relative;isolation:isolate}
 .map>small{position:absolute;left:22px;top:17px;color:var(--muted)}
-.machine{position:absolute;width:46%;height:92%;left:27%;top:3%;z-index:1}
+.machine{position:absolute;width:50%;height:92%;left:25%;top:3%;z-index:1}
 .machine svg{width:100%;height:100%;overflow:visible}
 .node{position:absolute;width:21%;padding:17px 15px;border-radius:10px;border:1px solid var(--edge);text-align:left;background:var(--surface);box-shadow:0 3px 0 #25251f18;z-index:2;line-height:1.45}
 .node:hover,.node[aria-pressed=true]{border-color:var(--hot);box-shadow:0 0 0 2px #ff692636;background:var(--tint-2)}
@@ -57,7 +57,7 @@ small,.tag,footer,code{font:12px/1.5 var(--mono)}
 .node small{font-family:inherit;color:var(--muted);font-size:13px}
 .node i,.icon{background:var(--chip);display:grid;place-items:center;width:42px;height:42px;border-radius:9px;flex:none}
 .node:after{content:'↗';position:absolute;top:7px;right:11px;color:var(--faint);font-size:13px}
-.n1,.n2{left:5%}.n3,.n4{right:5%}.n1,.n3{top:18%}.n2,.n4{bottom:18%}
+.n1,.n2{left:3%}.n3,.n4{right:3%}.n1,.n3{top:18%}.n2,.n4{bottom:18%}
 .wires{width:100%;height:100%;position:absolute;inset:0}
 .caption{z-index:3;position:absolute;bottom:15px;left:50%;transform:translateX(-50%);white-space:nowrap;font:12px var(--mono)}
 .caption[aria-pressed=true]{font-weight:bold}
@@ -78,7 +78,7 @@ pre{white-space:pre-wrap;background:var(--code-bg);color:#f4f4eb;padding:18px;bo
 .note{font-size:14px;margin:16px 0}
 @media(max-width:950px){
 .node{width:25%;padding:14px 10px;gap:8px}.n1,.n2{left:2%}.n3,.n4{right:2%}
-.node i{width:30px;background:none}.map{height:370px}
+.node i{width:30px;background:none}.map{height:400px}.machine{width:45%;left:27.5%}
 nav{gap:16px}.flow{padding:25px 14px}.intro{max-width:520px}
 }
 @media(max-width:760px){
@@ -87,7 +87,7 @@ main{padding:26px 0}.row{align-items:flex-start;flex-direction:column}.intro{fon
 .article{grid-template-columns:100%;gap:0}.article,.detail,.bar{padding:20px}.article>div+div{margin-top:22px}
 .map{height:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px}
 .machine,.node,.caption,.map>small{position:static;width:100%;height:auto;transform:none}.machine,.caption,.map>small{grid-column:span 2}
-.machine svg{height:230px}.caption{padding:6px}.wires{display:none}.node{display:block;padding:10px}.node i{height:30px}.node:after{display:none}
+.machine svg{height:270px}.caption{padding:6px}.wires{display:none}.node{display:block;padding:10px}.node i{height:30px}.node:after{display:none}
 .flow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.flow>*+*:before{display:none}.flow button,.flow div{padding:12px 4px}
 .fact{grid-template-columns:86px 1fr}
 }
@@ -141,10 +141,10 @@ main{padding:26px 0}.row{align-items:flex-start;flex-direction:column}.intro{fon
 #revise{font-size:14px;color:var(--rust)}
 .preview{margin:0;padding:9px 4%;background:var(--tint);color:var(--tint-ink);font-size:14px;text-align:center}
 .preview a{text-decoration:underline}
-.world{display:grid;grid-template-columns:minmax(0,1fr) 104px 176px 104px minmax(0,1.1fr);padding:54px 24px 30px;align-items:center}
+.world{display:grid;grid-template-columns:minmax(0,1fr) 104px 176px 104px minmax(0,1.25fr);padding:54px 24px 30px;align-items:center}
 .place{position:relative;border:1.5px dashed var(--edge);border-radius:14px;padding:34px 12px 14px;text-align:center}
 .place>small{position:absolute;top:-10px;left:18px;background:var(--grid-bg);padding:0 8px;color:var(--muted)}
-.place>svg{width:100%;height:300px;overflow:visible}
+.place>svg{width:100%;height:320px;overflow:visible}
 .place b,.hub>b{display:block;font-size:19px}
 .place.home{border-color:var(--blue)}.place.home>small{color:var(--blue)}
 .hop{text-align:center;font-size:14px;line-height:1.35}
@@ -241,8 +241,9 @@ function drawing(viewBox){
  return {box,poly,dot,decal,thin,svg:()=>s+'</svg>',ink,white,gray,shade,orange,dark}
 }
 function factory(){
- const {box,poly,dot,decal,thin,svg,ink,white,gray,shade,orange,dark}=drawing('-196 -160 412 354')
- const purple='#942de7',deep='#5d1a94'
+ const {box,poly,dot,decal,thin,svg,ink,white,gray,shade,orange,dark}=drawing('-228 -160 444 346')
+ // Purple is kept for the two logos, so that they stand out.
+ const purple='#942de7',side='#90938d'
  function belt(x,w){
   for(let i of [x+4,x+w-9])box(i,78,0,6,6,19,gray)
   box(x,46,16,w,42,6,shade,ink,gray)
@@ -268,22 +269,22 @@ function factory(){
    box(x+18,y+4,17,4,5,13,white,white,gray)
   }
   const scale=.096,left=x-9,line='var(--iso-line)'
-  decal(kagentHead,left,y,60,scale,deep,line,2.4)
-  for(let i=.5;i<12;i+=.5)decal(kagentHead,left,y+i,60,scale,deep,deep)
+  decal(kagentHead,left,y,60,scale,side,line,2.4)
+  for(let i=.5;i<12;i+=.5)decal(kagentHead,left,y+i,60,scale,side,side)
   decal(kagentHead,left,y+12,60,scale,'#fffef6',line,2)
   decal(kagentMark,left,y+12,60,scale,purple)
  }
- const yard=184
+ const yard=216
  function fenceX(x,end){
-  for(const z of [12,22])box(x,yard,z,end-x,2,3,purple,purple,deep)
-  for(let i=x;i<=end-3;i+=12)box(i,yard-1,7,4,4,23,purple,purple,deep)
+  for(const z of [12,22])box(x,yard,z,end-x,2,3,white,white,gray)
+  for(let i=x;i<=end-3;i+=12)box(i,yard-1,7,4,4,23,white,white,gray)
  }
  function fenceY(x){
-  for(const z of [12,22])box(x,98,z,2,yard-98,3,purple,purple,deep)
-  for(let i=98;i<yard;i+=12)box(x-1,i,7,4,4,23,purple,purple,deep)
+  for(const z of [12,22])box(x,98,z,2,yard-98,3,white,white,gray)
+  for(let i=98;i<yard;i+=12)box(x-1,i,7,4,4,23,white,white,gray)
  }
- box(-15,-8,-3,172,202,4,gray,ink,ink)
- box(-15,-8,1,172,202,6,white,gray,shade)
+ box(-15,-8,-3,172,234,4,gray,ink,ink)
+ box(-15,-8,1,172,234,6,white,gray,shade)
  belt(-87,98);parcel(-75);parcel(-37)
  box(2,0,7,130,105,64)
  for(let x of [19,54]){
@@ -316,19 +317,19 @@ function factory(){
  for(let i=0;i<3;i++)dot(133,10+i*8,60,2.7,i===0?'#84cd94':ink)
  belt(138,108);parcel(154);parcel(199)
  thin(()=>fenceY(-11))
- worker(20,116)
- worker(114,118)
- worker(88,146,true)
+ worker(8,122)
+ worker(122,118)
+ worker(98,174,true)
  // agentgateway is the gate: the way in and out of the fenced yard.
  // Its door stands open into the yard.
  thin(()=>{
-  for(const z of [14,28])box(-1,yard-36,z,2,34,3,purple,purple,deep)
-  for(let i=0;i<4;i++)box(-2,yard-36+i*9,9,4,4,28,purple,purple,deep)
+  for(const z of [14,28])box(-1,yard-36,z,2,34,3,white,white,gray)
+  for(let i=0;i<4;i++)box(-2,yard-36+i*9,9,4,4,28,white,white,gray)
  })
- box(-11,yard-3,7,8,8,56,purple,purple,deep)
- box(39,yard-3,7,8,8,56,purple,purple,deep)
- box(-16,yard-4,58,68,10,32,white,'#fffef6',gray)
- decal(agentgatewayMark,18-532.86*.05,yard+6.2,74+532.5*.05,.05,'#8023C3')
+ box(-11,yard-3,7,8,8,56,ink,ink,ink)
+ box(39,yard-3,7,8,8,56,ink,ink,ink)
+ box(-16,yard-4,58,68,10,38,white,'#fffef6',gray)
+ decal(agentgatewayMark,18-532.86*.06,yard+6.2,77+532.5*.06,.06,'#8023C3')
  thin(()=>{fenceX(50,153);fenceY(151)})
  return svg()
 }
