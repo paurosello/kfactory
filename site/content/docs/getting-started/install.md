@@ -44,13 +44,23 @@ kfactory is written for this stack:
 
 | Component | Version |
 | --- | --- |
-| kagent OSS | `main`, built with the workspace `depth` change (CRDs, controller and harness image) |
-| Agent Substrate OSS | `v1.1.0-alpha2` |
+| kagent OSS | `main` at [`0295692721c1`](https://github.com/kagent-dev/kagent/commit/0295692721c1113c75239a2735af27bae4937872) or later |
+| Agent Substrate OSS | `v1.1.0`, the version that kagent commit pins |
 | agentgateway OSS | with its `agentgateway` GatewayClass |
 | kagent API group | `api.kagent.dev/v1alpha3` |
 | Harness | `claude` |
 
-On stock kagent CRDs the workspace `depth` field is pruned and reviewers miss the merge base.
+That kagent commit adds the workspace `depth` field, which gives reviewers the merge base. No
+kagent release has it yet: `v1.1.1` and earlier drop the field. Use one of these:
+
+- **A kagent nightly** of that commit or a later one. The charts are
+  `oci://ghcr.io/kagent-dev/kagent/helm/kagent-crds` and `oci://ghcr.io/kagent-dev/kagent/helm/kagent`,
+  version `0.0.0-alpha.g<first 12 characters of the commit>`. Nightlies run once a day, so not
+  every commit has one.
+- **Your own build** of that commit, with `make build` in a kagent checkout.
+
+Take the CRDs, controller and harness images from the same build. A
+[tooling image](../../configuration/tooling) must also be built from that build's runtime image.
 
 Configure the stack as follows:
 
