@@ -47,17 +47,17 @@ small,.tag,footer,code{font:12px/1.5 var(--mono)}
 .btn span{font-size:20px;line-height:1}
 .panel{border:1px solid var(--line);border-radius:16px;margin-top:30px;background:var(--surface);overflow:hidden}
 .grid{background-color:var(--grid-bg);background-image:radial-gradient(var(--grid-dot) .85px,transparent 1px);background-size:16px 16px}
-.map{height:426px;position:relative;isolation:isolate}
+.map{height:500px;position:relative;isolation:isolate}
 .map>small{position:absolute;left:22px;top:17px;color:var(--muted)}
-.machine{position:absolute;width:46%;height:92%;left:27%;top:3%;z-index:1}
+.machine{position:absolute;width:55%;height:92%;left:22.5%;top:3%;z-index:1}
 .machine svg{width:100%;height:100%;overflow:visible}
-.node{position:absolute;width:21%;padding:17px 15px;border-radius:10px;border:1px solid var(--edge);text-align:left;background:var(--surface);box-shadow:0 3px 0 #25251f18;z-index:2;line-height:1.45}
+.node{position:absolute;width:19.5%;padding:17px 15px;border-radius:10px;border:1px solid var(--edge);text-align:left;background:var(--surface);box-shadow:0 3px 0 #25251f18;z-index:2;line-height:1.45}
 .node:hover,.node[aria-pressed=true]{border-color:var(--hot);box-shadow:0 0 0 2px #ff692636;background:var(--tint-2)}
 .node b{font-size:17px;letter-spacing:-.4px;display:block}
 .node small{font-family:inherit;color:var(--muted);font-size:13px}
 .node i,.icon{background:var(--chip);display:grid;place-items:center;width:42px;height:42px;border-radius:9px;flex:none}
 .node:after{content:'↗';position:absolute;top:7px;right:11px;color:var(--faint);font-size:13px}
-.n1,.n2{left:5%}.n3,.n4{right:5%}.n1,.n3{top:18%}.n2,.n4{bottom:18%}
+.n1,.n2{left:2%}.n3,.n4,.n5{right:2%}.n1,.n3{top:18%}.n2,.n5{bottom:18%}.n4{top:50%;transform:translateY(-50%)}
 .wires{width:100%;height:100%;position:absolute;inset:0}
 .caption{z-index:3;position:absolute;bottom:15px;left:50%;transform:translateX(-50%);white-space:nowrap;font:12px var(--mono)}
 .caption[aria-pressed=true]{font-weight:bold}
@@ -77,8 +77,8 @@ code,pre{font:13px/1.6 var(--mono);overflow-wrap:anywhere}
 pre{white-space:pre-wrap;background:var(--code-bg);color:#f4f4eb;padding:18px;border-radius:10px}
 .note{font-size:14px;margin:16px 0}
 @media(max-width:950px){
-.node{width:25%;padding:14px 10px;gap:8px}.n1,.n2{left:2%}.n3,.n4{right:2%}
-.node i{width:30px;background:none}.map{height:370px}
+.node{width:25%;padding:14px 10px;gap:8px}.n1,.n2{left:2%}.n3,.n4,.n5{right:2%}.n3{top:9%}.n5{bottom:12%}
+.node i{width:30px;background:none}.map{height:400px}.machine{width:45%;left:27.5%}
 nav{gap:16px}.flow{padding:25px 14px}.intro{max-width:520px}
 }
 @media(max-width:760px){
@@ -87,7 +87,7 @@ main{padding:26px 0}.row{align-items:flex-start;flex-direction:column}.intro{fon
 .article{grid-template-columns:100%;gap:0}.article,.detail,.bar{padding:20px}.article>div+div{margin-top:22px}
 .map{height:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px}
 .machine,.node,.caption,.map>small{position:static;width:100%;height:auto;transform:none}.machine,.caption,.map>small{grid-column:span 2}
-.machine svg{height:230px}.caption{padding:6px}.wires{display:none}.node{display:block;padding:10px}.node i{height:30px}.node:after{display:none}
+.machine svg{height:270px}.caption{padding:6px}.wires{display:none}.node{display:block;padding:10px}.node i{height:30px}.node:after{display:none}.n5{grid-column:span 2}
 .flow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.flow>*+*:before{display:none}.flow button,.flow div{padding:12px 4px}
 .fact{grid-template-columns:86px 1fr}
 }
@@ -141,10 +141,10 @@ main{padding:26px 0}.row{align-items:flex-start;flex-direction:column}.intro{fon
 #revise{font-size:14px;color:var(--rust)}
 .preview{margin:0;padding:9px 4%;background:var(--tint);color:var(--tint-ink);font-size:14px;text-align:center}
 .preview a{text-decoration:underline}
-.world{display:grid;grid-template-columns:minmax(0,1fr) 104px 176px 104px minmax(0,1.1fr);padding:54px 24px 30px;align-items:center}
+.world{display:grid;grid-template-columns:minmax(0,1fr) 104px 176px 104px minmax(0,1.25fr);padding:54px 24px 30px;align-items:center}
 .place{position:relative;border:1.5px dashed var(--edge);border-radius:14px;padding:34px 12px 14px;text-align:center}
 .place>small{position:absolute;top:-10px;left:18px;background:var(--grid-bg);padding:0 8px;color:var(--muted)}
-.place>svg{width:100%;height:300px;overflow:visible}
+.place>svg{width:100%;height:320px;overflow:visible}
 .place b,.hub>b{display:block;font-size:19px}
 .place.home{border-color:var(--blue)}.place.home>small{color:var(--blue)}
 .hop{text-align:center;font-size:14px;line-height:1.35}
@@ -205,7 +205,8 @@ const icons=[
 'M3 12L9 18L21 5','M4 3H20V16H11L5 21V16H4ZM8 8H16M8 12H13',
 'M12 2L21 6V12Q21 18 12 22Q3 18 3 12V6ZM8 12L11 15L16 9',
 'M4 3V21M4 12Q18 12 18 4M14 7L18 3L22 7M14 17L18 21L22 17M4 12Q18 12 18 20',
-'M3 4H21V20H3ZM7 8H11V12H7ZM15 8H17M15 12H17M7 16H17'
+'M3 4H21V20H3ZM7 8H11V12H7ZM15 8H17M15 12H17M7 16H17',
+'M2 4H22V8H2ZM5 8V21M19 8V21M10 13V21M14 13V21M5 16H19'
 ]
 const icon=i=>`<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[i]}"/></svg>`
 function article([tag,title,body,...facts]){
@@ -214,6 +215,11 @@ function article([tag,title,body,...facts]){
 function intro(n,title,desc,next,label){
  return `<div class="row"><div><div class="tag">Field guide &nbsp; / &nbsp; 0${n} of 04</div><h1>${title}</h1><p class="intro">${desc}</p></div><a class="btn" href="#${next}">${label} <span>→</span></a></div>`
 }
+// The projects' own marks: kagent-dev/kagent ui/public/favicon.svg and
+// agentgateway/agentgateway ui/public/agw-mark-color.svg.
+const kagentMark='M283.198 143.037H236.099V190.438H283.198V143.037ZM189.074 143.037H141.975V190.438H189.074V143.037ZM330.223 48.3099L283.124 0.90918H236.099H189H141.975H94.8759V48.3099H47.8507V95.6364H0.75177V143.037V190.364L47.8507 237.764L94.8759 285.091H141.975H189H236.099H283.124H330.223V237.764H283.124H236.099H189H141.975H94.8759V190.364V143.037V95.6364H141.975H189H236.099H283.124H330.223V143.037V190.364V237.764H377.248V190.364V143.037V95.6364L330.223 48.3099Z'
+const kagentHead='M330.2 48.3L283.1 .9H94.9V48.3H47.9V95.6H.8V190.4L94.9 285.1H330.2V237.8H377.2V95.6Z'
+const agentgatewayMark='M532.86 391.221C571.684 391.221 603.157 359.871 603.157 321.198C603.157 282.526 571.684 251.176 532.86 251.176C494.036 251.176 462.562 282.526 462.562 321.198C462.562 359.871 494.036 391.221 532.86 391.221ZM532.86 602.659C571.684 602.659 603.157 571.308 603.157 532.636C603.157 493.964 571.684 462.613 532.86 462.613C494.036 462.613 462.562 493.964 462.562 532.636C462.562 571.308 494.036 602.659 532.86 602.659ZM573.109 426.82C573.109 401.589 580.374 377.922 592.745 357.776L532.855 321.004L472.965 357.776C485.336 377.922 492.601 401.393 492.601 426.82C492.601 452.248 485.336 475.719 472.965 495.865L532.855 532.637L592.745 495.865C580.374 475.719 573.109 452.248 573.109 426.82ZM705.453 496.842C744.277 496.842 775.75 465.492 775.75 426.82C775.75 388.147 744.277 356.797 705.453 356.797C666.629 356.797 635.156 388.147 635.156 426.82C635.156 465.492 666.629 496.842 705.453 496.842ZM705.453 708.28C744.277 708.28 775.75 676.93 775.75 638.257C775.75 599.585 744.277 568.234 705.453 568.234C666.629 568.234 635.156 599.585 635.156 638.257C635.156 676.93 666.629 708.28 705.453 708.28ZM745.703 532.637C745.703 507.405 752.968 483.738 765.339 463.592L705.449 426.82L645.559 463.592C657.929 483.738 665.195 507.209 665.195 532.637C665.195 558.064 657.929 581.535 645.559 601.681L705.449 638.453L765.339 601.681C752.968 581.535 745.703 558.064 745.703 532.637ZM360.059 496.842C398.883 496.842 430.356 465.492 430.356 426.82C430.356 388.147 398.883 356.797 360.059 356.797C321.235 356.797 289.762 388.147 289.762 426.82C289.762 465.492 321.235 496.842 360.059 496.842ZM360.059 708.278C398.883 708.278 430.356 676.928 430.356 638.255C430.356 599.583 398.883 568.232 360.059 568.232C321.235 568.232 289.762 599.583 289.762 638.255C289.762 676.928 321.235 708.278 360.059 708.278ZM400.308 532.635C400.308 507.403 407.573 483.736 419.944 463.59L360.054 426.818L300.164 463.59C312.535 483.736 319.8 507.208 319.8 532.635C319.8 558.062 312.535 581.533 300.164 601.679L360.054 638.451L419.944 601.679C407.573 581.533 400.308 558.062 400.308 532.635ZM532.86 813.901C571.684 813.901 603.157 782.551 603.157 743.878C603.157 705.206 571.684 673.855 532.86 673.855C494.036 673.855 462.562 705.206 462.562 743.878C462.562 782.551 494.036 813.901 532.86 813.901Z'
 // Project factory coordinates onto an isometric drawing.
 function drawing(viewBox){
  const ink='var(--iso-ink)',white='var(--iso-white)',gray='var(--iso-gray)',shade='var(--iso-shade)',orange='#ff702e',dark='#cd491a'
@@ -227,23 +233,79 @@ function drawing(viewBox){
   poly(top,[x,y,c],[a,y,c],[a,b,c],[x,b,c])
  }
  function dot(x,y,z,r,color){let [cx,cy]=pt(x,y,z);s+=`<circle cx="${cx}" cy="${cy}" r="${r}" style="fill:${color}"/>`}
- return {box,poly,dot,svg:()=>s+'</svg>',ink,white,gray,shade,orange,dark}
+ // A flat shape on a wall that faces the front. (x, z) is where the shape's origin lands.
+ function decal(d,x,y,z,scale,fill,line='none',width=1.2){
+  const [e,f]=pt(x,y,z)
+  s+=`<path d="${d}" transform="matrix(${.93*scale} ${.46*scale} 0 ${scale} ${e} ${f})" style="fill:${fill};stroke:${line}" stroke-width="${width/scale}"/>`
+ }
+ function flat(fill,...points){s+='<g style="stroke:none">';poly(fill,...points);s+='</g>'}
+ function thin(draw){s+='<g stroke-width=".8">';draw();s+='</g>'}
+ return {box,poly,flat,dot,decal,thin,svg:()=>s+'</svg>',ink,white,gray,shade,orange,dark}
 }
 function factory(){
- const {box,poly,dot,svg,ink,white,gray,shade,orange,dark}=drawing('-180 -160 389 340')
+ const {box,poly,flat,dot,decal,thin,svg,ink,white,gray,shade,orange,dark}=drawing('-262 -160 492 344')
+ // Purple is kept for the two logos, so that they stand out.
+ const purple='#942de7',side='#90938d'
  function belt(x,w){
   for(let i of [x+4,x+w-9])box(i,78,0,6,6,19,gray)
   box(x,46,16,w,42,6,shade,ink,gray)
   for(let i=x+1;i<x+w-3;i+=6)box(i,47,22,4,40,1,gray)
   for(let i=x+5;i<x+w;i+=9)dot(i,88,19,2,white)
  }
- function parcel(x){
-  box(x,55,24,21,21,19,'#ffb37d',orange,dark)
-  box(x+8,55,38,5,21,5,white,white,gray)
+ // A cardboard box. The tape lies flat on the lid and folds down over the front.
+ function carton(x,y,z,w,d,h){
+  const a=x+w*.38,b=x+w*.62,c=z+h,front=y+d
+  box(x,y,z,w,d,h,'#ffb37d',orange,dark)
+  thin(()=>poly('#fffef6',[a,y,c],[b,y,c],[b,front,c],[b,front,c-h*.35],[a,front,c-h*.35],[a,front,c]))
  }
- box(-15,-8,-3,172,140,4,gray,ink,ink)
- box(-15,-8,1,172,140,6,white,gray,shade)
- belt(-87,98);parcel(-75);parcel(-37)
+ const parcel=x=>carton(x,56,23,22,22,18)
+ // An issue comes in as a written sheet with a folded corner; the boxes that leave are the result.
+ function sheet(x){
+  const y=51,w=28,d=33,z=24,fold=8,a=x+w,b=y+d
+  poly('#fffef6',[x,y,z],[a-fold,y,z],[a,y+fold,z],[a,b,z],[x,b,z])
+  poly('#c5c6bc',[a-fold,y,z],[a,y+fold,z],[a-fold,y+fold,z])
+  // A title and the text below it.
+  for(const [top,length,deep,fill] of [[5,12,4,orange],[13,20,2,'#73776e'],[18,20,2,'#73776e'],[23,20,2,'#73776e'],[28,12,2,'#73776e']])flat(fill,[x+4,y+top,z],[x+4+length,y+top,z],[x+4+length,y+top+deep,z],[x+4,y+top+deep,z])
+ }
+ // A kagent agent at work: the kagent mark is its head.
+ function worker(x,y,carries){
+  box(x+3,y+3,7,5,6,9,ink,ink,ink)
+  box(x+11,y+3,7,5,6,9,ink,ink,ink)
+  // Each arm is an orange sleeve that ends in a hand. The far arm goes behind the body.
+  function arm(x){
+   if(carries){
+    box(x,y+3,23,4,14,5,orange,orange,dark)
+    box(x,y+17,23,4,4,5,white,white,gray)
+   }else{
+    box(x,y+3,15,4,6,4,white,white,gray)
+    box(x,y+3,19,4,6,12,orange,orange,dark)
+   }
+  }
+  thin(()=>arm(x-3))
+  box(x+1,y+1,16,16,10,15,orange,orange,dark)
+  if(carries)carton(x+1,y+11,17,16,12,12)
+  thin(()=>arm(x+17))
+  const scale=.096,left=x-9,line='var(--iso-line)'
+  // The outline goes down first, all the way along, then the sides cover its inner half.
+  for(let i=0;i<=12;i+=.5)decal(kagentHead,left,y+i,64,scale,line,line,2.6)
+  for(let i=0;i<=12;i+=.5)decal(kagentHead,left,y+i,64,scale,side)
+  decal(kagentHead,left,y+12,64,scale,'#fffef6',line,1.2)
+  decal(kagentMark,left,y+12,64,scale,purple)
+ }
+ const yard=200,back=-70,west=-70
+ // A low fence runs around the whole site, with gaps where the belts pass.
+ function fenceX(y,x,end){
+  for(const z of [10,15])box(x,y,z,end-x,2,2,white,white,gray)
+  for(let i=x+(end-4-x)%12;i<=end-4;i+=12)box(i,y-1,7,4,4,13,white,white,gray)
+ }
+ function fenceY(x,y,end){
+  for(const z of [10,15])box(x,y,z,2,end-y,2,white,white,gray)
+  for(let i=y;i<=end-4;i+=12)box(x-1,i,7,4,4,13,white,white,gray)
+ }
+ box(west-4,back-4,-3,174-west,yard+14-back,4,gray,ink,ink)
+ box(west-4,back-4,1,174-west,yard+14-back,6,white,gray,shade)
+ thin(()=>{fenceX(back,west,167);fenceY(west,back+11,43)})
+ belt(-112,123);sheet(-105);sheet(-67);sheet(-29)
  box(2,0,7,130,105,64)
  for(let x of [19,54]){
   box(x,7,71,22,22,12,gray)
@@ -268,11 +330,24 @@ function factory(){
  box(78,106,12,38,5,27,gray)
  for(let i=0;i<3;i++)dot(86+i*10,111,30,3,[orange,'#faca4d','#7aca91'][i])
  for(let i=0;i<3;i++)box(84,111,17+i*3,24,1,1,ink,ink)
+ for(let i=0;i<3;i++)dot(133,10+i*8,60,2.7,i===0?'#84cd94':ink)
+ worker(137,8)
  box(132,39,7,6,56,48,gray,gray,ink)
  for(let i=0;i<3;i++)box(138,40,44+i*4,2,54,3,gray,ink,shade)
  box(134,35,55,12,64,5,orange,dark,orange)
- for(let i=0;i<3;i++)dot(133,10+i*8,60,2.7,i===0?'#84cd94':ink)
+ thin(()=>fenceY(164,back+11,43))
  belt(138,108);parcel(154);parcel(199)
+ thin(()=>fenceY(west,93,yard))
+ worker(8,122)
+ worker(122,118)
+ worker(98,166,true)
+ thin(()=>fenceX(yard,west,-6))
+ // agentgateway is the gate: the way in and out of the fenced yard.
+ box(-11,yard-3,7,8,8,56,ink,ink,ink)
+ box(39,yard-3,7,8,8,56,ink,ink,ink)
+ box(-16,yard-4,58,68,10,38,white,'#fffef6',gray)
+ decal(agentgatewayMark,18-532.86*.06,yard+6.2,77+532.5*.06,.06,'#8023C3')
+ thin(()=>{fenceY(164,93,yard);fenceX(yard,47,167)})
  return svg()
 }
 function studio(){
@@ -334,17 +409,19 @@ const parts=[
 ['Read','Rebuild the issue view from GitHub and kagent Agents. No workflow database is required.'],['Decide','The nextStep function picks an action or a wait. An issue decision log records intent.'],['Confirm','Read the result on the next pass. Only GitHub can confirm a merge.']],
 ['03 / kagent','Separate sessions for separate jobs','kagent manages Agents. Agent Substrate gives sessions their own sandboxes. The author edits a checkout and the acceptance tester independently tests the PR. The router receives patches through tools.',
 ['Reuse','Gate and author Agents can continue across turns. Routing and reviews belong to one head.'],['Identity','Substrate adds an Actor JWT. The gateway checks it and attaches a route-specific GitHub token.'],['Exposure','Every role can send data to its model provider. Worker NetworkPolicies are opt-in.']],
-['04 / MCP server','How code reaches GitHub','The Model Context Protocol server verifies the token identifying the session, resolves its Agent and restricts tools to that role and repository. The sandbox never needs a GitHub token for live tool calls.',
+['04 / agentgateway','The checkpoint between sandboxes and tools','Every tool call from a sandbox goes through agentgateway. It checks the token that identifies the session, then adds the GitHub token for that route before the call reaches the MCP server.',
+['Verify','Only a valid Actor JWT issued by Agent Substrate for kfactory gets through. The MCP server verifies it again.'],['Separate','/author/* carries the author App token and /review/* the reviewer App token.'],['Protect','The GitHub token is added on the way to the MCP server, so the sandbox never holds one.']],
+['05 / MCP server','How code reaches GitHub','The Model Context Protocol server verifies the token identifying the session, resolves its Agent and restricts tools to that role and repository. The sandbox never needs a GitHub token for live tool calls.',
 ['Package','submit.sh sends changed files, deletions and base blob IDs to /author/change.'],['Validate','The server checks paths, limits, round and file conflicts. A stale round or conflicting edit returns 409.'],['Commit','GitHub checks the expected head. Retrying identical content skips the commit and can recover a missing draft.']]
 ]
 function map(){
  const wires=['M245 117H338Q353 117 353 132V158Q353 173 368 173H560','M245 309H346Q361 309 361 294V272Q361 257 376 257H560']
  $('main').innerHTML=intro(2,'Inside the factory','Follow a labelled GitHub issue through a Kubernetes software factory to a tested pull request. A person merges by default.','journey','Trace an issue')+`
  <section class="panel"><div class="map grid"><small>FIG. 01 &nbsp; / &nbsp; Select a component</small>
- <svg class="wires" viewBox="0 0 1160 426" preserveAspectRatio="none" aria-hidden="true">${[0,1].map(side=>`<g transform="${side?'translate(1160 0) scale(-1 1)':''}">${wires.map((d,i)=>`<path d="${d}" style="stroke:var(--faint)" stroke-width="1.6" stroke-dasharray="5 5" fill="none"/><rect class="packet" x="-4" y="-4" width="8" height="8" fill="#ff6828"><animateMotion dur="4s" begin="-${i+side+.7}s" repeatCount="indefinite" path="${d}"/></rect>`).join('')}</g>`).join('')}</svg>
+ <svg class="wires" viewBox="0 0 1160 426" preserveAspectRatio="none" aria-hidden="true">${[wires,[wires[0],'M245 213H560',wires[1]]].map((paths,side)=>`<g transform="${side?'translate(1160 0) scale(-1 1)':''}">${paths.map((d,i)=>`<path d="${d}" style="stroke:var(--faint)" stroke-width="1.6" stroke-dasharray="5 5" fill="none"/><rect class="packet" x="-4" y="-4" width="8" height="8" fill="#ff6828"><animateMotion dur="4s" begin="-${i+side+.7}s" repeatCount="indefinite" path="${d}"/></rect>`).join('')}</g>`).join('')}</svg>
  <button class="machine" data-part="0" aria-label="Factory overview">${factory()}</button>
  <button class="caption" data-part="0">↑ &nbsp; Factory overview</button>
- ${[['GitHub','Issues & pull requests'],['Controller','Workflow decisions'],['kagent','Agents & sandboxes'],['MCP server','Tools & writes']].map(([title,sub],i)=>`<button class="node n${i+1}" data-part="${i+1}"><i>${icon(i+1)}</i><span><b>${title}</b><small>${sub}</small></span></button>`).join('')}
+ ${[['GitHub','Issues & pull requests',1],['Controller','Workflow decisions',2],['kagent','Agents & sandboxes',3],['agentgateway','Identity & tokens',10],['MCP server','Tools & writes',4]].map(([title,sub,mark],i)=>`<button class="node n${i+1}" data-part="${i+1}"><i>${icon(mark)}</i><span><b>${title}</b><small>${sub}</small></span></button>`).join('')}
  </div><div class="article" id="part" aria-live="polite"></div></section>`
  choose('part',0,i=>$('part').innerHTML=article(parts[i]))
 }
