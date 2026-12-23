@@ -293,6 +293,9 @@ the proof bundle names it.
    own. Without it the author still sees the failed check, with no reason; the controller logs that
    the permission is missing.
 
+   The gate and the controller comment on issues through the author App too, so give it a neutral
+   name such as `<org>-kfactory` rather than one with "author".
+
    Note each App's ID, the logins `<app-slug>[bot]` of the author and reviewer Apps, and download a
    private key for each.
 6. **Branch protection on the default branch** of the repository: every context in the

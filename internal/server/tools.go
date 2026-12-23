@@ -93,7 +93,7 @@ func (s *Server) ask(h http.Header, a toolArgs) (wp.Obj, error) {
 	}
 	n, label := c.e.Issue, c.d.NeedsInfo
 	comment, err := s.call(c.token, "POST", s.repoPath(c.e.Repo, "/issues/%d/comments", n),
-		wp.Obj{{"body", questionsHeading + "\n\n" + questions + checkedAgainst(c.d)}})
+		wp.Obj{{"body", questionsHeading + "\n\n" + gateNote + "\n\n" + questions + checkedAgainst(c.d)}})
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func (s *Server) accept(h http.Header, a toolArgs) (wp.Obj, error) {
 		return nil, err
 	}
 	n, label := c.e.Issue, c.d.Ready
-	body := fmt.Sprintf("%s\n\n%s\n\n## Summary\n\n%s", criteriaHeading, strings.TrimSpace(criteria), strings.TrimSpace(summary)) +
+	body := fmt.Sprintf("%s\n\n%s\n\n%s\n\n## Summary\n\n%s", criteriaHeading, gateNote, strings.TrimSpace(criteria), strings.TrimSpace(summary)) +
 		checkedAgainst(c.d)
 	comment, err := s.call(c.token, "POST", s.repoPath(c.e.Repo, "/issues/%d/comments", n), wp.Obj{{"body", body}})
 	if err != nil {

@@ -84,6 +84,9 @@ criteria. Without it the default acceptance tester answers `changes` on every he
 The author App needs Actions: read so that the author sees why a GitHub Actions job failed (the
 failed step and the end of its log). Without it the author sees the failed check with no reason.
 
+The gate and the controller comment on issues through the author App too, so its name is what people
+see on their comments. A neutral name such as `<org>-kfactory` is clearer there than one with "author".
+
 Note each App's ID and the logins of the author and reviewer Apps (`<app-slug>[bot]`), and
 download a private key for each. See [Credentials](../../concepts/credentials) for
 why there are three.

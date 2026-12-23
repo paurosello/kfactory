@@ -58,7 +58,10 @@ const (
 	ctxRoute         = "kfactory/route"
 	criteriaHeading  = "## Acceptance criteria"
 	questionsHeading = "**kfactory spec gate: questions**"
-	maxDecline       = 2000
+	// gateNote follows the heading of both gate comments: GitHub shows them under the author App.
+	// It stays below the heading, which is what the server and the controller read.
+	gateNote   = "_Posted by the kfactory spec gate, not the author agent. Both use the same GitHub App._"
+	maxDecline = 2000
 
 	maxComments        = 30
 	maxBody            = 20000
