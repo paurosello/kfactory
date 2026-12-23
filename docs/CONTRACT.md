@@ -65,7 +65,7 @@ Everything two parts of kfactory must agree on.
   repositories of one owner (`github.repositories`, `KFACTORY_REPOS`, `owner/name` separated by
   commas or spaces; the controller and the MCP server read the same list). Each repository has
   its own issues, Agents (`kfactory.dev/repo-key`), definition and commit statuses; the token
-  Secrets cover the repositories that pass all three App checks. The MCP server serves an Agent only when its issue and
+  Secrets cover the repositories that pass every App's check. The MCP server serves an Agent only when its issue and
   pull request are in one listed repository, and every call it makes is for that repository.
 - [Controller scheduling](CONTROLLER.md) allows 1 to 16 issue workers per pass
   (`controller.issueWorkers`, `KFACTORY_ISSUE_WORKERS`, default 1).
@@ -549,12 +549,13 @@ request and the comparison again and merges nothing that moved or fell behind.
 
 ## 10. The MCP server
 
-One server, two gateway routes to it. The gateway adds a different token header on each:
+One server, two gateway routes to it, three with a gate App. The gateway adds a different token header on each:
 
 | Route | Header the gateway adds | Kinds served | RemoteMCPServer |
 |---|---|---|---|
 | `/author/mcp`, `/author/change`, `/author/submit.sh` | `x-github-author-token` | `gate`, `author` | `kfactory-author` |
 | `/review/mcp` | `x-github-review-token` | `router`, `reviewer` | `kfactory-review` |
+| `/gate/mcp` (only with a gate App) | `x-github-gate-token` | `gate` | `kfactory-gate` |
 
 The controller sets no `spec.egressPolicyRefs`. For the reviewed kagent build, the
 checkout grant applies only during preparation. Live inline Agents share a gateway origin
@@ -584,9 +585,9 @@ on HTTP); there are no built-in rules to fall back to.
 | Tool | Kind | Arguments | Effect |
 |---|---|---|---|
 | `get_issue` | gate | none | title, body, author, labels, comments (capped), the issue template's fields, `issue_spec` (the definition's issue spec, or null) and `issue_spec_commit` (the commit it was read at, or null), and `parent` or `sub_issues` (below) |
-| `ask` | gate | `questions: str` | comment headed `**kfactory spec gate: questions**`, label `labels.needsInfo`; once per gate turn: refused, posting nothing, while the author App's newest comment on the issue is a gate comment (questions or `Acceptance criteria`) with no comment by a person after it (its missing label is added then). In a turn for an edited issue (below) older gate comments do not count. With an issue spec the comment ends with `Checked against the issue spec at <sha7>.` |
+| `ask` | gate | `questions: str` | comment headed `**kfactory spec gate: questions**`, label `labels.needsInfo`; once per gate turn: refused, posting nothing, while the newest comment of the author App or the gate App on the issue is a gate comment (questions or `Acceptance criteria`) with no comment by a person after it (its missing label is added then). In a turn for an edited issue (below) older gate comments do not count. With an issue spec the comment ends with `Checked against the issue spec at <sha7>.` |
 | `accept` | gate | `summary: str`, `acceptance_criteria: str` | comment headed `Acceptance criteria`, label `labels.ready`; once per gate turn, as `ask` (one of the two per turn), with the same last line |
-| `get_task` | author | none | issue, accepted criteria (always from the author App's "Acceptance criteria" comment; null until it exists), `branch`, `base_branch`, `round`, `pull_request` or null, protected paths, how to submit, when to decline, and `parent` for a sub-issue |
+| `get_task` | author | none | issue, accepted criteria (always from the "Acceptance criteria" comment of the author App or the gate App; null until it exists), `branch`, `base_branch`, `round`, `pull_request` or null, protected paths, how to submit, when to decline, and `parent` for a sub-issue |
 | `get_feedback` | author | none | for the current head: failed checks (name, summary, log tail capped; for a GitHub Actions job whose check run has no output, the summary names its failed steps and the log tail is its log up to the last `##[error]` line, read with the author App's Actions read; refused or failed, the check keeps empty fields) and each review of a role in the current `review` stage (profile, verdict, body, inline comments) |
 | `resolve_base` | author | `resolutions: object` | Conflict rounds only. Map each path in `get_feedback.base_conflicts.files` to its full merged text. Returns `commit` and `round`. |
 | `decline` | author | `reason: str` | rounds 2 and later only: pull request comment `**kfactory author: no change in round <N>**`, a blank line, the reason (at most 2000 characters); once per round |
@@ -729,10 +730,10 @@ two in step.
 
 ## 11. Credentials
 
-Three GitHub Apps. The controller holds all three keys and mints hourly tokens
-into Secrets, patched and never deleted. The author, reviewer and merger Apps each check
+Three GitHub Apps, and an optional fourth for the gate. The controller holds all their keys and mints hourly tokens
+into Secrets, patched and never deleted. Each App checks
 `GET /repos/{owner}/{repo}/installation` before minting. Only repositories accessible
-to all three share the five tokens and receive controller passes. No token is minted for
+to every App share the tokens and receive controller passes. No token is minted for
 an empty list. Partial coverage is retried after at most 300 seconds plus polling delay.
 A failed refresh can reuse prior tokens except for repositories denied with 403, 404 or a
 suspended installation.
@@ -742,7 +743,16 @@ suspended installation.
 | `kfactory-git-read` | author | Substrate, for checkouts | contents read |
 | `kfactory-author-token` | author | the gateway, `/author/*` | issues write, contents write, pull requests write, statuses, checks and actions read (actions only when the App has it) |
 | `kfactory-review-token` | reviewer | the gateway, `/review/*` | contents read, issues read, pull requests write, statuses write |
+| `kfactory-gate-token` (only with a gate App) | gate | the gateway, `/gate/*` | issues write |
 | (in memory) | merger | the controller's merge step only | pull requests write, contents write, statuses write |
+
+The gate App (`github.apps.gate`, `KFACTORY_GATE_APP_ID`) puts the gate's comments and labels under
+their own name on GitHub. Without it the gate uses the author App, `kfactory-author` and
+`/author/mcp`. With it, new gate Agents use `kfactory-gate`; a gate Agent made before the App was
+added, or a bound AgentTemplate that names `kfactory-author`, keeps posting as the author App. The
+gate's questions and criteria count from both Apps, so issues in flight carry on. The controller
+still posts its own comments, the criteria of a definition without a `gate` stage included, as the
+author App.
 
 ## 12. Rules for everyone writing files here
 
@@ -950,7 +960,7 @@ By default the controller creates each Agent with `spec.template.inline`:
 `systemPrompt` from the role file, `modelConfig` `kfactory-model` or `kfactory-security-model`
 (or the ModelConfigs the install names instead, below),
 and the tool binding of its kind (`gate`, `author`: RemoteMCPServer `kfactory-author`; `router`,
-`reviewer`: `kfactory-review`). Every Agent gets the label `kfactory.dev/kind` and the annotation
+`reviewer`: `kfactory-review`; `gate` with a gate App: `kfactory-gate`). Every Agent gets the label `kfactory.dev/kind` and the annotation
 `kfactory.dev/definition` (the sha it was made from, or `unknown`). The MCP server decides which
 tools a session may call from `kfactory.dev/kind`. Public record lookups also require a
 current reviewer with `security: true`. The `post_review` tool writes

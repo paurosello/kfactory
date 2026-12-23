@@ -6,8 +6,8 @@
 # create; the chart never does.
 
 github:
-  # The repositories this install works on, each "owner/name", all of one owner. All three Apps
-  # are installed on each. One controller watches them all; the token Secrets the sandboxes use
+  # The repositories this install works on, each "owner/name", all of one owner. Every App
+  # is installed on each. One controller watches them all; the token Secrets the sandboxes use
   # cover every repository in the list.
   repositories: []
   # GitHub REST base URL. GraphQL is "<apiUrl>/graphql" for both workloads.
@@ -20,7 +20,7 @@ github:
     author:
       appId: ""
       # Its login as it appears on its comments: "<app-slug>[bot]". Only its "Acceptance criteria"
-      # comment counts; empty means no criteria are ever found.
+      # comment, or the gate App's, counts; empty means no criteria are ever found.
       botLogin: ""
       # Existing Secret with the App's private key (PEM).
       keySecret: {name: kfactory-author-app-key, key: private-key.pem}
@@ -36,6 +36,14 @@ github:
     merger:
       appId: ""
       keySecret: {name: kfactory-merger-app-key, key: private-key.pem}
+    # Gate App (optional): Issues write (and Metadata read), nothing else. With it the spec gate's
+    # questions, acceptance criteria and labels appear on issues under this App's own name. Its
+    # token is the Secret kfactory-gate-token. With an empty appId the gate posts as the author App.
+    gate:
+      appId: ""
+      # Its login, "<app-slug>[bot]"; required with appId.
+      botLogin: ""
+      keySecret: {name: kfactory-gate-app-key, key: private-key.pem}
 
 kagent:
   # The kagent controller, as reached from this namespace (sessions over gRPC-Web, turns over A2A).

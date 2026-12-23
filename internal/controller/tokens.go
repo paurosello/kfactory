@@ -14,7 +14,7 @@ import (
 	"os"
 )
 
-// Installation tokens of the three factory Apps. The App JWT is signed in Go (RS256), with no
+// Installation tokens of the factory Apps. The App JWT is signed in Go (RS256), with no
 // openssl binary. Tested by
 // verifying a signature with the public key; no token has been minted from GitHub with it.
 
@@ -122,9 +122,9 @@ type tokenScope struct {
 }
 
 // preflight checks even the first repository, which may itself be inaccessible.
-// Only a repository with all three installations can determine the shared IDs.
+// Only a repository with every App's installation can determine the shared IDs.
 func (c *Controller) preflight() (tokenScope, error) {
-	apps := []string{"author", "reviewer", "merger"}
+	apps := c.cfg.appNames()
 	scope := tokenScope{jwt: make(map[string]string)}
 	for _, app := range apps {
 		jwt, err := c.appJWT(app)
@@ -174,12 +174,12 @@ func (c *Controller) preflight() (tokenScope, error) {
 		}
 	}
 	if len(scope.repos) == 0 {
-		return scope, errors.New("no watched repository passed all three GitHub App installation checks")
+		return scope, errors.New("no watched repository passed all GitHub App installation checks")
 	}
 	return scope, nil
 }
 
-// refreshTokens mints the controller's own token, the three Secrets' tokens and the merger's.
+// refreshTokens mints the controller's own token, the Secrets' tokens and the merger's.
 func (c *Controller) refreshTokens() error {
 	scope, err := c.preflight()
 	if err != nil {
@@ -221,6 +221,12 @@ func (c *Controller) refreshTokens() error {
 	if err != nil {
 		return err
 	}
+	gate, e6 := "", ""
+	if _, ok := c.cfg.Apps["gate"]; ok { // it reads issues, comments on them and labels them, no more
+		if gate, e6, err = mint("gate", map[string]string{"issues": "write"}); err != nil {
+			return err
+		}
+	}
 	// Mint the complete set before updating any Secret.
 	basic := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + read))
 	if err := c.kube.PutSecret("kfactory-git-read", map[string]string{"authorization": "Basic " + basic}); err != nil {
@@ -231,6 +237,11 @@ func (c *Controller) refreshTokens() error {
 	}
 	if err := c.kube.PutSecret("kfactory-review-token", map[string]string{"token": review}); err != nil {
 		return err
+	}
+	if gate != "" {
+		if err := c.kube.PutSecret("kfactory-gate-token", map[string]string{"token": gate}); err != nil {
+			return err
+		}
 	}
 	c.tokens = map[string]string{"author": own, "merger": merger}
 	c.logins = make(map[string]string)
@@ -251,6 +262,9 @@ func (c *Controller) refreshTokens() error {
 	c.logf(fmt.Sprintf("tokens minted: controller (author App) until %s; Secret kfactory-git-read until %s; "+
 		"Secret kfactory-author-token until %s; Secret kfactory-review-token until %s; "+
 		"merger (in memory) until %s", e1, e2, e3, e4, e5))
+	if gate != "" {
+		c.logf("token minted: Secret kfactory-gate-token (gate App) until " + e6)
+	}
 	if !actions {
 		c.logf("the author App has no Actions: read permission: get_feedback gives the author no step or " +
 			"log of a failed GitHub Actions job")

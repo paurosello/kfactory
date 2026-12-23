@@ -9,6 +9,8 @@ defaults:
       author: {appId: "100001", botLogin: "example-author[bot]"}
       reviewer: {appId: "100002", botLogin: "example-reviewer[bot]"}
       merger: {appId: "100003"}
+      # Optional: the spec gate comments on issues under its own App's name.
+      # gate: {appId: "100004", botLogin: "example-gate[bot]"}
   merge: {autoClasses: []}
   features: {enabled: false}
   substrate:

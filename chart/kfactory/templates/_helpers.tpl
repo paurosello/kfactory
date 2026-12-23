@@ -147,7 +147,10 @@ jwtAuthentication:
 {{- $_ := set $seen (lower $repo) true }}
 {{- end }}
 {{- if not .Values.image.repository }}{{ fail "image.repository is required: where the kfactory image is pushed or loaded, for example ghcr.io/<owner>/kfactory/runtime" }}{{ end }}
-{{- range $app := list "author" "reviewer" "merger" }}
+{{- $gate := .Values.github.apps.gate }}
+{{- if and $gate.botLogin (not $gate.appId) }}{{ fail "github.apps.gate.botLogin needs github.apps.gate.appId: set both, or neither for a gate that posts as the author App" }}{{ end }}
+{{- if and $gate.appId (not $gate.botLogin) }}{{ fail "github.apps.gate.botLogin is required with github.apps.gate.appId: the gate App's login, \"<app-slug>[bot]\"" }}{{ end }}
+{{- range $app := include "kfactory.apps" . | fromJsonArray }}
 {{- $a := index $.Values.github.apps $app }}
 {{- if not $a.appId }}{{ fail (printf "github.apps.%s.appId is required: the numeric ID of the %s GitHub App" $app $app) }}{{ end }}
 {{- if not (regexMatch "^[1-9][0-9]*$" (include "kfactory.plain" $a.appId)) }}{{ fail (printf "github.apps.%s.appId must be a positive whole number in plain digits, for example 1234567: got %q" $app (include "kfactory.plain" $a.appId)) }}{{ end }}
@@ -215,4 +218,11 @@ jwtAuthentication:
 {{- end }}
 {{- if not (has .Values.gateway.serviceType (list "ClusterIP" "NodePort" "LoadBalancer")) }}{{ fail "gateway.serviceType must be ClusterIP, NodePort or LoadBalancer" }}{{ end }}
 {{- end }}
+{{- end }}
+
+{{/* The GitHub Apps of this install, as a JSON list: the three every install has, and the gate's own when github.apps.gate.appId is set. */}}
+{{- define "kfactory.apps" -}}
+{{- $apps := list "author" "reviewer" "merger" -}}
+{{- if .Values.github.apps.gate.appId }}{{ $apps = append $apps "gate" }}{{ end -}}
+{{- $apps | toJson -}}
 {{- end }}

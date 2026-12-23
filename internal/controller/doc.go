@@ -16,6 +16,8 @@
 //	KFACTORY_REVIEW_BOT_LOGIN       the reviewer App's login (required)
 //	KFACTORY_{AUTHOR,REVIEWER,MERGER}_APP_ID   App ids (required)
 //	KFACTORY_{AUTHOR,REVIEWER,MERGER}_APP_KEY  key files, /etc/kfactory/<app>/private-key.pem
+//	KFACTORY_GATE_APP_ID            the gate's own App; "" (default): the gate uses the author App
+//	KFACTORY_GATE_APP_KEY           its key file, /etc/kfactory/gate/private-key.pem
 //	KFACTORY_GITHUB_API             https://api.github.com (GraphQL at <api>/graphql)
 //	KFACTORY_KUBE_API               https://kubernetes.default.svc; overrides the in-cluster host
 //	KFACTORY_KAGENT_URL             kagent controller URL (required)

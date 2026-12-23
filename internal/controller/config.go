@@ -28,7 +28,7 @@ const (
 	maxCriteria = 60000
 )
 
-// App is one of the three factory GitHub Apps the controller holds a key of.
+// App is one of the factory GitHub Apps the controller holds a key of.
 type App struct {
 	ID      string
 	KeyFile string
@@ -47,7 +47,7 @@ type Config struct {
 	Repo                    string
 	Owner, Name             string
 	ReviewBot               string
-	Apps                    map[string]App // "author", "reviewer", "merger"
+	Apps                    map[string]App // "author", "reviewer", "merger", and "gate" when the install has one
 	GitHubAPI               string
 	GitHubGraphQL           string
 	KubeAPI                 string
@@ -143,6 +143,9 @@ func LoadConfig(getenv func(string) (string, bool), readFile func(string) ([]byt
 			return nil, err
 		}
 		c.Apps[app] = App{ID: id, KeyFile: get("KFACTORY_"+up+"_APP_KEY", "/etc/kfactory/"+app+"/private-key.pem")}
+	}
+	if id := strings.TrimSpace(get("KFACTORY_GATE_APP_ID", "")); id != "" {
+		c.Apps["gate"] = App{ID: id, KeyFile: get("KFACTORY_GATE_APP_KEY", "/etc/kfactory/gate/private-key.pem")}
 	}
 	c.GitHubAPI = strings.TrimRight(get("KFACTORY_GITHUB_API", "https://api.github.com"), "/")
 	c.GitHubGraphQL = c.GitHubAPI + "/graphql"
@@ -291,6 +294,24 @@ func parseAutoClasses(raw string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// appNames are the Apps of this install: the three every install has, then the gate's own, if any.
+func (c *Config) appNames() []string {
+	names := []string{"author", "reviewer", "merger"}
+	if _, ok := c.Apps["gate"]; ok {
+		names = append(names, "gate")
+	}
+	return names
+}
+
+// gateApps are the Apps whose comments can be the gate's: the author App, which posts them in an
+// install without a gate App and posted them before it had one, and the gate App.
+func (c *Config) gateApps() []string {
+	if _, ok := c.Apps["gate"]; ok {
+		return []string{"author", "gate"}
+	}
+	return []string{"author"}
 }
 
 func owner(repo string) string {

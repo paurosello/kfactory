@@ -22,7 +22,7 @@ such as an invalid definition or a failed GitHub read, is logged with its name a
 carry on. A webhook delivery from any of them starts a full pass of all of them.
 
 On startup and token refresh, the controller checks each repository with the author,
-reviewer and merger Apps. Check the controller log for the repository and App if access
+reviewer and merger Apps, and the gate App if there is one. Check the controller log for the repository and App if access
 is missing. Restore access in the App installation. Other accessible repositories continue
 working. With partial coverage, retries happen within five minutes plus polling delay.
 Shared tokens cover the accessible repositories. The MCP server,

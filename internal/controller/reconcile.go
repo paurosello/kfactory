@@ -82,7 +82,7 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 		if err != nil {
 			return v, err
 		}
-		v.Reply, v.ReplyAt = personReply(comments, c.logins["author"])
+		v.Reply, v.ReplyAt = personReply(comments, c.gateLogins()...)
 	}
 	var author map[string]any
 	for _, agent := range agents {
@@ -228,12 +228,22 @@ func (c *Controller) handOff(v View, reason, then string) error {
 	return nil
 }
 
+// gateLogins are the logins the gate's comments can have ("" for one GitHub did not give).
+func (c *Controller) gateLogins() []string {
+	var logins []string
+	for _, app := range c.cfg.gateApps() {
+		logins = append(logins, c.logins[app])
+	}
+	return logins
+}
+
 // postCriteria: with no gate stage the issue body becomes the acceptance criteria, posted once
 // as the gate's accept tool posts them, so that later edits of the issue do not change what the
-// change is checked against. A comment of that form already there is the criteria.
+// change is checked against. A comment of that form already there, a gate's from before its stage was
+// removed included, is the criteria.
 func (c *Controller) postCriteria(v View) error {
 	n := v.Issue.Number
-	own, err := c.ownComments(n)
+	own, err := c.commentsBy(n, c.cfg.gateApps()...)
 	if err != nil {
 		return err
 	}

@@ -221,7 +221,13 @@ func (s *Server) issueComments(token, repo string, number int) ([]any, error) {
 	return s.pages(token, s.repoPath(repo, "/issues/%d/comments", number), maxListPages)
 }
 
-// criteria is the author App's Acceptance criteria comment, posted by the gate or, without a
+// postsCriteria says whether a login can post the gate's comments: the author App, which does so
+// in an install without a gate App and did before it had one, and the gate App.
+func (s *Server) postsCriteria(login any) bool {
+	return login == s.cfg.AuthorBotLogin || s.cfg.GateBotLogin != "" && login == s.cfg.GateBotLogin
+}
+
+// criteria is the factory's Acceptance criteria comment, posted by the gate or, without a
 // gate stage, by the controller from the body before the first author turn. Never the live body:
 // the issue's author could rewrite it mid-review.
 func (s *Server) criteria(token, repo string, n int) (any, error) {
@@ -232,8 +238,8 @@ func (s *Server) criteria(token, repo string, n int) (any, error) {
 	return s.acceptedCriteria(comments), nil
 }
 
-// acceptedCriteria is the body of the newest comment by the author App's bot headed Acceptance
-// criteria, or nil.
+// acceptedCriteria is the body of the newest comment by the author or gate App's bot headed
+// Acceptance criteria, or nil.
 func (s *Server) acceptedCriteria(comments []any) any {
 	if s.cfg.AuthorBotLogin == "" {
 		return nil
@@ -241,7 +247,7 @@ func (s *Server) acceptedCriteria(comments []any) any {
 	for i := len(comments) - 1; i >= 0; i-- {
 		c := comments[i]
 		body := wp.Str(wp.Get(c, "body"))
-		if wp.Get(wp.Get(c, "user"), "login") == s.cfg.AuthorBotLogin && strings.HasPrefix(body, criteriaHeading) {
+		if s.postsCriteria(wp.Get(wp.Get(c, "user"), "login")) && strings.HasPrefix(body, criteriaHeading) {
 			return wp.Runes(body, maxIssueBody)
 		}
 	}

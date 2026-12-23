@@ -33,7 +33,7 @@ cannot verify Secret contents, model access, network isolation or GitHub permiss
 ## Overview
 
 1. Prepare the stack: kagent, Agent Substrate and agentgateway.
-2. Create three GitHub Apps and install them on the repository.
+2. Create the GitHub Apps and install them on the repository.
 3. Protect the default branch and create the labels.
 4. Create the Secrets and a values file.
 5. Install the Helm chart and check it.
@@ -69,7 +69,8 @@ Configure the stack as follows:
 
 ## GitHub Apps
 
-Create three GitHub Apps and install each on every watched repository. Each needs Metadata: read plus
+Create three GitHub Apps, and preferably the fourth for the gate, and install each on every watched
+repository. Each needs Metadata: read plus
 the repository permissions below.
 
 | App | Permissions | Used for |
@@ -77,6 +78,7 @@ the repository permissions below.
 | **Author** | Issues: write, Contents: write, Pull requests: write, Commit statuses: read, Checks: read, Actions: read. **No Workflows permission.** | The controller's own calls; the Secret `kfactory-git-read` (checkouts); the Secret `kfactory-author-token` (the `/author/*` route) |
 | **Reviewer** | Contents: read, Issues: read, Pull requests: write, Commit statuses: write | The Secret `kfactory-review-token` (the `/review/*` route) |
 | **Merger** | Pull requests: write, Contents: write, Commit statuses: write | `kfactory/decision`, `kfactory/definition`, `kfactory/route` when there is no router, the approval and the merge. Kept in the controller's memory only. |
+| **Gate** (optional) | Issues: write | The Secret `kfactory-gate-token` (the `/gate/*` route): the spec gate's comments and labels |
 
 The reviewer App needs Issues: read so that reviewers can see the issue and its acceptance
 criteria. Without it the default acceptance tester answers `changes` on every head.
@@ -84,9 +86,12 @@ criteria. Without it the default acceptance tester answers `changes` on every he
 The author App needs Actions: read so that the author sees why a GitHub Actions job failed (the
 failed step and the end of its log). Without it the author sees the failed check with no reason.
 
-Note each App's ID and the logins of the author and reviewer Apps (`<app-slug>[bot]`), and
+The gate App is optional and recommended. With it, GitHub shows the spec gate's questions and
+acceptance criteria under the gate's own name. Without it they appear under the author App's.
+
+Note each App's ID and the logins of the author, reviewer and gate Apps (`<app-slug>[bot]`), and
 download a private key for each. See [Credentials](../../concepts/credentials) for
-why there are three.
+why they are separate.
 
 ## The repository
 
@@ -128,6 +133,9 @@ kubectl -n kfactory create secret generic kfactory-reviewer-app-key \
   --from-file=private-key.pem=<reviewer .pem>
 kubectl -n kfactory create secret generic kfactory-merger-app-key \
   --from-file=private-key.pem=<merger .pem>
+# only with a gate App
+kubectl -n kfactory create secret generic kfactory-gate-app-key \
+  --from-file=private-key.pem=<gate .pem>
 
 kubectl -n kfactory create secret generic kfactory-model \
   --from-file=api-key=<file with the key>
@@ -202,12 +210,12 @@ to `helm template`, and never apply its output.
 | Service `kfactory-controller-webhook` | Only with `controller.webhook.enabled`. ClusterIP. |
 | Deployment `kfactory-mcp-server` (2 replicas) and Service | Runs `kfactory mcp-server`: the agents' tools and the author's write path. |
 | Gateway `kfactory-gw`, HTTPRoutes `kfactory-author` and `kfactory-review` | The only path from a session to the tools. Each route verifies the session's JWT and adds its own token header. |
-| RemoteMCPServers `kfactory-author`, `kfactory-review` | The tool bindings, one per route. |
+| RemoteMCPServers `kfactory-author`, `kfactory-review`, and `kfactory-gate` with a gate App | The tool bindings, one per route. |
 | WorkerPool `kfactory-pool`, Harness `kfactory`, ModelConfigs `kfactory-model` and `kfactory-security-model` | Where agents run and which models they use. |
 | ModelConfig `kfactory-model-<step>` per `stepModels` entry; Harness `kfactory-codex` or `kfactory-kagent` when an entry asks for it | A model for one step. See [A model per step](../../configuration/helm-values#a-model-per-step). |
 
-The controller creates and patches the three token Secrets (`kfactory-git-read`,
-`kfactory-author-token`, `kfactory-review-token`) and the ConfigMap `kfactory-definition`.
+The controller creates and patches the token Secrets (`kfactory-git-read`,
+`kfactory-author-token`, `kfactory-review-token`, and `kfactory-gate-token` with a gate App) and the ConfigMap `kfactory-definition`.
 They are not part of the Helm release, so `helm upgrade` never resets them and
 `helm uninstall` leaves them behind. The same holds for the `kfactory-tools-<hash>` Harnesses it
 creates for [tooling images](../../configuration/tooling) when `tooling.allowedImages` is set.
