@@ -241,7 +241,7 @@ function drawing(viewBox){
  return {box,poly,dot,decal,thin,svg:()=>s+'</svg>',ink,white,gray,shade,orange,dark}
 }
 function factory(){
- const {box,poly,dot,decal,thin,svg,ink,white,gray,shade,orange,dark}=drawing('-228 -160 444 346')
+ const {box,poly,dot,decal,thin,svg,ink,white,gray,shade,orange,dark}=drawing('-228 -160 444 350')
  // Purple is kept for the two logos, so that they stand out.
  const purple='#942de7',side='#90938d'
  function belt(x,w){
@@ -283,16 +283,18 @@ function factory(){
   decal(kagentMark,left,y+12,64,scale,purple)
  }
  const yard=216
- function fenceX(x,end){
-  for(const z of [12,22])box(x,yard,z,end-x,2,3,white,white,gray)
-  for(let i=x;i<=end-3;i+=12)box(i,yard-1,7,4,4,23,white,white,gray)
+ // A low fence runs around the whole site, with gaps where the belts pass.
+ function fenceX(y,x,end){
+  for(const z of [10,15])box(x,y,z,end-x,2,2,white,white,gray)
+  for(let i=x+(end-4-x)%12;i<=end-4;i+=12)box(i,y-1,7,4,4,13,white,white,gray)
  }
- function fenceY(x){
-  for(const z of [12,22])box(x,98,z,2,yard-98,3,white,white,gray)
-  for(let i=98;i<yard;i+=12)box(x-1,i,7,4,4,23,white,white,gray)
+ function fenceY(x,y,end){
+  for(const z of [10,15])box(x,y,z,2,end-y,2,white,white,gray)
+  for(let i=y;i<=end-4;i+=12)box(x-1,i,7,4,4,13,white,white,gray)
  }
- box(-15,-8,-3,172,234,4,gray,ink,ink)
- box(-15,-8,1,172,234,6,white,gray,shade)
+ box(-15,-8,-3,185,234,4,gray,ink,ink)
+ box(-15,-8,1,185,234,6,white,gray,shade)
+ thin(()=>{fenceX(-5,-11,167);fenceY(-11,7,43)})
  belt(-87,98);parcel(-75);parcel(-37)
  box(2,0,7,130,105,64)
  for(let x of [19,54]){
@@ -323,22 +325,23 @@ function factory(){
  box(132,39,7,6,56,48,gray,gray,ink)
  for(let i=0;i<3;i++)box(138,40,44+i*4,2,54,3,gray,ink,shade)
  box(134,35,55,12,64,5,orange,dark,orange)
+ thin(()=>fenceY(164,-5,43))
  belt(138,108);parcel(154);parcel(199)
- thin(()=>fenceY(-11))
+ thin(()=>fenceY(-11,93,yard-4))
  worker(8,122)
  worker(122,118)
  worker(98,174,true)
  // agentgateway is the gate: the way in and out of the fenced yard.
  // Its door stands open into the yard.
  thin(()=>{
-  for(const z of [14,28])box(-1,yard-36,z,2,34,3,white,white,gray)
-  for(let i=0;i<4;i++)box(-2,yard-36+i*9,9,4,4,28,white,white,gray)
+  for(const z of [12,20])box(-1,yard-36,z,2,34,2,white,white,gray)
+  for(let i=0;i<4;i++)box(-2,yard-36+i*9,9,4,4,18,white,white,gray)
  })
  box(-11,yard-3,7,8,8,56,ink,ink,ink)
  box(39,yard-3,7,8,8,56,ink,ink,ink)
  box(-16,yard-4,58,68,10,38,white,'#fffef6',gray)
  decal(agentgatewayMark,18-532.86*.06,yard+6.2,77+532.5*.06,.06,'#8023C3')
- thin(()=>{fenceX(50,153);fenceY(151)})
+ thin(()=>{fenceY(164,93,yard);fenceX(yard,47,167)})
  return svg()
 }
 function studio(){
