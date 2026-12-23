@@ -250,10 +250,13 @@ function factory(){
   for(let i=x+1;i<x+w-3;i+=6)box(i,47,22,4,40,1,gray)
   for(let i=x+5;i<x+w;i+=9)dot(i,88,19,2,white)
  }
- function parcel(x){
-  box(x,55,24,21,21,19,'#ffb37d',orange,dark)
-  box(x+8,55,38,5,21,5,white,white,gray)
+ // A cardboard box. The tape lies flat on the lid and folds down over the front.
+ function carton(x,y,z,w,d,h){
+  const a=x+w*.38,b=x+w*.62,c=z+h,front=y+d
+  box(x,y,z,w,d,h,'#ffb37d',orange,dark)
+  thin(()=>poly('#fffef6',[a,y,c],[b,y,c],[b,front,c],[b,front,c-h*.35],[a,front,c-h*.35],[a,front,c]))
  }
+ const parcel=x=>carton(x,56,23,22,22,18)
  // A kagent agent at work: the kagent mark is its head.
  function worker(x,y,carries){
   box(x+3,y+3,7,5,6,9,ink,ink,ink)
@@ -270,10 +273,7 @@ function factory(){
   }
   thin(()=>arm(x-3))
   box(x+1,y+1,16,16,10,15,orange,orange,dark)
-  if(carries){
-   box(x+1,y+11,17,16,12,12,'#ffb37d',orange,dark)
-   box(x+7,y+11,29,4,12,.5,white,white,gray)
-  }
+  if(carries)carton(x+1,y+11,17,16,12,12)
   thin(()=>arm(x+17))
   const scale=.096,left=x-9,line='var(--iso-line)'
   // The outline goes down first, all the way along, then the sides cover its inner half.
