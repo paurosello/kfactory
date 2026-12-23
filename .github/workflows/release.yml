@@ -99,7 +99,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          helm push "dist/kfactory-${TAG#v}.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY,,}/charts"
+          # ghcr.io can answer "not found" for a manifest it has just accepted, so try again.
+          for attempt in 1 2 3 4 5; do
+            helm push "dist/kfactory-${TAG#v}.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY,,}/charts" && exit 0
+            echo "::warning::Chart push attempt ${attempt} failed"
+            sleep $((attempt * 5))
+          done
+          exit 1
 
       - name: Release notes from the changelog
         run: |
