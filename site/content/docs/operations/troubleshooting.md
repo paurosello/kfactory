@@ -5,7 +5,7 @@ weight: 80
 
 # Troubleshooting
 
-Start with these three commands:
+Start with these three commands, from a checkout of the watched repository:
 
 ```sh
 kfactory doctor --local --github --cluster --repo example-org/orders --namespace kfactory
@@ -15,7 +15,7 @@ kfactory web                  # open http://127.0.0.1:8080/
 
 `doctor` checks the checkout, GitHub (labels, branch protection, checks on a recent pull
 request) and the cluster (replicas, App IDs, definition ConfigMap, gateway and MCP bindings).
-It cannot verify App permissions, model access or network connectivity. `plan --issue` estimates
+It does not check the optional gate App, and cannot verify App permissions, model access or network connectivity. `plan --issue` estimates
 the current stage from labels and checks; `web` shows the actual Agent phases, not their errors.
 
 For the [web dashboard](../../reference/cli#web), check the namespace and verify that
@@ -34,12 +34,15 @@ kubectl -n kfactory get agents -l app.kubernetes.io/name=kfactory \
 **Nothing happens when I label an issue.**
 Check `kfactory/definition` on the default branch head. With an invalid definition no new issue
 starts; the status description has the error. Check that the label matches `labels.trigger`
-and that the controller log shows passes.
+and that the controller log shows passes. Look there for `skipping repository`: every App, the gate App
+included if you set one, must be installed on the repository. If the controller pod does not start, check
+that the Secret of each App key exists.
 
 **The gate keeps asking questions.**
 It looks again after each newer comment by a person, once that comment is
 `limits.replyWaitSeconds` old (a minute by default). Answer on the issue, not on the pull
-request, and put the whole answer in before the wait is up: each new comment restarts it.
+request, and put the whole answer in before the wait is up: each new comment restarts it. Editing the
+issue's title or text also makes the gate look again, after the same wait.
 
 **The gate does not react to my answer.**
 It waits until the newest comment by a person is `limits.replyWaitSeconds` old (a minute by
@@ -58,8 +61,9 @@ out draft pull requests, and for a job it `needs:` that failed or was skipped. M
 unconditional or require another check, then push and remove the `needsHuman` label.
 
 **The acceptance tester answers `changes` on every head.**
-Its sandbox is missing your test tools (see [Acceptance tester sandbox](../acceptance-tester-sandbox)), or the
-reviewer App lacks Issues: read and cannot see the acceptance criteria.
+Its sandbox is missing your test tools (see [Acceptance tester sandbox](../acceptance-tester-sandbox)), or it
+cannot see the acceptance criteria. Then the reviewer App lacks Issues: read, or
+`github.apps.author.botLogin` or `github.apps.gate.botLogin` is not the login of the App that posted them.
 
 **No `kfactory/decision` although all reviews passed.**
 The controller found conflicting evidence: two producers for one context, a status not written
@@ -93,4 +97,4 @@ once the service answers. See [Outages](../controller#outages).
 | --- | --- | --- | --- |
 | `validate` | valid | invalid, or no `factory.yaml` | bad arguments |
 | `config resolve` | success | load or output error | bad arguments |
-| `doctor` | no errors (warnings allowed) | at least one error | bad arguments |
+| `doctor` | no errors (warnings allowed) | at least one error, or no `factory.yaml` | bad arguments |

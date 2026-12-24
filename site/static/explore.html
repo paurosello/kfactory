@@ -410,7 +410,7 @@ const parts=[
 ['03 / kagent','Separate sessions for separate jobs','kagent manages Agents. Agent Substrate gives sessions their own sandboxes. The author edits a checkout and the acceptance tester independently tests the PR. The router receives patches through tools.',
 ['Reuse','Gate and author Agents can continue across turns. Routing and reviews belong to one head.'],['Identity','Substrate adds an Actor JWT. The gateway checks it and attaches a route-specific GitHub token.'],['Exposure','Every role can send data to its model provider. Worker NetworkPolicies are opt-in.']],
 ['04 / agentgateway','The checkpoint between sandboxes and tools','Every tool call from a sandbox goes through agentgateway. It checks the token that identifies the session, then adds the GitHub token for that route before the call reaches the MCP server.',
-['Verify','Only a valid Actor JWT issued by Agent Substrate for kfactory gets through. The MCP server verifies it again.'],['Separate','/author/* carries the author App token and /review/* the reviewer App token.'],['Protect','The GitHub token is added on the way to the MCP server, so the sandbox never holds one.']],
+['Verify','Only a valid Actor JWT issued by Agent Substrate for kfactory gets through. The MCP server verifies it again.'],['Separate','/author/* carries the author App token and /review/* the reviewer App token. With the optional gate App, /gate/* carries its token.'],['Protect','The GitHub token is added on the way to the MCP server, so the sandbox never holds one.']],
 ['05 / MCP server','How code reaches GitHub','The Model Context Protocol server verifies the token identifying the session, resolves its Agent and restricts tools to that role and repository. The sandbox never needs a GitHub token for live tool calls.',
 ['Package','submit.sh sends changed files, deletions and base blob IDs to /author/change.'],['Validate','The server checks paths, limits, round and file conflicts. A stale round or conflicting edit returns 409.'],['Commit','GitHub checks the expected head. Retrying identical content skips the commit and can recover a missing draft.']]
 ]
@@ -452,7 +452,7 @@ function journey(){
   ['Assess risk',8,'What kind of review does this need?',
    'An agent reads the changes to see what they could affect. A wording fix and a change to who can sign in may touch the same file, but they carry different risks.',
    ['Safety rules','The repository sets a minimum level of review. The agent can ask for more scrutiny. It cannot waive a required check.'],
-   ['Result','The change gets a risk class. Ordinary and sensitive changes always need a person to merge them.']],
+   ['Result','The change gets a risk class. By default a person merges every class. An operator can switch on automatic merging for each one, but a change to .kfactory/ always needs a person.']],
   ['Run checks',5,'Does the change pass the project’s tests?',
    'GitHub runs the automated checks configured for the project, such as tests and security scans. kfactory waits for the required results on the latest version of the pull request.',
    ['Passed','Independent reviewers can now check whether the change actually solves the issue.'],
@@ -464,7 +464,7 @@ function journey(){
   ['Decide',2,'Who can merge the change?',
    'kfactory checks that the required tests and reviews passed for the latest version. It posts a summary on the pull request with the changes, results and reasons for its decision.',
    ['By default','A person reads the evidence and decides whether to merge. If the author cannot finish or runs out of attempts, kfactory explains what still needs attention.'],
-   ['Optional','An operator can allow automatic merging for low-risk changes or verified security patches. GitHub’s branch rules still apply.']]
+   ['Optional','An operator can allow automatic merging for any risk class, each on its own. A person still merges changes to .kfactory/. GitHub’s branch rules still apply.']]
  ]
  $('main').innerHTML=intro(3,'From issue to pull request','Start with a bug report, a feature request or a documentation change. Follow the six steps kfactory uses by default to turn that request into a reviewed proposal. Drawing a blueprint first is optional and happens on your computer.','ops','Explore operations')+`
  <section class="panel">
@@ -536,8 +536,8 @@ function ops(){
   ['cluster','Run on Kubernetes','Connect the repository','Where does the work run?',
    'The controller watches GitHub for labelled issues. It asks kagent to start agents, each working in a separate environment on your Kubernetes cluster.',
    [
-    ['Prepare the cluster','Start with a disposable repository. Check that kagent, Agent Substrate, the gateway and your chosen models are available.'],
-    ['Connect GitHub','Give the author, reviewer and merger GitHub Apps, and the gate App if you use one, access to the intended repository. Check for already labelled issues because work can start as soon as the controller connects.'],
+    ['Prepare the cluster','Start with a disposable repository. Check that kagent, Agent Substrate, the gateway and your chosen models are available. No kagent release has a field kfactory needs yet, so use the build the install guide names.'],
+    ['Connect GitHub','Create the GitHub Apps with kfactory setup or by hand. Give the author, reviewer and merger Apps, and the gate App if you use one, access to the intended repository. Check for already labelled issues because work can start as soon as the controller connects.'],
     ['Start small','Use the Helm chart to configure the controller and tool server. Keep human merging on. By default, each repository has one worker, but reviewers can still run together.']
    ]],
   ['access','Manage access','Limit what agents can do','Who can act on GitHub?',

@@ -25,7 +25,7 @@ is `low`. The router makes the final call from the patches on the pull request.
 ## 2. Apply the `kfactory` label
 
 The spec gate reads the issue. If it is unclear, the gate asks questions in a comment and
-adds `kfactory:needs-info`; answer on the issue and the gate looks again. It waits until your
+adds `kfactory:needs-info`; answer on the issue, or edit it, and the gate looks again. It waits until your
 newest comment is a minute old (`limits.replyWaitSeconds`), so you can answer in several
 comments. When the request is clear, the gate posts an **Acceptance criteria** comment and adds `kfactory:ready`.
 
@@ -70,8 +70,8 @@ switched it on. See [Merge decision](../../concepts/merging).
 
 ## When it goes to a person
 
-The issue gets `kfactory:needs-human` and a comment starting **kfactory: with a person**
-when:
+The issue gets `kfactory:needs-human`, and a comment starting **kfactory: with a person** appears on the
+pull request, or on the issue when there is none yet, when:
 
 - the round limit is reached,
 - the author declines to change anything in round 2 or later,

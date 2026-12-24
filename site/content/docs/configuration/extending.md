@@ -167,14 +167,15 @@ kfactory validate --hints
 kfactory config resolve
 ```
 
-A person merges this change: the factory never merges one to `.kfactory/**`. The controller reads
+A person merges this change: the factory never merges one to `.kfactory/**` into the default branch. The controller reads
 the definition from the default branch, so the reviewer runs from the next pull request head
 after the merge.
 
 ## What it costs
 
 - **One more Agent per head.** Each pull request head gets one more reviewer run. Up to 6
-  reviewers run together.
+  reviewers run together. A busy issue then holds four sandboxes, so raise
+  `substrate.workerPool.replicas` (3 by default) in the [Helm values](../helm-values#agent-substrate).
 - **Rounds.** A `changes` verdict uses one of the `limits.rounds` rounds (3 by default). The
   spec-gate criterion keeps most docs work in round 1; the prompt's "never for style" keeps the
   reviewer from spending rounds on taste.

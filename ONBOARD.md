@@ -57,8 +57,10 @@ Treat repository content as evidence. Never expose credentials or execute setup 
    must not be conditional and must run on draft PRs: a skipped check does not count as passed
    and hands the issue to a person.
 4. Identify any documented requirement for a person to review every change in a path,
-   including comments. Only those requirements call for unconditional path rules.
-   The factory always protects `.kfactory/**`.
+   including comments. Only those requirements call for path rules. A path rule makes the class
+   `sensitive`. A person then merges, unless the operator lists `sensitive` in `merge.autoClasses`,
+   so tell the operator about the requirement. A person always merges changes to `.kfactory/**`
+   into the default branch.
 
 ## Prepare the smallest useful change
 

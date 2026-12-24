@@ -151,7 +151,7 @@ A definition may omit routing for policy alone.
 
 | Kind (`kfactory.dev/kind`) | Agent name (`<role>` is `kfactory.dev/role`) | Lifetime | Workspace | RemoteMCPServer |
 |---|---|---|---|---|
-| `gate` | `<role>-<repo>-<issue>` | one Agent per issue; each turn on the same session (a retry opens a new one) | default branch head when the Agent is made, depth 1 | `kfactory-author` |
+| `gate` | `<role>-<repo>-<issue>` | one Agent per issue; each turn on the same session (a retry opens a new one) | default branch head when the Agent is made, depth 1 | `kfactory-author`, or `kfactory-gate` with a gate App (section 11) |
 | `author` | `<role>-<repo>-<issue>` | one Agent per issue, recreated for the next revision after a base conflict resolution | round 1: default branch head when the Agent is made, depth 1. A new session in round 2 or later: the head of `kfactory/issue-<n>`, depth 1 | `kfactory-author` |
 | `router` | `<role>-<repo>-<pr>-<sha7>` | new Agent per pull request head | none | `kfactory-review` |
 | `reviewer` | `<role>-<repo>-<pr>-<sha7>` | new Agent per pull request head, one per role of the `review` stage | head, deep enough for the merge base | `kfactory-review` |
@@ -237,7 +237,7 @@ or `failure`; `pending` while running):
 |---|---|---|---|
 | `kfactory/route` | server, on `set_route`; with no `route` stage, the controller (the rule floor) | reviewer; merger when set by the controller | `class=<low\|security-patch\|normal\|sensitive>` |
 | `kfactory/<role>`, one per reviewer of the `review` stage (default `kfactory/acceptance-tester`, `kfactory/security`) | server, on `post_review` | reviewer | `pass` or `changes` (state `success` / `failure`) |
-| `kfactory/decision` | controller | merger | `ready: <class>, <human\|automatic\|automatic (shadow)>` or the first thing missing |
+| `kfactory/decision` | controller | merger | `ready: <class>, <human\|automatic\|automatic (shadow)>` or the first thing missing; after a failed delivery, what failed (`automatic merge refused, a person merges: …`, `automatic merge interrupted, a person merges`, `review request rejected (422): …`) |
 | `kfactory/definition`, on the default branch head | controller | merger | `valid: repository`, or the error message (state `failure`; without `.kfactory/factory.yaml`: `.kfactory/factory.yaml: missing; run kfactory init to create the definition`) |
 | CI contexts | the repository's workflow | Actions | named in the definition: `checks.required` (default `ci`, `security-scan`) |
 
@@ -275,7 +275,8 @@ and its own Agents, and takes at most one step per issue. Decide the step in one
 (`next_step(view) -> Step`) so it can be unit-tested without fakes.
 
 Labels, checks and limits are the definition's (`labels`, `checks`, `limits`; defaults in
-section 6 and 13). An issue with the `needsHuman` label waits except for unfinished hand-off delivery. While the definition is invalid,
+section 6 and 13). An issue with the `needsHuman` label waits, except that an unfinished delivery of a
+published decision is completed while the `trigger` label is there. While the definition is invalid,
 no new issue starts. A final `kfactory/decision` ends work on that head.
 
 1. `gate` stage present, issue open, `trigger` label, no `ready`, no pull request: gate turn
@@ -283,7 +284,7 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
    a person newer than the gate's last questions or acceptance criteria: gate turn (the
    controller removes `needsInfo` first). Every other comment of an App is ignored, the author
    App's own hand-offs included: it is no reply and does not hide one (if GitHub gives no
-   `app_slug` for the author App, questions or criteria by any bot count). A turn
+   `app_slug` for the author App or the gate App, questions or criteria by any bot count). A turn
    for a comment waits until that comment is `limits.replyWaitSeconds` old (by its
    `created_at`), so that the person can add further comments; a newer comment restarts the
    wait. An edit answers too: with `needsInfo`, no newer reply, and a title or body whose hash
@@ -536,7 +537,7 @@ decide_feature(view) -> as decide
 execute(github, repo, number, head, commit) -> {merged: bool, status, message}
     Approves the pull request and squash-merges it with the merger token, passing `sha=head` so
     GitHub refuses if the head moved. The squash commit is `<pull request title> (#<n>)` and
-    `Issue: #<n>`, without the round trailers GitHub's own message would quote. github is a function (method, path, body) -> (status, JSON).
+    `Issue: #<n>` (for a sub-issue also `Part of: #<parent>`), without the round trailers GitHub's own message would quote. github is a function (method, path, body) -> (status, JSON).
     Never retries a refusal.
 ```
 
@@ -588,7 +589,7 @@ on HTTP); there are no built-in rules to fall back to.
 | Tool | Kind | Arguments | Effect |
 |---|---|---|---|
 | `get_issue` | gate | none | title, body, author, labels, comments (capped), the issue template's fields, `issue_spec` (the definition's issue spec, or null) and `issue_spec_commit` (the commit it was read at, or null), and `parent` or `sub_issues` (below) |
-| `ask` | gate | `questions: str` | comment headed `**kfactory spec gate: questions**`, label `labels.needsInfo`; once per gate turn: refused, posting nothing, while the newest comment of the author App or the gate App on the issue is a gate comment (questions or `Acceptance criteria`) with no comment by a person after it (its missing label is added then). In a turn for an edited issue (below) older gate comments do not count. With an issue spec the comment ends with `Checked against the issue spec at <sha7>.` |
+| `ask` | gate | `questions: str` | comment headed `**kfactory spec gate: questions**`, label `labels.needsInfo`; once per gate turn: refused, posting nothing, while a gate comment (questions or `Acceptance criteria`) by the author App or the gate App has no comment by a person after it (its missing label is added then). In a turn for an edited issue (below) older gate comments do not count. With an issue spec the comment ends with `Checked against the issue spec at <sha7>.` |
 | `accept` | gate | `summary: str`, `acceptance_criteria: str` | comment headed `Acceptance criteria`, label `labels.ready`; once per gate turn, as `ask` (one of the two per turn), with the same last line |
 | `get_task` | author | none | issue, accepted criteria (always from the "Acceptance criteria" comment of the author App or the gate App; null until it exists), `branch`, `base_branch`, `round`, `pull_request` or null, protected paths, how to submit, when to decline, and `parent` for a sub-issue |
 | `get_feedback` | author | none | for the current head: failed checks (name, summary, log tail capped; for a GitHub Actions job whose check run has no output, the summary names its failed steps and the log tail is its log up to the last `##[error]` line, read with the author App's Actions read; refused or failed, the check keeps empty fields) and each review of a role in the current `review` stage (profile, verdict, body, inline comments) |
@@ -619,8 +620,8 @@ the annotations change just before the turn starts.
 `kfactory.dev/base` with a value that matches `^kfactory/issue-[1-9][0-9]*$` and names another issue.
 Any other value is ignored. The Agent is then one of a sub-issue: the base is that feature branch,
 and the number in it is the parent. Its tools return `parent`: `{number, title, body,
-acceptance_criteria}`, with the criteria from the author App's comment on the parent, or null.
-An Agent annotated `kfactory.dev/feature: "true"` works on a parent: `get_issue` and `get_pr` return
+acceptance_criteria}`, with the criteria from the author App's or the gate App's comment on the parent, or null.
+An Agent annotated `kfactory.dev/feature: "true"` works on a parent: `get_issue`, `get_task` and `get_pr` return
 `sub_issues`, up to 100 of `{number, title, state, body}` with 2000 characters of each body. All of
 it is untrusted text. When GitHub does not answer for them the tool fails, so that an agent never
 mistakes a part for a whole issue.
@@ -747,7 +748,8 @@ suspended installation.
 | `kfactory-author-token` | author | the gateway, `/author/*` | issues write, contents write, pull requests write, statuses, checks and actions read (actions only when the App has it) |
 | `kfactory-review-token` | reviewer | the gateway, `/review/*` | contents read, issues read, pull requests write, statuses write |
 | `kfactory-gate-token` (only with a gate App) | gate | the gateway, `/gate/*` | issues write |
-| (in memory) | merger | the controller's merge step only | pull requests write, contents write, statuses write |
+| (in memory) | author | the controller, for its own calls: comments, labels, branches and pull requests | issues write, contents write, pull requests write, statuses and checks read |
+| (in memory) | merger | the controller, for `kfactory/decision`, `kfactory/definition`, `kfactory/route` without a `route` stage, the approval and the merge | pull requests write, contents write, statuses write |
 
 The gate App (`github.apps.gate`, `KFACTORY_GATE_APP_ID`) puts the gate's comments and labels under
 their own name on GitHub. Without it the gate uses the author App, `kfactory-author` and
@@ -777,7 +779,7 @@ could otherwise rewrite its own reviewer. `.kfactory/**` is always a protected p
 `policy.yaml` says.
 
 ```
-.kfactory/factory.yaml        version, labels, checks, limits, stages, tooling
+.kfactory/factory.yaml        version, labels, checks, limits, stages, tooling, features
 .kfactory/policy.yaml         optional route policy
 .kfactory/roles/<role>.yaml   one complete file for each role a stage names
 .kfactory/issue-spec.md       optional issue spec, Markdown for the gate and for people
@@ -847,7 +849,7 @@ prompt: |
 ```
 
 **The issue spec** says what an issue must and must not contain. It is free Markdown, UTF-8, at most
-16 KiB; an empty file is an error. The gate receives it from `get_issue` and asks when an issue
+16 KiB; an empty file counts as no issue spec. The gate receives it from `get_issue` and asks when an issue
 breaks it. Without the file the gate judges only whether the issue is clear enough to build.
 The spec states rules about issues only; it gives no agent a permission.
 
@@ -935,7 +937,9 @@ The definition, as returned (and as published, in JSON):
  "roles": {name: {"kind", "description", "model", "security": bool, "prompt"}},
  "policy": {...},           (policy.load's result; policy.load takes YAML text; low.test_paths
                             only when it differs from the default, loads fills it back in)
- "tooling": {"images": {"claude" | "codex" | "kagent": string}}}   (only when factory.yaml has tooling)
+ "tooling": {"images": {"claude" | "codex" | "kagent": string}},   (only when factory.yaml has tooling)
+ "issueSpec": string,                                              (only with an issue spec)
+ "features": {"parallel": int}}                                    (only when factory.yaml has features)
 ```
 
 Limits on what is accepted: `rounds` 1 to 10, `checksTimeoutSeconds` 60 to 86400,

@@ -19,7 +19,7 @@ must be. The route is published as the commit status `kfactory/route` with a des
 | `sensitive` | 2 | Changes to trust, permissions, secrets, build integrity or other dependencies |
 
 Any class can [merge automatically](../merging) once the operator enables it. None is enabled by
-default, and a change to `.kfactory/` always goes to a person.
+default, and a change to `.kfactory/` on the default branch always goes to a person.
 
 ## How a diff is classified
 
@@ -54,7 +54,7 @@ security code or dependency files is needed.
 
 Without a `route` stage, the controller uses the rules alone. A small change also needs
 all paths in `low.paths`, a match in `low.test_paths`, or `bugfix_needs_test: false` to
-qualify for low. Otherwise it is normal.
+qualify for low. Otherwise it is normal. Missing or incomplete patches do not raise the class in this mode.
 
 ## The security patch check
 

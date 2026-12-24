@@ -64,9 +64,9 @@ Each issue moves through the definition's stages, in this fixed order:
    turn.
 3. **Route.** A new pull request head without `kfactory/route` gets a router Agent, or the
    controller sets the route from the policy.
-4. **Checks.** The controller waits for `checks.required`. A failed check requests another
-   author round. A required check that never appears by `limits.checksTimeoutSeconds` hands
-   the issue to a person. So does a skipped one, once the other required checks have their
+4. **Checks.** The controller waits for `checks.required`. A failed check, or one
+   still unfinished after `limits.checksTimeoutSeconds`, requests another author round. A required
+   check that has not appeared by then hands the issue to a person. So does a skipped one, once the other required checks have their
    results and none failed.
 5. **Review.** With checks green, one Agent per reviewer starts on that head.
 6. **Another round.** Any `changes` verdict starts the next author round, until
@@ -102,7 +102,7 @@ install and in the [definition](../../configuration/definition), a labelled issu
 is built one pull request per sub-issue.
 
 ```mermaid
-flowchart LR
+flowchart TD
   P[Parent issue, labelled] --> B[Branch kfactory/issue-P]
   B --> S1[Sub-issue 1]
   S1 -->|merged| S2[Sub-issue 2, blocked by 1]

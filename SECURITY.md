@@ -22,6 +22,10 @@ Remove tokens, keys, session identifiers and private repository content.
 - Confirm what data the model provider and snapshot store can receive. Keep App keys
   and model credentials in Kubernetes Secrets. Limit access to those Secrets and to
   the gateway, controller and worker namespaces.
+- Listing `normal` or `sensitive` in `merge.autoClasses` lets the factory merge features and changes to
+  permissions, secrets or dependencies with no person looking at them. Once `sensitive` is listed,
+  `protected_paths` and `sensitive_paths` no longer bring in a person. Only changes to `.kfactory/**`
+  on the default branch always need one.
 - Automatic security patch merges trust the security reviewers to verify the fix.
   The controller checks their attestations without independently validating the sources.
   Reviewers can ask the MCP server to read public advisory and upstream records even

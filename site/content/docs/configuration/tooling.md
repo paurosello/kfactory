@@ -62,7 +62,7 @@ says which Harness a step starts from.
 ## 1. Find the runtime image
 
 For each runtime your steps use, you need its image, pinned by digest. kagent publishes one per
-runtime with each release, in a public registry:
+runtime with each release and nightly, in a public registry:
 
 | Runtime | Image |
 | --- | --- |
@@ -72,10 +72,11 @@ runtime with each release, in a public registry:
 
 The digest depends on the kagent version, so you need the version your install runs and nothing
 else: no cluster access, no kagent of your own. The kagent chart of that version pins all three,
-and this prints them:
+and this prints them. With [your own kagent build](../../getting-started/install#the-stack), use the
+images that build produced instead.
 
 ```sh
-KAGENT_VERSION=<kagent version>   # for example 1.1.0-beta2
+KAGENT_VERSION=<kagent version>   # for example 0.0.0-alpha.g0295692721c1
 
 helm template kagent oci://ghcr.io/kagent-dev/kagent/helm/kagent --version "$KAGENT_VERSION" \
   --show-only templates/controller-configmap.yaml \
@@ -127,6 +128,7 @@ Build one image per runtime, in one of two ways.
 From a kfactory checkout:
 
 ```sh
+docker pull "$RUNTIME"
 ./tooling/build.sh go "$RUNTIME" local/tools-go
 ```
 

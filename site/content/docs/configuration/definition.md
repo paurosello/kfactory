@@ -63,16 +63,17 @@ To tell the author how the repository is built and tested, edit its prompt in
   cached by that commit. A change takes effect once it is merged.
 - It is never read from a pull request's head: an author could otherwise rewrite its own
   reviewers.
-- `.kfactory/**` is always a protected path, and the factory never merges a change to it: a person
-  does, whatever `merge.autoClasses` lists.
+- `.kfactory/**` is always a protected path, and the factory never merges a change to it into the default
+  branch: a person does, whatever `merge.autoClasses` lists.
 - A repository without `.kfactory/factory.yaml` is not run: the commit status
   `kfactory/definition` is `failure` and no issue starts. Run `kfactory init` and merge the
   files it writes.
 
 ## All keys
 
-`version` and `stages` are required; every other key is optional. The values shown are what a
-key takes when you leave it out (the starter writes them out in full).
+`version` and `stages` are required; every other key is optional. The values shown for
+`labels`, `checks` and `limits` are what a key takes when you leave it out. `tooling` and `features` are off
+unless you write them, and the starter does not.
 
 ```yaml
 version: 1                       # required
@@ -214,7 +215,7 @@ decisions, root-cause theories and estimates out.
 - Like the rest of `.kfactory/`, it is read from the default branch, and a change to it always goes to
   a person.
 - The file is optional. Without it the gate judges only whether an issue is clear enough to build.
-  An empty file is an error.
+  An empty file counts as none. A file over 16 KiB, or one that is not UTF-8 text, is an error.
 
 A repository set up before the issue spec existed needs the file and
 [a newer spec gate prompt](../role-files#updating-an-existing-repository).
@@ -225,8 +226,9 @@ A repository set up before the issue spec existed needs the file and
 | --- | --- | --- | --- |
 | `parallel` | `1` | 1 to 5 | How many sub-issues of one parent issue are built at the same time. |
 
-It has an effect only where the operator has turned on building an issue from its sub-issues
-(`features.enabled` in the Helm values). With more than one at a time, sub-issues that touch the same
+Building an issue from its sub-issues needs both this key and the operator's switch (`features.enabled` in
+the Helm values). Without `features` in `factory.yaml` a labelled issue is built on its own; `features: {}`
+turns it on with the default. With more than one at a time, sub-issues that touch the same
 files are more likely to conflict; say in GitHub which one is blocked by which.
 
 ## `tooling`
@@ -239,8 +241,8 @@ the agents run in the runtime images as they are. The install must allow the ima
 ## Defaults and ownership
 
 - **Settings** (a label, a check name, a limit, a policy key) left out of `factory.yaml` or
-  `policy.yaml` take the default in the tables above. The starter writes them all out so you can
-  see and edit them.
+  `policy.yaml` take the default in the tables above. The starter writes them out so you can see and
+  edit them, with `low.test_paths` as a comment.
 - **Lists** (`stages`, `checks.required`, every policy path list) you give replace the default
   list as a whole.
 - **Roles** have no defaults beyond `model: default` and `security: false`: the prompt in the

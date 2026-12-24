@@ -35,6 +35,8 @@ stages:                          # required
 tooling:                         # optional: images with the project's tools, one per runtime
   images:
     claude: ghcr.io/example-org/demo-tools-claude@sha256:<64 hex digits>
+features:                        # optional: build an issue from its sub-issues
+  parallel: 1                    # sub-issues of one parent built at the same time
 ```
 
 | Key | Rule |
@@ -45,6 +47,7 @@ tooling:                         # optional: images with the project's tools, on
 | `limits.checksTimeoutSeconds` | integer, 60 to 86400 |
 | `limits.replyWaitSeconds` | integer, 0 to 3600 |
 | `tooling.images` | optional; keys `claude`, `codex`, `kagent` (at least one), each an image pinned by digest (`<registry>/<repository>@sha256:<64 hex>`, never a tag), built `FROM` that kagent runtime image (Alpine: tools from `apk` or musl/static binaries), with the project's pinned test dependencies installed too, since the sandbox cannot download them. The install must list a repository prefix of it in `tooling.allowedImages`, or it is ignored. Use it when the author or reviewers need the project's build, lint or test tools; ask the user for the digest rather than invent one |
+| `features.parallel` | integer, 1 to 5; `1` with `features: {}`. Without `features`, a labelled issue is built on its own. The install must also set `features.enabled` |
 
 ### Stages
 
@@ -79,7 +82,7 @@ prompt: |                 # required, at most 32 KiB
 
 | Stage | Kind it needs | The agent's tools come from |
 |---|---|---|
-| `gate` | `gate` | the author binding |
+| `gate` | `gate` | the author binding (`kfactory-author`), or `kfactory-gate` with a gate App |
 | `author` | `author` | the author binding, plus the submit helper |
 | `route` | `router` | the review binding |
 | `review` | `reviewer` | the review binding |
@@ -90,6 +93,11 @@ and is written by its tool, not by the prompt's wording.
 A prompt for a step on the kagent harness (`stepModels.<step>.harness: kagent`) must not contain
 `{name}` (or `{name?}`, `{app:name}`, `{user:name}`, `{temp:name}`, `{artifact.file}`): kagent's
 runtime reads it as a session-state key and fails the turn. Write `<id>`, not `{id}`.
+
+## `.kfactory/issue-spec.md`
+
+Optional Markdown for the gate and for people, UTF-8, at most 16 KiB: what an issue must and must not
+contain. An empty file counts as none.
 
 ## `.kfactory/policy.yaml`
 
@@ -115,7 +123,7 @@ dropped by accident.
 
 Protected or sensitive matches are always `sensitive`: a person merges them unless the operator
 lists `sensitive` in `merge.autoClasses`. The loader always protects `.kfactory/**`, and only a
-person merges a change there. Explicit manifest rules reserve isolated modifications for security
+person merges a change there into the default branch. Explicit manifest rules reserve isolated modifications for security
 patch review and make mixed changes sensitive. Otherwise, small diffs start at low,
 large or empty diffs at normal, and so does a diff that adds a line silencing a linter or
 scanner finding (`nosec`, `nolint`, `eslint-disable` and the like). The router inspects

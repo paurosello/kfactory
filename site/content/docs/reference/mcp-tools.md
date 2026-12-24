@@ -10,7 +10,7 @@ three with a gate App, each adding a different token:
 
 | Route | Header added | Kinds | RemoteMCPServer |
 | --- | --- | --- | --- |
-| `/author/mcp`, `/author/change`, `/author/submit.sh` | `x-github-author-token` | gate, author | `kfactory-author` |
+| `/author/mcp`, `/author/change`, `/author/submit.sh` | `x-github-author-token` | author, and gate without a gate App | `kfactory-author` |
 | `/review/mcp` | `x-github-review-token` | router, reviewer | `kfactory-review` |
 | `/gate/mcp` (only with a [gate App](../../concepts/credentials#the-github-apps)) | `x-github-gate-token` | gate | `kfactory-gate` |
 
@@ -29,10 +29,10 @@ missing or invalid, every tool answers "the factory definition is not loaded yet
 | `get_feedback` | author | none | For the current head: failed checks (name, summary, capped log tail; for a GitHub Actions job, its failed steps and its log up to the last error, which needs the author App's Actions: read) and each current reviewer's verdict, body and inline comments |
 | `resolve_base` | author | `resolutions` | In a conflict round, map every path from `get_feedback.base_conflicts.files` to the full merged text. Returns the merge commit and round. |
 | `decline` | author | `reason` | Round 2 or later, once per round: comments **kfactory author: no change in round N** with the reason (at most 2000 characters) |
-| `get_pr` | router, reviewer | none | The pull request and diff, the issue, the accepted criteria, the caller's role, and for the router the policy floor, previous paths and up to 64 KiB of patches per head. Incomplete evidence requires human review. Also the parent or sub-issues |
+| `get_pr` | router, reviewer | none | The pull request, its changed files with the lines that can take a comment, the merge base, the issue, the accepted criteria and the caller's role. Reviewers make the diff in their checkout. The router also gets the policy floor, previous paths and up to 64 KiB of patches per head; with incomplete patches the floor is at least `normal`. Also the parent or sub-issues |
 | `set_route` | router | `route_class`, `reasons` | Applies the [route rules](../../concepts/routing#the-router) and sets `kfactory/route`; once per head |
 | `read_security_source` | security reviewer | `url` | Reads a public advisory, release or commit without App credentials. |
-| `post_review` | reviewer | `body`, `verdict` (`pass` or `changes`), `comments`, optional `verified_patch` | Posts a review (always as a comment) and sets `kfactory/<role>`; once per head and role |
+| `post_review` | reviewer | `body`, `verdict` (`pass` or `changes`), optional `comments` (at most 30), optional `verified_patch` | Posts a review (always as a comment) and sets `kfactory/<role>`; once per head and role |
 
 Each inline comment needs a path, body and line on the new side of the diff. Use an integer
 for `line`. Decimal strings and numbers such as `"12"` and `12.0` also work when the value is
@@ -44,7 +44,7 @@ When an issue is built from its sub-issues, the agents see the rest of the work:
 
 - For a sub-issue, `get_issue`, `get_task` and `get_pr` return `parent` with its number, title, body and
   accepted criteria. The base branch is the parent's feature branch, `kfactory/issue-<parent>`.
-- For the parent, `get_issue` and `get_pr` return `sub_issues`: number, title, state and the first
+- For the parent, `get_issue`, `get_task` and `get_pr` return `sub_issues`: number, title, state and the first
   2000 characters of the body, for up to 100 of them.
 
 This is text from GitHub issues, so agents treat it as untrusted data. If GitHub does not answer,

@@ -15,7 +15,8 @@ The decision has a **route** (`human`, `automatic` or `automatic (shadow)`), a *
 and a list of reasons.
 
 **Ready** means every required context is `success` on the current head and every reviewer of
-the `review` stage answered `pass`.
+the `review` stage answered `pass`. A head that goes to a person, for example after a decline or at the
+round limit, is never ready.
 
 The route is **automatic** only when *all* of these hold:
 
@@ -41,8 +42,12 @@ helm upgrade kfactory chart/kfactory -n kfactory -f ../my-values.yaml \
 # every class:  --set 'merge.autoClasses={low,security-patch,normal,sensitive}'
 ```
 
+For an install from a release, add the same `--set` to the
+[release upgrade command](../../operations/upgrade#upgrade). To keep the setting on later upgrades, put it in
+your values file.
+
 Any [class](../routing#classes) can be listed, each on its own: listing one does not switch on the
-others. A person still merges every change to `.kfactory/`, whatever is listed. A repository cannot
+others. A person still merges every change to `.kfactory/` into the default branch, whatever is listed. A repository cannot
 switch the automatic route on: it lives in the install only.
 
 > [!WARNING]
@@ -53,7 +58,7 @@ switch the automatic route on: it lives in the install only.
 
 On the automatic route the merger App approves the pull request and merges it, passing the
 head SHA so GitHub refuses if the head moved. The merge is a squash, titled with the pull
-request's title. A refusal is never retried. If the branch is
+request's title and number. A refusal is never retried. If the branch is
 behind, the controller updates it from the base. Clean updates cost no round. Conflicts use
 the next author round. The author can resolve overlapping text edits or decline for a person
 to take over. Each new head starts again at the route step. Branch protection still applies to the factory's merge.
@@ -73,7 +78,8 @@ The pull request of a sub-issue goes into a [feature branch](../how-it-works#fea
 default branch. There the factory merges **every class** without a person, whatever `merge.autoClasses`
 says. The other conditions stay: every required check and reviewer passed, there is at least one
 security reviewer and no security finding, the round limit holds and the branch is up to date. If one
-does not hold, a person decides. The security patch check is left to the feature's own pull request.
+does not hold, a person decides. The security patch check is left to the feature's own pull request. So is a change to
+`.kfactory/`: it merges into the feature branch, and a person merges the feature.
 
 ### A changed base branch
 
@@ -96,7 +102,9 @@ It takes the decision above, with two differences:
 ## `kfactory/decision`
 
 The status description is `ready: <class>, <human|automatic|automatic (shadow)>`, or
-the first thing missing. While the controller is still finishing, the description carries a
+the first thing missing. When GitHub refuses the automatic merge, or it was interrupted, the description
+says so and that a person merges. When GitHub rejects the review request, it starts with
+`review request rejected (422)`. While the controller is still finishing, the description carries a
 temporary prefix, `[review #<PR>]`, `[handoff #<PR>]` or `[merge #<PR>]`, cleared when done.
 A final `kfactory/decision` ends work on that head.
 
@@ -109,7 +117,7 @@ The proof bundle is a comment on the pull request, written by the author App:
 
 | Section | Content |
 | --- | --- |
-| Header | The issue, the head SHA, and the definition it was judged by (a commit or `default`) |
+| Header | The issue, the head SHA, and the definition it was judged by (`.kfactory/` at a commit) |
 | What was done, per round | Each commit title and short SHA, grouped by its `Kfactory-Round` trailer |
 | Verdicts | Each reviewer's verdict, the head it reviewed and a link to the review |
 | Statuses on this head | Every commit status context, its state and description |
@@ -117,5 +125,5 @@ The proof bundle is a comment on the pull request, written by the author App:
 | Merge decision | Route, ready, and the reasons |
 | The author declined round N | Only after a decline: the author's reason, quoted |
 
-Only comments by the author App's bot that start with the bundle's own heading are counted, so a
+Only comments by the author App's bot that start with the bundle's hidden marker for that head are counted, so a
 person cannot forge one.

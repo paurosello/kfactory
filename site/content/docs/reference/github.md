@@ -39,7 +39,7 @@ On the pull request head, except `kfactory/definition`:
 | --- | --- | --- |
 | `kfactory/route` | the router through `set_route`, or the controller without a route stage | `class=<low\|security-patch\|normal\|sensitive>` |
 | `kfactory/<role>` (default `kfactory/acceptance-tester`, `kfactory/security`) | each reviewer through `post_review` | `pass` (success) or `changes` (failure) |
-| `kfactory/decision` | the controller (merger App) | `ready: <class>, <human\|automatic\|automatic (shadow)>`, or the first thing missing |
+| `kfactory/decision` | the controller (merger App) | `ready: <class>, <human\|automatic\|automatic (shadow)>`, or the first thing missing. After a refused merge or review request, [what failed](../../concepts/merging#kfactorydecision) |
 | `kfactory/definition` | the controller, on the default branch head | `valid: repository`, or the error (failure), also when `.kfactory/factory.yaml` is missing |
 | `checks.required` (default `ci`, `security-scan`) | your CI | |
 

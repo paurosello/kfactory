@@ -21,7 +21,7 @@ the factory merges by itself for the change classes an operator switches on.
 
 ## How it works
 
-[Explore the inside of the factory](../#map) to trace an issue through review, try the merge rules and inspect how agents reach GitHub.
+[Explore the inside of the factory](../#map) to see how agents reach GitHub, or [follow an issue](../#journey) from request to merge decision.
 
 {{< issue-flow >}}
 
@@ -47,11 +47,11 @@ issue goes to a person with the `kfactory:needs-human` label and a comment sayin
 | `kfactory controller` | The reconciler. Reads the definition, creates Agents, sets commit statuses, writes the proof bundle and runs the merge step. |
 | `kfactory mcp-server` | The agents' tools and the author's write path. Verifies each session's identity and holds it to one issue. |
 | kfactory Studio | A Claude Code and Codex plugin on your computer that writes the issues with you. Optional. |
-| `kfactory` CLI | `validate`, `init`, `doctor`, `plan`, `onboard`, `blueprint`, `config resolve`, `llm` and a read-only web dashboard (`web`). |
+| `kfactory` CLI | `setup`, `init`, `validate`, `doctor`, `plan`, `onboard`, `blueprint`, `config resolve`, `llm` and a read-only web dashboard (`web`). |
 | Helm chart `kfactory` | Installs one factory for one or more repositories into one namespace. |
 | Helm chart `kfactory-platform` | Registers many repositories as Argo CD Applications. |
 
-All of it ships as one Go binary in one image.
+The controller, the MCP server and the CLI are one Go binary, which the image runs.
 
 ## Where to go next
 

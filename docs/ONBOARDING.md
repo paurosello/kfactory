@@ -44,7 +44,8 @@ directly, and no newer kfactory release changes them. The proposal excludes filt
 dynamic, dependent, reusable and ambiguous jobs. Review the detected job names against actual reported contexts, especially matrix jobs, reusable
 workflows, conditional jobs and external providers. When no jobs are detected or their count
 exceeds the required-check limit, the starter's required checks stay. The router inspects the diff.
-Leave path and manifest lists unset unless the project requires an unconditional rule. See
+Leave path and manifest lists unset unless the project requires a fixed class. A path rule brings in
+a person only while the operator leaves `sensitive` out of `merge.autoClasses`. See
 [the definition files](CONTRACT.md#13-the-definition-in-the-repository).
 
 Use `kfactory init --agents-md=yes` to point agents at the issue spec in `AGENTS.md`.
@@ -80,6 +81,7 @@ Doctor defaults to local hints. Select one or more modes explicitly for addition
 checks. GitHub checks inspect labels, default branch protection, checks on a
 recent PR and, with `features` set, branch rules that cover feature branches. Cluster checks inspect available controller and MCP replicas, platform
 resource references, App IDs, definition ConfigMap, gateway and MCP bindings.
+The optional gate App and its `kfactory-gate` binding are not checked.
 Resource presence cannot verify GitHub App permissions, model access or network
 connectivity. JSON output is an array of level and message pairs. Errors return
 1, warnings alone return 0.

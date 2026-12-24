@@ -20,7 +20,7 @@ access from each Agent's integrations and runtime.
 
 | Step and role | Checkout before the turn | Model | Gateway operations during the turn |
 | --- | --- | --- | --- |
-| Gate · `spec-gate` | Default branch | `default` | `/author/mcp` to read the issue, ask questions or accept it |
+| Gate · `spec-gate` | Default branch | `default` | `/author/mcp`, or `/gate/mcp` with a gate App, to read the issue, ask questions or accept it |
 | Author · `author` | Default branch, then issue head on revision | `default` | `/author/mcp` for task, feedback and decline. The shell downloads `GET /author/submit.sh` and submits `POST /author/change`. |
 | Route · `router` | None | `security` | `/review/mcp` to read the diff and set the route |
 | Review · `acceptance-tester` | PR head through merge base | `default` | `/review/mcp` to read the PR and post a review. Tests use local dependencies. |
@@ -40,7 +40,7 @@ The reviewer gets no extra network grant.
 - **Model.** The `security` model inherits unset settings from `default`. Check the resolved
   ModelConfig for each step, including base URL overrides. A private endpoint can remove
   the need for public model traffic.
-- **Gateway.** Both MCP routes share `http://kfactory-gw.<namespace>.svc.cluster.local:8080`
+- **Gateway.** All MCP routes share `http://kfactory-gw.<namespace>.svc.cluster.local:8080`
   by default. Egress matches scheme, host and port. **Every path on that origin is
   reachable by every role.** The table describes authorized operations. The MCP server
   checks session identity and role. Keep unrelated services off this origin.
@@ -118,7 +118,8 @@ can create or relabel pods in the namespace.
              - {protocol: UDP, port: 53}
    ```
 
-4. Upgrade, then check:
+4. Upgrade, then check. For an install from a release, use the
+   [release upgrade command](../upgrade#upgrade) instead:
 
    ```sh
    helm upgrade kfactory chart/kfactory -n kfactory -f ../my-values.yaml

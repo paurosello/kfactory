@@ -18,7 +18,8 @@ The router reads the diff to classify risk and recognize security updates across
 languages. Security reviewers verify an isolated dependency fix on the exact head.
 For automatic patch merges, every security reviewer must cite sources and explain
 why the base is vulnerable and how the change fixes the same advisory.
-Only add path rules when every edit there requires review. See
+Only add path rules when every edit there requires review. They bring in a person only while the
+operator leaves `sensitive` out of `merge.autoClasses`. A change to `.kfactory/**` always needs one. See
 [the definition files](docs/CONTRACT.md#13-the-definition-in-the-repository) for the routing and
 merge checks.
 
@@ -173,6 +174,8 @@ or [acceptance tester sandbox](chart/kfactory/README.md#acceptance-tester-sandbo
 Follow the [installation prerequisites](chart/kfactory/README.md#before-you-install)
 to prepare kagent, Agent Substrate, agentgateway,
 the namespace, GitHub Apps, Secrets, labels and branch protection.
+Once the namespace exists, `kfactory setup --repo OWNER/REPO` opens a local page that creates the
+GitHub Apps and stores their keys as Secrets. See the [CLI reference](docs/cli.md#setup).
 
 **Isolate sandbox traffic before running untrusted tasks.** Review the
 [security guidance](SECURITY.md) and keep `merge.autoClasses: []` and `features.enabled: false` for your first run.
@@ -207,7 +210,8 @@ Omit `--offline` for read-only cluster checks. Add `--apply` to install or upgra
 
 ### Verify the installation
 
-With GitHub CLI and kubectl configured, substitute your repository and namespace below.
+From a checkout of the watched repository, with GitHub CLI and kubectl configured, substitute your
+repository and namespace below.
 
 ```sh
 kfactory doctor --github --cluster --repo example-org/orders --namespace kfactory
