@@ -171,6 +171,18 @@ func TestHelpPrintsUsage(t *testing.T) {
 	}
 }
 
+// TestBadGlob: a pattern that kfactory plan and the controller cannot use is not valid.
+func TestBadGlob(t *testing.T) {
+	root := scratch(t)
+	if err := os.WriteFile(kf(root, "policy.yaml"), []byte("sensitive_paths: [\"src/[z-a]*\"]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut := run(root)
+	if code != 1 || errOut != ".kfactory/policy.yaml: pattern \"src/[z-a]*\" is not a valid glob\n" {
+		t.Errorf("%d %q", code, errOut)
+	}
+}
+
 // TestValidLineNamesOnlyFilesThatExist: without policy.yaml the line does not name it.
 func TestValidLineNamesOnlyFilesThatExist(t *testing.T) {
 	root := scratch(t)

@@ -93,11 +93,11 @@ It opens a page on your computer that creates the four Apps below with the right
 their keys as Secrets in the cluster and shows what is left to do. See the
 [CLI reference](../../reference/cli#setup). To do it by hand instead, follow the rest of this section.
 
-- The page takes one step at a time and starts with the gate App, so it always creates all four.
+- The page opens the next step, starting with the gate App. **Show how** opens a later one.
 - It covers one repository. Install the Apps on your other repositories on GitHub.
-- Its model key step looks only for the Secret `kfactory-model`. With another Secret or existing
-  ModelConfigs it stays open: continue with this guide.
-- The Helm values it shows are only the `github` part.
+- Its model step accepts the Secret `kfactory-model` or a ModelConfig of your own in the namespace. With
+  the key in another Secret it stays open: carry on with the later steps.
+- It shows the required Helm values. Replace the words in capitals.
 
 Create three GitHub Apps, and preferably the fourth for the gate, and install each on every watched
 repository. Each needs Metadata: read plus
@@ -154,7 +154,8 @@ merge the configuration into the default branch.
 
 ## Secrets
 
-If you used `kfactory setup`, the namespace and the App keys exist already. Create only the model key.
+If you used `kfactory setup`, the namespace and the App keys exist already. Create only the model key,
+unless you use an existing ModelConfig.
 
 ```sh
 kubectl create namespace kfactory

@@ -589,7 +589,7 @@ func policyFiles(files []any) ([]policy.File, error) {
 }
 
 // Compute the same evidence limit when reading and recording a route.
-// Missing, binary or truncated patches must never yield an automatic class.
+// Missing, binary or truncated patches raise the floor; the controller then leaves the merge to a person.
 func routerEvidence(p *policy.Policy, files []any) (policy.Classification, []string, bool, error) {
 	pf, err := policyFiles(files)
 	if err != nil {
@@ -599,34 +599,9 @@ func routerEvidence(p *policy.Policy, files []any) (policy.Classification, []str
 	if err != nil {
 		return floor, nil, false, err
 	}
-	remaining := 64 << 10
-	patches := make([]string, len(files))
-	complete := true
-	for i, raw := range files {
-		patch := wp.Str(wp.Get(raw, "patch"))
-		if len(patch) > remaining || !hunkRE.MatchString(patch) {
-			complete = false
-			continue
-		}
-		remaining -= len(patch)
-		patches[i] = patch
-		adds, dels := 0, 0
-		for line := range strings.SplitSeq(patch, "\n") {
-			if strings.HasPrefix(line, "+") {
-				adds++
-			}
-			if strings.HasPrefix(line, "-") {
-				dels++
-			}
-		}
-		if adds+dels == 0 || adds != pf[i].Additions || dels != pf[i].Deletions {
-			complete = false
-		}
-	}
-	if !complete && policy.Rank[floor.Floor] < policy.Rank[policy.Normal] {
-		floor.Floor = policy.Normal
-		floor.SecurityPatchCandidate = false
-		floor.Reasons = append(floor.Reasons, "incomplete patch evidence requires human review")
+	patches, complete := policy.Patches(pf)
+	if !complete {
+		floor = floor.Incomplete()
 	}
 	return floor, patches, complete, nil
 }

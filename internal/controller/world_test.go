@@ -1180,7 +1180,7 @@ func (w *world) github(method, p string, query url.Values, body map[string]any, 
 			if files == nil {
 				files = []map[string]any{{"filename": "docs/greeting.md", "status": "modified", "additions": 3, "deletions": 1}}
 			}
-			return listing(toAny(files))
+			return listing(toAny(withPatches(files)))
 		case rest[2] == "reviews" && len(rest) == 3:
 			if method == "POST" {
 				if app != "merger" {
@@ -1396,4 +1396,16 @@ func (w *world) CreateHarness(body map[string]any) (bool, error) {
 	}
 	w.harnesses[name] = deepCopy(body)
 	return true, nil
+}
+
+// withPatches gives each file that names no patch one that fits its line counts, as GitHub does.
+func withPatches(files []map[string]any) []map[string]any {
+	out := make([]map[string]any, len(files))
+	for i, f := range files {
+		out[i] = maps.Clone(f)
+		if _, ok := f["patch"]; !ok {
+			out[i]["patch"] = "@@ -1 +1 @@" + strings.Repeat("\n-old", f["deletions"].(int)) + strings.Repeat("\n+new", f["additions"].(int))
+		}
+	}
+	return out
 }

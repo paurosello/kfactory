@@ -24,6 +24,10 @@ func TestPlatformResources(t *testing.T) {
 	if err != nil || !slices.Equal(got, []string{"harness.api.kagent.dev/kfactory", "modelconfig.api.kagent.dev/platform-sonnet"}) {
 		t.Fatal(got, err)
 	}
+	got, err = platformResources(map[string]string{"KFACTORY_GATE_APP_ID": "104"})
+	if err != nil || !slices.Contains(got, "remotemcpserver.api.kagent.dev/kfactory-gate") {
+		t.Fatal(got, err)
+	}
 	if _, err := platformResources(map[string]string{"KFACTORY_MODEL_CONFIG": "ns/model"}); err == nil {
 		t.Fatal("accepted a namespaced ModelConfig")
 	}

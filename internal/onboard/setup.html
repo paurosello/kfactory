@@ -17,7 +17,8 @@ li { padding: .7em 1em; border-top: 1px solid #dde4e7 }
 .problem { color: #b42a3c }
 pre { background: #f0f3f5; padding: .7em; border-radius: 6px; overflow-x: auto }
 button, .button { display: inline-block; font: inherit; padding: .5em 1em; border: 0; border-radius: 6px; background: #00745c; color: #fff; text-decoration: none; cursor: pointer }
-a { color: #00745c }
+a, summary { color: #00745c }
+summary { cursor: pointer }
 </style>
 </head>
 <body>
@@ -28,15 +29,18 @@ a { color: #00745c }
 <li{{if .Next}} class="next"{{end}}>
 <strong>{{.Name}}</strong> {{with .Detail}}<span class="quiet">{{.}}</span>{{end}}
 {{if .Done}}<span class="state done">✓ Done</span>{{else if .Next}}<strong class="state done">Next</strong>{{else}}<span class="state quiet">To do</span>{{end}}
-{{- if .Next}}
+{{- if not .Done}}
 {{with .Problem}}<p class="problem">{{.}}</p>{{end}}
-{{with .Help}}<p>{{.}}</p>{{end}}
-{{with .Command}}<pre>{{.}}</pre>{{end}}
-{{if .Form}}<form method="post" action="{{.Form}}"><input type="hidden" name="manifest" value="{{.Fields}}"><button>{{.Label}}</button></form>
-{{else if .Link}}<a class="button" href="{{.Link}}" target="_blank" rel="noopener">{{.Label}}</a>{{end}}
+{{if .Next}}{{template "action" .}}{{else if or .Help .Command}}<details><summary>Show how</summary>{{template "action" .}}</details>{{end}}
 {{- end}}
 </li>
 {{- end}}
 </ul>
 </body>
 </html>
+{{- define "action"}}
+{{with .Help}}<p>{{.}}</p>{{end}}
+{{with .Command}}<pre>{{.}}</pre>{{end}}
+{{if .Form}}<form method="post" action="{{.Form}}"><input type="hidden" name="manifest" value="{{.Fields}}"><button>{{.Label}}</button></form>
+{{else if .Link}}<a class="button" href="{{.Link}}" target="_blank" rel="noopener">{{.Label}}</a>{{end}}
+{{- end}}

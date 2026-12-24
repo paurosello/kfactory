@@ -88,7 +88,7 @@ upgrade` alone does not refresh the CA: put the new PEM in the values first.
 3. Set `github.apps.gate.appId` and `github.apps.gate.botLogin` (`<app-slug>[bot]`), then upgrade.
 4. If `controller.agentTemplates.gate` is set, that template must name the RemoteMCPServer `kfactory-gate`.
 
-`kfactory setup` can do steps 1 and 2 for one repository. It shows no Helm values while a controller runs:
+`kfactory setup` can do steps 1 and 2 for one repository. It shows no Helm values once a controller is deployed:
 read the App's ID and slug from the Secret's annotations `kfactory.dev/github-app-id` and
 `kfactory.dev/github-app-slug`.
 

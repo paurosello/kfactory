@@ -196,6 +196,9 @@ func FromValue(raw any) (*Policy, error) {
 		}
 		out.Low.TestPaths = l
 	}
+	if err := checkPatterns(out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -358,13 +361,13 @@ type Classification struct {
 	SecurityPatchCandidate bool     `json:"security_patch_candidate"`
 }
 
-// checkPatterns refuses a policy with a glob that does not compile: the whole classification is
-// refused rather than letting the pattern match nothing.
+// checkPatterns refuses a policy with a glob that does not compile, when it is loaded and again
+// before a classification, rather than letting the pattern match nothing.
 func checkPatterns(p *Policy) error {
 	for _, list := range [][]string{p.ProtectedPaths, p.SensitivePaths, p.DependencyManifests, p.Low.Paths, p.Low.TestPaths} {
 		for _, pat := range list {
 			if _, err := regexp.Compile(globRegex(pat)); err != nil {
-				return errf("policy pattern %s is not a valid glob", strconv.Quote(pat))
+				return errf("policy: pattern %s is not a valid glob", strconv.Quote(pat))
 			}
 		}
 	}
@@ -432,6 +435,51 @@ func Suppressions(files []File) []string {
 		}
 	}
 	return out
+}
+
+// maxPatches is how many bytes of patches the router is given per head.
+const maxPatches = 64 << 10
+
+var hunkStartRE = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@`)
+
+// Patches gives the patch of each file, "" for one that is missing or no longer fits in
+// maxPatches, and whether together they show the whole change. GitHub sends no patch for a binary
+// file, a large diff or a plain rename, and may cut one short.
+func Patches(files []File) (patches []string, complete bool) {
+	patches, complete = make([]string, len(files)), true
+	remaining := maxPatches
+	for i, f := range files {
+		if len(f.Patch) > remaining || !hunkStartRE.MatchString(f.Patch) {
+			complete = false
+			continue
+		}
+		remaining -= len(f.Patch)
+		patches[i] = f.Patch
+		adds, dels := 0, 0
+		for line := range strings.SplitSeq(f.Patch, "\n") {
+			if strings.HasPrefix(line, "+") {
+				adds++
+			}
+			if strings.HasPrefix(line, "-") {
+				dels++
+			}
+		}
+		if adds+dels == 0 || adds != f.Additions || dels != f.Deletions {
+			complete = false
+		}
+	}
+	return patches, complete
+}
+
+// Incomplete is the floor of a diff whose patches are not complete: at least normal, and never a
+// security patch candidate. The merge step also leaves such a diff to a person.
+func (c Classification) Incomplete() Classification {
+	if Rank[c.Floor] < Rank[Normal] {
+		c.Floor = Normal
+		c.SecurityPatchCandidate = false
+		c.Reasons = append(c.Reasons, "incomplete patch evidence requires human review")
+	}
+	return c
 }
 
 // RouterFloor leaves the meaning of a small diff to the router. A comment

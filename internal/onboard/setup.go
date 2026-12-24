@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +25,9 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	appsv1 "k8s.io/api/apps/v1"
+
+	"github.com/paurosello/kfactory/internal/definition"
 )
 
 // setupApp is one of the factory's GitHub Apps, with the repository permissions it needs.
@@ -120,7 +124,7 @@ func (o options) setup() error {
 		}
 		o.context = strings.TrimSpace(string(data))
 	}
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	listener, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(o.port)))
 	if err != nil {
 		return err
 	}
@@ -130,11 +134,13 @@ func (o options) setup() error {
 	srv := &http.Server{Handler: s, ReadHeaderTimeout: 5 * time.Second}
 	defer context.AfterFunc(ctx, func() { _ = srv.Close() })()
 	fmt.Fprintf(o.out, "Set up kfactory for %s: %s/\nPress Ctrl+C to stop.\n", repo, s.origin)
-	opener := "xdg-open"
-	if runtime.GOOS == "darwin" {
-		opener = "open"
+	if !o.noBrowser {
+		opener := "xdg-open"
+		if runtime.GOOS == "darwin" {
+			opener = "open"
+		}
+		_ = exec.Command(opener, s.origin+"/").Start() // the address is printed above
 	}
-	_ = exec.Command(opener, s.origin+"/").Start() // the address is printed above
 	if err := srv.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
@@ -236,21 +242,23 @@ func (s *setup) steps() []setupStep {
 	n := len(setupApps)
 	if first.Done {
 		var wg sync.WaitGroup
+		var models []string
+		var running bool
 		for i, a := range setupApps {
 			wg.Go(func() { steps[i+1] = s.app(a, organization) })
 		}
-		wg.Go(func() { steps[n+1] = s.modelKey() })
+		wg.Go(func() { steps[n+1], models = s.model() })
 		wg.Go(func() { steps[n+2] = s.definition() })
-		wg.Go(func() { steps[n+3] = s.installed() })
+		wg.Go(func() { steps[n+3], running = s.installed() })
 		wg.Wait()
-		if !steps[n+3].Done {
-			steps[n+3].Command = s.values(steps[1 : n+1])
+		if !running && steps[n+3].Problem == "" {
+			steps[n+3].Command = s.values(steps[1:n+1], models)
 		}
 	} else {
 		for i, a := range setupApps {
 			steps[i+1].Name = a.title()
 		}
-		steps[n+1].Name, steps[n+2].Name, steps[n+3].Name = "Model key", "Definition", "Installation"
+		steps[n+1].Name, steps[n+2].Name, steps[n+3].Name = "Model", "Definition", "Installation"
 	}
 	for i := range steps {
 		if !steps[i].Done {
@@ -403,16 +411,37 @@ func (s *setup) installation(id string, key []byte) error {
 	return s.call(context.Background(), "GET", "/repos/"+s.o.repo+"/installation", token, &answer)
 }
 
-func (s *setup) modelKey() setupStep {
-	step := setupStep{Name: "Model key", Detail: "Secret kfactory-model"}
+// model looks for what gives the agents a model: the key the chart uses by default, or ModelConfigs
+// of the person's own, whose names it returns.
+func (s *setup) model() (step setupStep, existing []string) {
+	step = setupStep{Name: "Model", Detail: "Secret kfactory-model"}
 	data, err := s.kubectl(nil, "get", "secret", "kfactory-model", "--ignore-not-found", "-o", "name")
 	if err != nil {
 		step.Problem = err.Error()
-	} else if step.Done = len(data) > 0; !step.Done {
-		step.Help = "Put the model provider's API key in a file, then store it in the cluster."
-		step.Command = s.kubectlText("create secret generic kfactory-model --from-file=api-key=FILE")
+		return step, nil
 	}
-	return step
+	if len(data) > 0 {
+		step.Done = true
+		return step, nil
+	}
+	data, err = s.kubectl(nil, "get", "modelconfigs.api.kagent.dev", "-o", "name")
+	if err != nil {
+		step.Problem = "cannot look for existing ModelConfigs: " + err.Error()
+	}
+	for _, name := range strings.Fields(string(data)) {
+		name = name[strings.LastIndex(name, "/")+1:]
+		// Those the chart makes need a key of their own.
+		if name != "kfactory-model" && name != "kfactory-security-model" && !strings.HasPrefix(name, "kfactory-model-") {
+			existing = append(existing, name)
+		}
+	}
+	if len(existing) > 0 {
+		step.Done, step.Detail = true, "existing ModelConfig "+strings.Join(existing, ", ")
+		return step, existing
+	}
+	step.Help = "Put the model provider's API key in a file, then store it in the cluster. Or create your own ModelConfig in the namespace."
+	step.Command = s.kubectlText("create secret generic kfactory-model --from-file=api-key=FILE")
+	return step, nil
 }
 
 func (s *setup) definition() setupStep {
@@ -430,24 +459,60 @@ func (s *setup) definition() setupStep {
 	return step
 }
 
-func (s *setup) installed() setupStep {
-	step := setupStep{Name: "Installation", Detail: "the kfactory controller"}
-	data, err := s.kubectl(nil, "get", "deployment/kfactory-controller", "--ignore-not-found", "-o", "jsonpath={.status.availableReplicas}")
+// installed is done once the controller has read the repository: it then sets the commit status
+// kfactory/definition on the default branch. running says whether the controller is deployed.
+func (s *setup) installed() (step setupStep, running bool) {
+	step = setupStep{Name: "Installation", Detail: "the kfactory controller"}
+	data, err := s.kubectl(nil, "get", "deployment/kfactory-controller", "--ignore-not-found", "-o", "json")
 	if err != nil {
 		step.Problem = err.Error()
-	} else if n := strings.TrimSpace(string(data)); n != "" && n != "0" {
-		step.Done = true
-	} else {
-		step.Help = "Put these lines in your values file and install the chart. Protect the default branch before the first issue."
-		step.Link, step.Label = "https://paurosello.github.io/kfactory/docs/getting-started/install/", "Open the install guide"
+		return step, false
 	}
-	return step
+	if len(strings.TrimSpace(string(data))) == 0 {
+		step.Help = "Put these lines in your values file, replace the words in capitals and install the chart. Protect the default branch before the first issue."
+		step.Link, step.Label = "https://paurosello.github.io/kfactory/docs/getting-started/install/", "Open the install guide"
+		return step, false
+	}
+	var dep appsv1.Deployment
+	if err := json.Unmarshal(data, &dep); err != nil {
+		step.Problem = "cannot decode the controller deployment"
+		return step, true
+	}
+	logs := s.kubectlText("logs deployment/kfactory-controller --tail=50")
+	if dep.Status.AvailableReplicas == 0 {
+		step.Problem = "The controller is deployed, but its pod is not running."
+		step.Command = s.kubectlText("describe pods -l app=kfactory-controller")
+		return step, true
+	}
+	repos, _ := definition.ParseRepos(controllerEnv(dep)["KFACTORY_REPOS"])
+	if !slices.ContainsFunc(repos, func(r string) bool { return strings.EqualFold(r, s.o.repo) }) {
+		step.Problem = "The controller does not watch " + s.o.repo + "."
+		step.Help = "Add it to github.repositories in your values file and upgrade the chart."
+		return step, true
+	}
+	data, err = s.o.command("gh", "api", "repos/"+s.o.repo+"/commits/HEAD/status?per_page=100",
+		"--jq", `.statuses[] | select(.context == "kfactory/definition") | .state + " " + .description`)
+	if err != nil {
+		step.Problem = "cannot read what the controller reported: " + err.Error()
+		return step, true
+	}
+	switch state, description, _ := strings.Cut(strings.TrimSpace(string(data)), " "); state {
+	case "success":
+		step.Done = true
+	case "":
+		step.Help = "The controller runs, but has not reported on the latest commit of the default branch yet. Check again in a minute. If this stays, its log says why, for example \"skipping repository\" when an App is not installed."
+		step.Command = logs
+	default:
+		step.Problem = "The controller refuses the definition: " + description
+		step.Help = "Fix the files in .kfactory/ on the default branch."
+	}
+	return step, true
 }
 
-// values is the part of the Helm values that the Apps decide.
-func (s *setup) values(apps []setupStep) string {
+// values are the Helm values the chart cannot do without. What the page cannot know is in capitals.
+func (s *setup) values(apps []setupStep, models []string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "github:\n  repositories: [%s]\n  apps:\n", s.o.repo)
+	fmt.Fprintf(&b, "image:\n  repository: ghcr.io/paurosello/kfactory/runtime\ngithub:\n  repositories: [%s]\n  apps:\n", s.o.repo)
 	for i, a := range setupApps {
 		id, login := apps[i].id, apps[i].slug+"[bot]"
 		if id == "" {
@@ -459,5 +524,16 @@ func (s *setup) values(apps []setupStep) string {
 			fmt.Fprintf(&b, "    %s: {appId: %q, botLogin: %q}\n", a.role, id, login)
 		}
 	}
+	b.WriteString("model:\n")
+	switch len(models) {
+	case 0:
+		b.WriteString("  name: MODEL_NAME   # of Anthropic, or also set provider\n")
+	case 1:
+		fmt.Fprintf(&b, "  existingModelConfig: %q\n", models[0])
+	default:
+		fmt.Fprintf(&b, "  existingModelConfig: MODEL_CONFIG   # one of %s\n", strings.Join(models, ", "))
+	}
+	b.WriteString("substrate:\n  workerPool:\n    image: ghcr.io/kagent-dev/substrate/ateworker-gvisor:SUBSTRATE_VERSION\n" +
+		"  snapshotLocation: s3://BUCKET/kfactory\n")
 	return b.String()
 }

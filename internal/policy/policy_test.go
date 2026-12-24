@@ -103,11 +103,18 @@ func TestGlobRegexDetails(t *testing.T) {
 	}
 }
 
-// TestClassifyRefusesBadGlob: a protected path that does not compile refuses the classification
-// instead of protecting nothing.
-func TestClassifyRefusesBadGlob(t *testing.T) {
-	p := load(t, `protected_paths: ["x/[z-a]*"]`)
-	if _, err := policy.Classify(p, []policy.File{f("x/b")}); err == nil || !strings.Contains(err.Error(), "x/[z-a]*") {
+// TestRefusesBadGlob: a pattern that does not compile refuses the policy, and a classification with
+// it, instead of matching nothing.
+func TestRefusesBadGlob(t *testing.T) {
+	for _, text := range []string{`protected_paths: ["x/[z-a]*"]`, `sensitive_paths: ["x/[z-a]*"]`, `dependency_manifests: ["x/[z-a]*"]`,
+		`low: {paths: ["x/[z-a]*"]}`, `low: {test_paths: ["x/[z-a]*"]}`} {
+		if _, err := policy.Load(text, definition.ParseYAML); err == nil || err.Error() != `policy: pattern "x/[z-a]*" is not a valid glob` {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+	p := policy.Defaults()
+	p.ProtectedPaths = []string{"x/[z-a]*"}
+	if _, err := policy.Classify(&p, []policy.File{f("x/b")}); err == nil || !strings.Contains(err.Error(), "x/[z-a]*") {
 		t.Fatalf("%v", err)
 	}
 }
@@ -311,10 +318,6 @@ func TestClassifyTestPaths(t *testing.T) {
 	// An empty list means no change outside low.paths is low while bugfix_needs_test is true.
 	if r, _ := policy.Classify(load(t, `{"low": {"test_paths": []}}`), fix); r.Floor != "normal" {
 		t.Errorf("empty: %+v", r)
-	}
-	bad := load(t, `{"low": {"test_paths": ["x/[z-a]*"]}}`)
-	if _, err := policy.Classify(bad, fix); err == nil || !strings.Contains(err.Error(), "x/[z-a]*") {
-		t.Errorf("bad glob: %v", err)
 	}
 }
 

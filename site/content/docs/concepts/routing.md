@@ -35,6 +35,10 @@ The [policy](../../configuration/policy) sets the **floor**, the least strict pe
    `NOSONAR`, `noqa`, `eslint-disable`, `@SuppressWarnings`, `tfsec:ignore`, `trivy:ignore`,
    `kics:ignore`, `checkov:skip`, `gitleaks:allow`, `pragma: allowlist secret`).
 
+Patches are incomplete when GitHub sends none for a file (a binary file, a very large diff or a plain
+rename), cuts one short, or when they exceed 64 KiB together. A person then merges the change into the
+default branch, whatever its class and `merge.autoClasses`.
+
 ## The router
 
 The starter definition runs a router for each head. It reads the actual patches, issue and
@@ -54,7 +58,7 @@ security code or dependency files is needed.
 
 Without a `route` stage, the controller uses the rules alone. A small change also needs
 all paths in `low.paths`, a match in `low.test_paths`, or `bugfix_needs_test: false` to
-qualify for low. Otherwise it is normal. Missing or incomplete patches do not raise the class in this mode.
+qualify for low. Otherwise it is normal. Missing or incomplete patches raise the class here too.
 
 ## The security patch check
 
