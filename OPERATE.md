@@ -43,8 +43,8 @@ For local repository changes only, follow [ONBOARD.md](ONBOARD.md).
 
 - If App keys are missing, offer the person `kfactory setup --repo OWNER/REPO --context NAME
   --namespace NAMESPACE`. It opens a page where they create the Apps. The namespace must exist, and the
-  command must run on the computer with their browser, with `gh` and `kubectl` signed in. The Helm
-  values it shows are only the `github` part. Never read the key Secrets.
+  command must run on the computer with their browser, with `gh` and `kubectl` signed in. In the
+  Helm values it shows, replace the words in capitals. Never read the key Secrets.
 
 ## Add a repository
 
