@@ -12,6 +12,8 @@ limits:
   rounds: 3
   checksTimeoutSeconds: 1800
   replyWaitSeconds: 60
+# On a public repository: only the label of a user named in CODEOWNERS starts the factory.
+# startApproval: codeowners
 stages:
   - gate: spec-gate
   - author: author

@@ -134,6 +134,9 @@ unless the install lists `sensitive` in `merge.autoClasses`; the code owner rule
 propose one and say that it only takes effect with "Require review from Code Owners" in branch
 protection, which a person with admin rights switches on.
 
+For a public repository recommend `startApproval: codeowners` in `factory.yaml`. It needs users, not only
+teams, in `CODEOWNERS`, and `CODEOWNERS` in `protected_paths`.
+
 Dependency manifests are deliberately not listed there when the security-patch route is wanted:
 a code owner rule on them would stop that route.
 

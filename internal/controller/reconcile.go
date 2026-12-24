@@ -46,6 +46,9 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 	if err != nil {
 		return v, err
 	}
+	if v.Unapproved, err = c.unapproved(issue, sub, d); err != nil {
+		return v, err
+	}
 	head := ""
 	if pr != nil {
 		head = pr.Head.SHA
@@ -616,6 +619,9 @@ func (c *Controller) reconcile() error {
 		return err
 	}
 	c.active = active
+	if err := c.readOwners(d); err != nil {
+		return err
+	}
 	listed, err := c.openIssues(d.Labels.Trigger)
 	if err != nil {
 		return err

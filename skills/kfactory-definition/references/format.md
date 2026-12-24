@@ -37,6 +37,7 @@ tooling:                         # optional: images with the project's tools, on
     claude: ghcr.io/example-org/demo-tools-claude@sha256:<64 hex digits>
 features:                        # optional: build an issue from its sub-issues
   parallel: 1                    # sub-issues of one parent built at the same time
+startApproval: codeowners        # optional: only a code owner's label starts the factory
 ```
 
 | Key | Rule |
@@ -48,6 +49,7 @@ features:                        # optional: build an issue from its sub-issues
 | `limits.replyWaitSeconds` | integer, 0 to 3600 |
 | `tooling.images` | optional; keys `claude`, `codex`, `kagent` (at least one), each an image pinned by digest (`<registry>/<repository>@sha256:<64 hex>`, never a tag), built `FROM` that kagent runtime image (Alpine: tools from `apk` or musl/static binaries), with the project's pinned test dependencies installed too, since the sandbox cannot download them. The install must list a repository prefix of it in `tooling.allowedImages`, or it is ignored. Use it when the author or reviewers need the project's build, lint or test tools; ask the user for the digest rather than invent one |
 | `features.parallel` | integer, 1 to 5; `1` with `features: {}`. Without `features`, a labelled issue is built on its own. The install must also set `features.enabled` |
+| `startApproval` | only `codeowners`: the trigger label counts only from a user (not a team) named in `CODEOWNERS` who has write access. Recommend it for a public repository. Without the key anyone who can apply the label starts the factory |
 
 ### Stages
 

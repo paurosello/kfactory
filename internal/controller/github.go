@@ -32,6 +32,7 @@ type ghIssue struct {
 	HTMLURL     string          `json:"html_url"`
 	User        *ghUser         `json:"user"`
 	Labels      []ghLabel       `json:"labels"`
+	CreatedAt   string          `json:"created_at"`
 	UpdatedAt   string          `json:"updated_at"`
 	PullRequest json.RawMessage `json:"pull_request"`
 

@@ -56,6 +56,9 @@ Each issue moves through the definition's stages, in this fixed order:
 
 ## The issue flow, step by step
 
+With [`startApproval: codeowners`](../../configuration/definition#startapproval), nothing below happens until a
+code owner applies the trigger label.
+
 1. **Gate.** With a `gate` stage, the issue labelled with the trigger and not yet `ready` gets a
    gate turn, once per issue and once per newer comment by a person whose answer counts: the author of the
    issue, or someone with at least the triage role on the repository. On a private repository everyone's

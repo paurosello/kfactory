@@ -38,6 +38,11 @@ and that the controller log shows passes. Look there for `skipping repository`: 
 included if you set one, must be installed on the repository. If the controller pod does not start, check
 that the Secret of each App key exists.
 
+With `startApproval: codeowners` the label must come from a user named in `CODEOWNERS`. The controller log and
+the dashboard show such an issue waiting for approval (`NeedsApproval`). It also pauses when someone else edits
+the issue after the approval. Read the issue, then remove the label and apply it again.
+`kfactory validate --hints` reports a `CODEOWNERS` file that names no user.
+
 **The gate keeps asking questions.**
 It looks again after each newer comment by a person, once that comment is
 `limits.replyWaitSeconds` old (a minute by default). Answer on the issue, not on the pull

@@ -39,6 +39,8 @@ type Def struct {
 	Features *struct {
 		Parallel int `json:"parallel"`
 	} `json:"features,omitempty"`
+	// StartApproval is "codeowners" when only a code owner's trigger label counts.
+	StartApproval string `json:"startApproval,omitempty"`
 
 	rules rulesDef // the rule package's value
 }

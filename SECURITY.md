@@ -12,6 +12,9 @@ Remove tokens, keys, session identifiers and private repository content.
 
 - Treat issues, repository files, CI output and model responses as untrusted. Limit who
   can apply trigger labels and review changes to `.kfactory/` and workflows.
+- On a public repository, set
+  [`startApproval: codeowners`](site/content/docs/operations/public-repository.md), so that only a code owner
+  starts the factory on an issue.
 - On a public repository, only the author of an issue and people with at least the triage role can answer the
   gate's questions. The agents still read every comment on an issue, so check the acceptance
   criteria when strangers have commented.
