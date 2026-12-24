@@ -87,7 +87,8 @@ gives the agent a credential or does not run on kagent.
 
 ## 2. Target stack
 
-kagent OSS `main` with the workspace `depth` change, Agent Substrate OSS `v1.1.0-alpha2`,
+kagent OSS `main` at commit `0295692721c1` or later (the first with the workspace `depth` field; no
+release has it yet), Agent Substrate OSS `v1.1.0` (the version that kagent commit pins),
 agentgateway OSS, the `claude` harness, API group `api.kagent.dev/v1alpha3`. Go 1.27: one
 binary, `kfactory`, in one image, built by the root `Dockerfile` on a distroless base. One install
 watches one or more GitHub repositories (`owner/name`) of one owner.
