@@ -287,7 +287,11 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
    `app_slug` for the author App or the gate App, questions or criteria by any bot count). A turn
    for a comment waits until that comment is `limits.replyWaitSeconds` old (by its
    `created_at`), so that the person can add further comments; a newer comment restarts the
-   wait. An edit answers too: with `needsInfo`, no newer reply, and a title or body whose hash
+   wait. A person's comment counts when they opened the issue, when its `author_association` is
+   `OWNER`, `MEMBER` or `COLLABORATOR`, when the repository is private, or when
+   `GET /repos/{owner}/{repo}/collaborators/{login}/permission` gives `admin`, `write` or the role `triage`. Any
+   other comment is ignored: it starts no turn, does not restart the wait and does not hide an answer.
+   An edit answers too: with `needsInfo`, no newer reply, and a title or body whose hash
    is not the gate Agent's `kfactory.dev/issue-hash`, the gate gets a turn `edit-<first 12 of
    the hash>` once the issue's `updated_at` is `limits.replyWaitSeconds` old. A reply goes
    first. An Agent without the annotation (an older release) never gets that turn, and after
@@ -708,7 +712,11 @@ in `base`, compares the blob sha with the file on the branch head and answers `4
 files that differ (someone else changed them: the author must not overwrite that; see below what
 the answer carries); makes one
 commit with `createCommitOnBranch` (`expectedHeadOid` = branch head) whose message is the title,
-a blank line and `Kfactory-Round: <n>`; opens the draft pull request on round 1. It answers
+a blank line and `Kfactory-Round: <n>`; opens the draft pull request on round 1. The body is the
+description, the line `<!-- kfactory:description <hash> -->` and `Closes #<n>`. A later submit replaces
+the body with its description while the hash (of the rest of the body, blank space ignored) still
+matches: a body a person edited, or one without the marker, stays. The title stays. When GitHub refuses the
+update the submit still succeeds, and the answer has a `"note"` that says so. It answers
 `{"commit", "pull_request", "round", "changed", "protected": [paths]}`. `protected` uses the
 definition's `protected_paths`, which always hold `.kfactory/**`. When the branch head already
 holds every submitted file, no commit is made: the answer is still a success, names the head as

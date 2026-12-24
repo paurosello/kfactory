@@ -12,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/paurosello/kfactory/internal/ghclient"
 )
 
 // Main runs the command with its arguments and returns the process exit code. It takes no
@@ -35,7 +37,7 @@ func Main(args []string) int {
 		fmt.Fprintf(os.Stderr, "kfactory controller: Kubernetes client: %v\n", err)
 		return 1
 	}
-	c := New(cfg, kube, &http.Client{})
+	c := New(cfg, kube, &http.Client{Transport: ghclient.Transport()})
 	c.decisions = slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	for _, repo := range cfg.Repos[1:] {
 		c.addPeer(repo)

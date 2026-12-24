@@ -12,13 +12,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/paurosello/kfactory/internal/ghclient"
 	wp "github.com/paurosello/kfactory/internal/writepath"
 )
 
 // httpGitHub calls GitHub's REST API (GITHUB_API) and, for the path "/graphql", its GraphQL
 // endpoint (GITHUB_GRAPHQL), with the caller's token.
 func httpGitHub(cfg Config) GitHubFunc {
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := &http.Client{Transport: ghclient.Transport(), Timeout: 30 * time.Second}
 	return func(token, method, path string, body any) (int, any, error) {
 		u := cfg.GitHubAPI + path
 		if path == "/graphql" {

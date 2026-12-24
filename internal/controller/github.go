@@ -30,6 +30,7 @@ type ghIssue struct {
 	Title       string          `json:"title"`
 	Body        string          `json:"body"`
 	HTMLURL     string          `json:"html_url"`
+	User        *ghUser         `json:"user"`
 	Labels      []ghLabel       `json:"labels"`
 	UpdatedAt   string          `json:"updated_at"`
 	PullRequest json.RawMessage `json:"pull_request"`
@@ -75,6 +76,8 @@ type ghComment struct {
 	User      *ghUser `json:"user"`
 	CreatedAt string  `json:"created_at"`
 	HTMLURL   string  `json:"html_url"`
+	// Association is what GitHub says the author is to the repository, such as OWNER or NONE.
+	Association string `json:"author_association"`
 }
 
 // Commit is one commit of a pull request as GitHub lists it.

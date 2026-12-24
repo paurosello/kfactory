@@ -82,6 +82,9 @@ func (c *Controller) buildView(issue ghIssue, agents []map[string]any, d *Def) (
 		if err != nil {
 			return v, err
 		}
+		if comments, err = c.answers(issue, comments); err != nil {
+			return v, err
+		}
 		v.Reply, v.ReplyAt = personReply(comments, c.gateLogins()...)
 	}
 	var author map[string]any

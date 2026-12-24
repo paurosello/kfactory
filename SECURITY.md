@@ -12,6 +12,9 @@ Remove tokens, keys, session identifiers and private repository content.
 
 - Treat issues, repository files, CI output and model responses as untrusted. Limit who
   can apply trigger labels and review changes to `.kfactory/` and workflows.
+- On a public repository, only the author of an issue and people with at least the triage role can answer the
+  gate's questions. The agents still read every comment on an issue, so check the acceptance
+  criteria when strangers have commented.
 - Use dedicated GitHub Apps scoped to the watched repository. Follow the
   [permissions table](chart/kfactory/README.md#before-you-install) and require branch
   protection without bypass for the Apps. Keep automatic merging off during evaluation.

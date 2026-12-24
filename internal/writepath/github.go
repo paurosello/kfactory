@@ -1,7 +1,9 @@
 package writepath
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -249,6 +251,28 @@ func FeatureHead(body string) string {
 		return ""
 	}
 	return m[1]
+}
+
+var descriptionRE = regexp.MustCompile(`(?m)^<!-- kfactory:description ([0-9a-f]{16}) -->$`)
+
+// descriptionMarker is the line in the author's pull request that tells the write path's own body
+// from one a person edited: a hash of everything else in the body.
+func descriptionMarker(description string, issue int) string {
+	return fmt.Sprintf("%sdescription %s -->", markerStart, bodyHash(fmt.Sprintf("%s\n\nCloses #%d", description, issue)))
+}
+
+// bodyHash ignores line ends and blank space around and between the parts, which GitHub's editor changes.
+func bodyHash(text string) string {
+	sum := sha256.Sum256([]byte(strings.Join(strings.Fields(text), " ")))
+	return hex.EncodeToString(sum[:])[:16]
+}
+
+// ownBody says whether a pull request's body is still exactly what the write path wrote.
+func ownBody(body string, issue int) bool {
+	body = strings.ReplaceAll(body, "\r\n", "\n")
+	m := descriptionRE.FindStringSubmatchIndex(body)
+	return m != nil && body[m[2]:m[3]] == bodyHash(body[:m[0]]+"\n"+body[m[1]:]) &&
+		strings.HasSuffix(strings.TrimSpace(body), fmt.Sprintf("Closes #%d", issue))
 }
 
 // featureHead is FeatureHead of a pull request as GitHub gives it, "" for nil.

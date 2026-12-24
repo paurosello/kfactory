@@ -47,7 +47,8 @@ issue's title or text also makes the gate look again, after the same wait.
 **The gate does not react to my answer.**
 It waits until the newest comment by a person is `limits.replyWaitSeconds` old (a minute by
 default), so that the answer can span several comments. The controller log shows the wait and
-when it ends (`until`).
+when it ends (`until`). On a public repository only comments by the author of the issue and by people with at
+least the triage role count. Ask one of them to answer.
 
 **The pull request waits in checks, then goes to a person.**
 A required context never appeared before `limits.checksTimeoutSeconds`. Compare

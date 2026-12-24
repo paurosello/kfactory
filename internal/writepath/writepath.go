@@ -63,7 +63,11 @@
 //     "changed": false ("changed": true otherwise).
 //  10. Opens the draft pull request when the branch has none (normally round 1; also after a
 //     crash between the commit and the pull request). Its body is the description followed by
-//     "Closes #<n>" as its last line. Later rounds leave the pull request's title and body alone.
+//     "Closes #<n>" as its last line, with a marker line before it that holds the description's
+//     hash. When the pull request exists, its body gets the submitted description as long as the
+//     body is still the one written here (the hash matches); a body a person edited, or one without
+//     the marker, stays. The title is never changed. A failed update does not fail the submit: the
+//     commit is made, and the answer has a "note".
 //
 // "protected" in the answer: the changed paths for which limits.IsProtected(path) is true.
 //
@@ -451,12 +455,11 @@ func Apply(gh GitHub, repo string, issue int, branch, baseBranch string, round *
 		}
 	}
 
-	if pr == nil {
-		body := strings.TrimRightFunc(sub.Description, unicode.IsSpace)
-		if body != "" {
-			body += "\n\n"
-		}
-		body += fmt.Sprintf("Closes #%d", issue)
+	note := ""
+	if pr != nil {
+		note = updateDescription(gh, repo, pr, sub.Description, issue)
+	} else {
+		body := pullBody(sub.Description, issue)
 		status, data, err := gh("POST", fmt.Sprintf("/repos/%s/pulls", repo), Obj{
 			{"title", sub.Title}, {"head", branch}, {"base", baseBranch}, {"body", body}, {"draft", true}})
 		if err != nil {
@@ -482,7 +485,7 @@ func Apply(gh GitHub, repo string, issue int, branch, baseBranch string, round *
 			protected = append(protected, p)
 		}
 	}
-	return Obj{
+	out := Obj{
 		{"commit", commitSHA},
 		{"pull_request", Obj{{"number", number}, {"url", pr["html_url"]}}},
 		{"round", rnd},
@@ -490,5 +493,40 @@ func Apply(gh GitHub, repo string, issue int, branch, baseBranch string, round *
 		// controller must not count this answer as the round's effect.
 		{"changed", hasChange},
 		{"protected", protected},
-	}, nil
+	}
+	if note != "" {
+		out = append(out, KV{"note", note})
+	}
+	return out, nil
+}
+
+// pullBody is the body of the author's pull request.
+func pullBody(description string, issue int) string {
+	description = strings.TrimRightFunc(description, unicode.IsSpace)
+	body := descriptionMarker(description, issue) + fmt.Sprintf("\n\nCloses #%d", issue)
+	if description != "" {
+		body = description + "\n\n" + body
+	}
+	return body
+}
+
+// updateDescription gives an open pull request the description of this submit, when its body is still
+// the one an earlier submit wrote. It returns what went wrong, "" when nothing did.
+func updateDescription(gh GitHub, repo string, pr map[string]any, description string, issue int) string {
+	old := Str(pr["body"])
+	if strings.TrimSpace(description) == "" || !ownBody(old, issue) {
+		return ""
+	}
+	body := pullBody(description, issue)
+	if body == old {
+		return ""
+	}
+	status, data, err := gh("PATCH", fmt.Sprintf("/repos/%s/pulls/%s", repo, Text(pr["number"])), Obj{{"body", body}})
+	if err == nil {
+		_, err = ok(status, data, "updating the pull request's description")
+	}
+	if err != nil {
+		return "the change was accepted, but the pull request still shows the earlier description: " + err.Error()
+	}
+	return ""
 }
