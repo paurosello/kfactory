@@ -469,12 +469,13 @@ func (c *Controller) execute(v View, s Step, agents []map[string]any) error {
 		}
 	case actionGiveUp:
 		// next_step gives up again as long as the Agent is there, so the label alone resumes
-		// nothing. Deleting the Agent is no proven retry either: a new Agent of the same name asks
-		// kagent for the same session request ids as the deleted one.
+		// nothing. Once a person deletes the Agent, the step starts again with a new one, on new
+		// sessions (see sessionRequestID).
 		label := d.Labels.NeedsHuman
-		then := fmt.Sprintf("The factory cannot retry this itself: removing the `%s` label only puts it "+
-			"straight back while the Agent `%s` is there. A person takes the work on "+
-			"from here, or closes the issue, which removes the factory's Agents.", label, s.Agent)
+		then := fmt.Sprintf("To retry the step, a person fixes the cause, deletes the Agent `%s` in the "+
+			"cluster and then removes the `%s` label. While the Agent is there, removing the label only "+
+			"puts it straight back. Otherwise a person takes the work on from here, or closes the issue, "+
+			"which removes the factory's Agents.", s.Agent, label)
 		if err := c.handOff(v, s.Reason, then); err != nil {
 			return err
 		}

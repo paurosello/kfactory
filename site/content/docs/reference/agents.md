@@ -71,7 +71,8 @@ short hash of `owner/name`.
 - `Idle` for gate and author, waiting for their next turn;
 - `Done` for router and reviewer;
 - or `Failed`, when attempts are used up or the Agent was not Ready in time. A Failed Agent
-  hands the issue to a person.
+  hands the issue to a person, who can delete it to
+  [retry the step](../../operations/troubleshooting#common-problems).
 
 The controller never sends a turn to a session in `TurnSent`. Per-head Agents of a head the
 pull request moved away from are deleted. When the pull request is merged or closed, or the

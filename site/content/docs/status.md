@@ -18,7 +18,8 @@ to verify the workflows you depend on before upgrading.
   definition, read from its default branch. There is no per-issue or per-branch definition.
 - Only the first round's description becomes the pull request body. The router's reasons are
   logged, not posted.
-- A Failed Agent sends the issue to a person; nothing restarts it.
+- A Failed Agent sends the issue to a person. The step is not retried until that person
+  [deletes the Agent](../operations/troubleshooting#common-problems).
 - The write path does not support symlinks, submodules or file modes.
 - Automatic security patch merges depend on reviewer verification of one dependency
   and evidence for the same advisory from each security reviewer.

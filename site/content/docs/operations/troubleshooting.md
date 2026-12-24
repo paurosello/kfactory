@@ -72,8 +72,17 @@ and that `github.apps.reviewer.botLogin` matches the installed App.
 
 **An Agent is Failed.**
 Its attempts were used up or it was not Ready within `controller.readyTimeoutSeconds`. The
-issue is with a person and nothing restarts it. Look at `kfactory.dev/last-error` and the
-Agent's conditions.
+issue is with a person. Look at `kfactory.dev/last-error` and the Agent's conditions, and fix the cause.
+To retry the step, delete the Agent first and then remove the `needsHuman` label:
+
+```sh
+kubectl -n kfactory delete agents.api.kagent.dev <agent>
+gh issue edit <issue> --repo example-org/orders --remove-label kfactory:needs-human
+```
+
+The controller creates the Agent again and repeats the same step, in the same round, with all its
+attempts. Removing only the label puts it straight back. If several reviewers failed, delete each of
+their Agents. If the step fails again for the same reason, the label returns without a second comment.
 
 **An issue is blocked by an Agent the controller did not create.**
 An Agent without `kfactory.dev/kind` holds the name. The controller never moves it on or deletes

@@ -669,8 +669,8 @@ created). To keep the namespace, also delete those Harnesses:
   and never reads a delivery's payload; and the chart does not expose the webhook's Service.
 - Only the first round's description becomes the pull request body; later descriptions are not
   posted. The router's reasons are logged but not posted.
-- A Failed Agent sends the issue to a person (the definition's `needsHuman` label); nothing
-  restarts it.
+- A Failed Agent sends the issue to a person (the definition's `needsHuman` label). To retry
+  the step, delete the Agent, then remove the label.
 - A retried author session in round 1 starts again from the default branch head; in round 2 and
   later it starts from the head of the issue branch `kfactory/issue-<n>`.
 - One definition per repository, read from its default branch; there is no per-issue or
