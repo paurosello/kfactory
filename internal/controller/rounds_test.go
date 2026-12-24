@@ -205,7 +205,7 @@ func TestAuthorRounds(t *testing.T) {
 
 	// What the hand-off comment says resumes the work, done as it says.
 
-	t.Run("test_failed_agent_handoff_says_there_is_no_retry", func(t *testing.T) {
+	t.Run("test_failed_agent_handoff_says_how_to_retry", func(t *testing.T) {
 		h := newHarness(t)
 		w := h.world
 		n := w.newIssue("", "", "")
@@ -213,8 +213,8 @@ func TestAuthorRounds(t *testing.T) {
 		h.pollUntil(func() bool { return w.hasLabel(n, "kfactory:needs-human") }, 200)
 		name := nameOf(w.agentsBy(lRole, "spec-gate")[0])
 		body := w.commentsWhere(n, strings.HasPrefix, handoff)[0].Body
-		if !strings.Contains(body, "The factory cannot retry this itself: removing the `kfactory:needs-human` label only puts "+
-			fmt.Sprintf("it straight back while the Agent `%s` is there.", name)) || strings.Contains(body, "until a person removes") {
+		if !strings.Contains(body, fmt.Sprintf("deletes the Agent `%s` in the cluster and then removes the `kfactory:needs-human` label. "+
+			"While the Agent is there, removing the label only puts it straight back.", name)) || strings.Contains(body, "until a person removes") {
 			t.Error(body)
 		}
 		sends := len(w.sends)

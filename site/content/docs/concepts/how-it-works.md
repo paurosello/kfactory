@@ -91,7 +91,7 @@ carries the trailer `Kfactory-Round: <n>`. The issue goes to a person, with the
 | --- | --- |
 | Round limit reached | A new commit and removing the `needsHuman` label: the new head is checked and reviewed, with no further author round. |
 | The author declined a round | The new head comes back to a person. |
-| An Agent failed (attempts used up, or not Ready in time) | Nothing automatic. A person takes over or closes the issue. |
+| An Agent failed (attempts used up, or not Ready in time) | Deleting the Agent and then removing the label retries the step. See [Troubleshooting](../../operations/troubleshooting#common-problems). Or a person takes over or closes the issue. |
 | A required check never appeared before the checks timeout | Fix CI triggers or context names, push, and remove the label. |
 | A required check was skipped | Make its job unconditional or require another check, push, and remove the label. |
 

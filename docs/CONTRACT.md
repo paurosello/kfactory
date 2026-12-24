@@ -327,7 +327,9 @@ no new issue starts. A final `kfactory/decision` ends work on that head.
    first.
 
 An Agent that is `Failed` (its attempts used up, or not Ready in time) also hands the issue to a
-person: the hand-off comment, then `needsHuman`.
+person: the hand-off comment, then `needsHuman`. To retry the step, a person deletes that Agent and
+then removes the label: the controller creates the Agent again for the same turn or head, with all its
+attempts. Removing the label alone puts it straight back.
 
 kagent's `CreateSession` returns the same session for the same request id. The controller's
 request id is `kfactory-<agent>-<agent uid>-<turn>-a<attempt>`, so an Agent deleted and created
@@ -1095,8 +1097,8 @@ not a failed attempt.
   start with the marker's own heading; `<!--` is neutralized in every text the controller quotes.
 - A hand-off comment says what resumes the work. Round limit: a new commit and the removal of
   the `needsHuman` label get the new head checked and reviewed, with no further author round.
-  Decline: the new head comes back to a person. Failed Agent: nothing; a person takes over or
-  closes the issue.
+  Decline: the new head comes back to a person. Failed Agent: a person
+  deletes the Agent and removes the label, which retries the step, or takes over or closes the issue.
 - Without a `gate` stage the controller posts the issue body as the author App's
   "Acceptance criteria" comment before the first author turn; the server reads only that comment.
 
