@@ -461,6 +461,16 @@ func (g *FakeGitHub) rest(method, rawPath string, body any) (int, any) {
 			}
 		}
 		return notFound()
+	case method == "PATCH" && len(segs) == 2 && segs[0] == "pulls":
+		for _, pr := range g.Pulls {
+			if writepath.Text(wire(pr["number"])) == segs[1] {
+				for k, v := range m(body) {
+					pr[k] = v
+				}
+				return 200, pr
+			}
+		}
+		return notFound()
 	case method == "POST" && strings.HasPrefix(p, "/statuses/"):
 		sha := p[len("/statuses/"):]
 		st := map[string]any{}

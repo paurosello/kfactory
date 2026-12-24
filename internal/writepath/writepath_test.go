@@ -191,6 +191,85 @@ func TestRound2CommitsOnBranchWithoutNewPR(t *testing.T) {
 	eq(t, get(ans, "protected"), []string{}, "protected")
 }
 
+// The pull request shows the newest round's description, until a person edits it.
+func TestLaterRoundsUpdateTheDescription(t *testing.T) {
+	const path = "/repos/" + repo + "/pulls/40"
+	round := func(h *harness, n int, description string) writepath.Obj {
+		h.t.Helper()
+		return h.mustApply(fg.MakeTar(fg.TarSpec{Description: &description, Files: []fg.File{fg.F("notes.md", fmt.Sprintf("v%d\n", n))},
+			Base: base(n)}), rnd(n))
+	}
+	start := func(t *testing.T) (*harness, map[string]any) {
+		h := newHarness(t)
+		round(h, 1, "Uses A.\n")
+		return h, h.gh.Pulls[0]
+	}
+	shows := func(t *testing.T, pr map[string]any, description string) {
+		t.Helper()
+		body := pr["body"].(string)
+		if !strings.HasPrefix(body, description+"\n\n<!-- kfactory:description ") || !strings.HasSuffix(body, " -->\n\nCloses #7") {
+			t.Errorf("body %q", body)
+		}
+	}
+
+	t.Run("every round", func(t *testing.T) {
+		h, pr := start(t)
+		shows(t, pr, "Uses A.")
+		for n, text := range []string{"Uses B.", "Uses C.\n\n    indented"} {
+			ans := round(h, n+2, text)
+			shows(t, pr, text)
+			eq(t, get(ans, "note"), nil, "note")
+		}
+		eq(t, pr["title"], "Fix the thing", "title")
+	})
+	t.Run("line ends changed by GitHub", func(t *testing.T) {
+		h, pr := start(t)
+		pr["body"] = strings.ReplaceAll(pr["body"].(string), "\n", "\r\n")
+		round(h, 2, "Uses B.")
+		shows(t, pr, "Uses B.")
+	})
+	for name, edit := range map[string]func(string) string{
+		"a person edited it":           func(b string) string { return strings.Replace(b, "Uses A.", "Uses A, see the wiki.", 1) },
+		"a person added to the end":    func(b string) string { return b + "\n\nChecked by hand." },
+		"opened by an earlier version": func(string) string { return "Uses A.\n\nCloses #7" },
+		"emptied":                      func(string) string { return "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, pr := start(t)
+			want := edit(pr["body"].(string))
+			pr["body"] = want
+			round(h, 2, "Uses B.")
+			eq(t, pr["body"], want, "body")
+		})
+	}
+	t.Run("empty description", func(t *testing.T) {
+		h, pr := start(t)
+		round(h, 2, " \n")
+		shows(t, pr, "Uses A.")
+	})
+	t.Run("a refused update does not fail the round, and the next one repairs it", func(t *testing.T) {
+		h, pr := start(t)
+		key := [2]string{"PATCH", path}
+		h.gh.Routes[key] = func(any) (int, any) { return 500, map[string]any{"message": "boom"} }
+		ans := round(h, 2, "Uses B.")
+		if note, _ := get(ans, "note").(string); !strings.Contains(note, "earlier description") || get(ans, "changed") != true {
+			t.Errorf("%v", ans)
+		}
+		shows(t, pr, "Uses A.")
+		delete(h.gh.Routes, key)
+		eq(t, get(round(h, 2, "Uses B."), "changed"), false, "changed")
+		shows(t, pr, "Uses B.")
+	})
+}
+
+// base is the blob notes.md has before round n.
+func base(n int) []fg.File {
+	if n == 1 {
+		return nil
+	}
+	return []fg.File{fg.B("notes.md", []byte(fmt.Sprintf("v%d\n", n-1)))}
+}
+
 func TestRoundFromTrailerBehindAMergeCommit(t *testing.T) {
 	h := newHarness(t)
 	h.round1()

@@ -708,7 +708,11 @@ in `base`, compares the blob sha with the file on the branch head and answers `4
 files that differ (someone else changed them: the author must not overwrite that; see below what
 the answer carries); makes one
 commit with `createCommitOnBranch` (`expectedHeadOid` = branch head) whose message is the title,
-a blank line and `Kfactory-Round: <n>`; opens the draft pull request on round 1. It answers
+a blank line and `Kfactory-Round: <n>`; opens the draft pull request on round 1. The body is the
+description, the line `<!-- kfactory:description <hash> -->` and `Closes #<n>`. A later submit replaces
+the body with its description while the hash (of the rest of the body, blank space ignored) still
+matches: a body a person edited, or one without the marker, stays. The title stays. When GitHub refuses the
+update the submit still succeeds, and the answer has a `"note"` that says so. It answers
 `{"commit", "pull_request", "round", "changed", "protected": [paths]}`. `protected` uses the
 definition's `protected_paths`, which always hold `.kfactory/**`. When the branch head already
 holds every submitted file, no commit is made: the answer is still a success, names the head as

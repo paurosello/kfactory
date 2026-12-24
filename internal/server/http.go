@@ -188,5 +188,8 @@ func (s *Server) submit(c *caller, body []byte) (int, wp.Obj, bool) {
 	protectedOut, _ := get("protected").([]string)
 	s.log.info("change sub=%s repo=%s issue=%d round=%s commit=%s changed=%s pr=%s protected=%d", c.sub, c.e.Repo, c.e.Issue,
 		asText(get("round")), asText(get("commit")), asText(get("changed")), asText(prNumber), len(protectedOut))
+	if note := asText(get("note")); get("note") != nil {
+		s.log.info("change sub=%s repo=%s issue=%d note=%s", c.sub, c.e.Repo, c.e.Issue, note)
+	}
 	return 200, result, false
 }

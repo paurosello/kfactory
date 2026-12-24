@@ -23,8 +23,9 @@ until a person removes it.
 ## Branch and pull request
 
 - Branch: `kfactory/issue-<n>`.
-- Pull request: draft until the decision, body ending with `Closes #<n>`. Only the first
-  round's description becomes the body.
+- Pull request: draft until the decision, body ending with `Closes #<n>`. Each round's description
+  replaces the one before. Once a person edits the body, kfactory leaves it alone. It
+  recognizes its own text by the marker `<!-- kfactory:description <hash> -->`.
 - Of a sub-issue on a [feature branch](../../concepts/how-it-works#feature-branches): the base is
   `kfactory/issue-<parent>`, and the controller closes the issue after the merge.
 - Of the feature branch itself: opened by the controller with the parent's title, a list of the sub-issues
