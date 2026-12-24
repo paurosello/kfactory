@@ -198,8 +198,8 @@ controller:
 
 merge:
   # Classes the controller merges by itself: any of low, security-patch, normal and sensitive. A
-  # change to .kfactory/ is always merged by a person. Empty: every pull request is
-  # merged by a person, and kfactory/decision records "automatic (shadow)" where it would have
+  # change to .kfactory/, or one with incomplete patches (a binary file, a very large diff), is always
+  # merged by a person. Empty: every pull request is merged by a person, and kfactory/decision records "automatic (shadow)" where it would have
   # merged. This is the only switch for automatic merges into the default branch.
   autoClasses: []
 

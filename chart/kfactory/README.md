@@ -345,7 +345,8 @@ built with.
 
 ## Install
 
-If you used `kfactory setup`, the namespace and the App keys exist already. Create only the model key.
+If you used `kfactory setup`, the namespace and the App keys exist already. Create only the model key,
+unless you use an existing ModelConfig.
 
 ```sh
 kubectl create namespace kfactory
@@ -537,7 +538,8 @@ Any of `low`, `security-patch`, `normal` and `sensitive` can be listed, each on 
 does not switch on the others. Listing `normal` or `sensitive` lets the factory merge features, and
 changes to permissions, secrets or dependencies, into the default branch with no person looking at
 them. `protected_paths` and `sensitive_paths` only make a change `sensitive`, so with `sensitive`
-listed they no longer bring in a person. A person still merges every change to `.kfactory/`, whatever is listed.
+listed they no longer bring in a person. A person still merges every change to `.kfactory/`, and
+every change with incomplete patches (a binary file, a very large diff), whatever is listed.
 
 Even when a class is listed, the controller merges only when every reviewer of the definition's
 `review` stage answered `pass`, at least one of them is a security reviewer (`security: true` in
