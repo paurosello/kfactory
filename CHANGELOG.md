@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.10.0](https://github.com/paurosello/kfactory/compare/v0.9.0...v0.10.0) (2026-12-24)
+
+
+### Features
+
+* let code owners decide which issues the factory works on ([#33](https://github.com/paurosello/kfactory/issues/33)) ([858b444](https://github.com/paurosello/kfactory/commit/858b444486a871f4f3248550e3cdbda6b74a1b9d))
+
+
+### Bug Fixes
+
+* leave changes with incomplete patches to a person, and fix setup, doctor and validate ([#28](https://github.com/paurosello/kfactory/issues/28)) ([c6481d4](https://github.com/paurosello/kfactory/commit/c6481d41ad249a69549e1bafa798f8f16f9c28c1))
+* say how to retry the step of a failed Agent ([#29](https://github.com/paurosello/kfactory/issues/29)) ([5416aa7](https://github.com/paurosello/kfactory/commit/5416aa7394f0d34ab46b2733c817081559a09f73))
+* update the pull request description, limit who answers the gate, and recover GitHub connections ([#32](https://github.com/paurosello/kfactory/issues/32)) ([98fdfea](https://github.com/paurosello/kfactory/commit/98fdfeacf0b91a8c2324d94fe3288eac858d5682))
+
 ## [0.9.0](https://github.com/paurosello/kfactory/compare/v0.8.0...v0.9.0) (2026-12-24)
 
 
