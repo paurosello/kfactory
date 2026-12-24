@@ -17,6 +17,7 @@ with the subcommands `controller`, `mcp-server`, `validate`, `web`, `config reso
   the stages of the definition by driving kagent Agents.
 - `internal/server/`: `kfactory mcp-server`, the agents' MCP tools and the author's write path;
   `submit.sh`, the helper the author runs in its sandbox, is embedded and served by it.
+- `internal/ghclient/`: the HTTP transport for calls to GitHub, which replaces dead connections.
 - `internal/writepath/`: turns one submitted change into one commit through GitHub's API;
   `fakegithub/` is the in-memory GitHub its tests use.
 - `internal/merge/`: the merge step (which route a pull request takes, and the merge itself).
