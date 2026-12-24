@@ -36,8 +36,9 @@ through each criterion, and the proof comment that lists the rounds, verdicts an
 
 The issue adds a new chart resource, and CI requires a setting on it that the issue never
 mentions. In round 1 kube-linter
-[failed the `security-scan` check](https://github.com/paurosello/kfactory-demo/actions/runs/51572746526/job/159395179695),
-so kfactory sent the failure back to the author before any reviewer ran. In round 2 the author
+[failed the `security-scan` check](https://github.com/paurosello/kfactory-demo/actions/runs/51572746526/job/159395179695)
+because its `pdb-unhealthy-pod-eviction-policy` check found the setting missing.
+kfactory sent the failure back to the author before any reviewer ran. In round 2 the author
 added the missing line and a test, and CI and both reviewers passed the new head.
 
 What to look for: the failed check on the first commit, and the proof that names the second.
