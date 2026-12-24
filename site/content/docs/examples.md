@@ -23,15 +23,16 @@ The smooth path. The gate turns the issue into acceptance criteria, the author o
 pull request, CI passes and both reviewers pass it. kfactory posts the proof bundle and asks a
 person to review.
 
-What to look for: the gate's criteria on the issue, and the proof comment on the pull request
-that ties each criterion to the evidence.
+What to look for: the gate's criteria on the issue, the acceptance tester's review that goes
+through each criterion, and the proof comment that lists the rounds, verdicts and check results.
 
 ## CI fails, the next round fixes it
 
 **Issue:** [#68](https://github.com/paurosello/kfactory-demo/issues/68) ·
 **PR:** [#70](https://github.com/paurosello/kfactory-demo/pull/70)
 
-The issue adds a chart setting that only CI checks. In round 1 kube-linter
+The issue adds a new chart resource, and CI requires a setting on it that the issue never
+mentions. In round 1 kube-linter
 [failed the `security-scan` check](https://github.com/paurosello/kfactory-demo/actions/runs/51572746526/job/159395179695),
 so kfactory sent the failure back to the author before any reviewer ran. In round 2 the author
 added the missing line and a test, and CI and both reviewers passed the new head.
@@ -101,11 +102,11 @@ after it.
 [#65](https://github.com/paurosello/kfactory-demo/pull/65)
 
 Two independent issues labelled within seconds of each other. Each gets its own branch,
-agents, reviews and proof, and neither waits for the other. In #63 both reviewers found, on
+agents, reviews and proof, and neither depends on the other. In #63 both reviewers found, on
 their own, that an item code ending in a line break broke the `Location` header, and the author
-[fixed it in round 2](https://github.com/paurosello/kfactory-demo/pull/66#pullrequestreview-6494946093).
+[fixed it in round 2](https://github.com/paurosello/kfactory-demo/pull/66#pullrequestreview-6495425314).
 
 ## Try it yourself
 
-[Run your first issue](getting-started/first-issue) walks through the same flow on your own
+[Run your first issue](../getting-started/first-issue/) walks through the same flow on your own
 repository.
