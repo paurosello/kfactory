@@ -61,6 +61,7 @@ The controller, the MCP server and the CLI are one Go binary, which the image ru
   - [Onboard a repository with your AI or the CLI](getting-started/onboard)
   - [Install on Kubernetes](getting-started/install)
   - [Run your first issue](getting-started/first-issue)
+  - [See examples on real issues](examples)
 
 - ### Draw a blueprint
   - [Install the Studio](studio/install)
