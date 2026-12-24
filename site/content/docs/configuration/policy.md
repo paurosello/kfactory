@@ -57,6 +57,8 @@ Whatever the `low` keys say, a diff that adds a line silencing a linter or scann
 - A segment that is exactly `**` matches any number of whole segments: `dir/**` is everything
   below `dir` (not `dir` itself), and `**/*.md` is any Markdown file at any depth, including the
   root.
+- `kfactory validate` refuses a pattern that cannot work, such as the range `[z-a]`. The controller
+  treats it as an invalid definition.
 - A bare name such as `Dockerfile` matches at the root only.
 
 ## Try it

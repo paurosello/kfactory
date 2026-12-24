@@ -196,6 +196,9 @@ func FromValue(raw any) (*Policy, error) {
 		}
 		out.Low.TestPaths = l
 	}
+	if err := checkPatterns(out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -358,13 +361,13 @@ type Classification struct {
 	SecurityPatchCandidate bool     `json:"security_patch_candidate"`
 }
 
-// checkPatterns refuses a policy with a glob that does not compile: the whole classification is
-// refused rather than letting the pattern match nothing.
+// checkPatterns refuses a policy with a glob that does not compile, when it is loaded and again
+// before a classification, rather than letting the pattern match nothing.
 func checkPatterns(p *Policy) error {
 	for _, list := range [][]string{p.ProtectedPaths, p.SensitivePaths, p.DependencyManifests, p.Low.Paths, p.Low.TestPaths} {
 		for _, pat := range list {
 			if _, err := regexp.Compile(globRegex(pat)); err != nil {
-				return errf("policy pattern %s is not a valid glob", strconv.Quote(pat))
+				return errf("policy: pattern %s is not a valid glob", strconv.Quote(pat))
 			}
 		}
 	}
