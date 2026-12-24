@@ -10,8 +10,8 @@ the labels, the checks, the limits and the inline prompts come from the definiti
 [The definition](#the-definition)); with the starter definition that `kfactory init` writes the
 reviewers are the acceptance tester and a security reviewer.
 
-Written for the stack in the build contract: kagent OSS `main` with the workspace `depth` change,
-Agent Substrate OSS `v1.1.0-alpha2`, agentgateway OSS, the `claude` harness, API group
+Written for the stack in the build contract: kagent OSS `main` at commit
+`0295692721c1` or later, Agent Substrate OSS `v1.1.0`, agentgateway OSS, the `claude` harness, API group
 `api.kagent.dev/v1alpha3`. The chart runs the Go binary `kfactory` from one image.
 
 ## What it installs
@@ -266,10 +266,13 @@ the proof bundle names it.
 
 ## Before you install
 
-1. **The stack** from the contract: kagent OSS `main` built with the workspace `depth` change (the
-   CRDs, the kagent controller and the harness image must all have it; on stock CRDs the field is
-   pruned and the reviewers miss the merge base), Agent Substrate OSS `v1.1.0-alpha2`, agentgateway
-   OSS with its `agentgateway` GatewayClass.
+1. **The stack** from the contract: kagent OSS `main` at commit
+   [`0295692721c1`](https://github.com/kagent-dev/kagent/commit/0295692721c1113c75239a2735af27bae4937872)
+   or later, Agent Substrate OSS `v1.1.0`, agentgateway OSS with its `agentgateway` GatewayClass.
+   That commit adds the workspace `depth` field. The CRDs, the kagent controller and the harness
+   images (tooling images too) must all have it, or the reviewers miss the merge base. Releases up
+   to `v1.1.1` do not. Install a kagent nightly (chart version `0.0.0-alpha.g<first 12 characters
+   of the commit>`) of that commit or a later one, or build that commit.
 2. **kagent ServiceAccount sign-in**: `config.server.auth.serviceAccount.authority: kubernetes` in
    the kagent Helm values. The controller signs in with a projected token of its ServiceAccount
    `kfactory-controller` (audience `kagent-invocation`).

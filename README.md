@@ -3,8 +3,8 @@
 > [!WARNING]
 > **Preview software.** kfactory is a preview and is not meant to be used as is yet.
 > Expect breaking changes, and run it only against disposable repositories on a dedicated cluster.
-> It also needs a kagent build with the workspace `depth` change, which is not in upstream kagent yet
-> ([kagent-dev/kagent#4017](https://github.com/kagent-dev/kagent/issues/4017)).
+> It also needs upstream kagent `main` at [`0295692721c1`](https://github.com/kagent-dev/kagent/commit/0295692721c1113c75239a2735af27bae4937872)
+> or later: no kagent release has the workspace `depth` field yet.
 
 Label a GitHub issue `kfactory`. An agent opens a draft PR, an independent acceptance tester
 tests the change, and a security reviewer examines the diff. You get a **proof bundle**
@@ -171,7 +171,7 @@ or [acceptance tester sandbox](chart/kfactory/README.md#acceptance-tester-sandbo
 ## Install on Kubernetes
 
 Follow the [installation prerequisites](chart/kfactory/README.md#before-you-install)
-to prepare kagent with the workspace depth change, Agent Substrate, agentgateway,
+to prepare kagent, Agent Substrate, agentgateway,
 the namespace, GitHub Apps, Secrets, labels and branch protection.
 
 **Isolate sandbox traffic before running untrusted tasks.** Review the
