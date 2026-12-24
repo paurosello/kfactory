@@ -99,9 +99,10 @@ func policyFiles(files []ghFile) []policy.File {
 const maxPRFiles = 3000
 
 // personOnly is why a person merges a pull request with these files whatever its class, or "": the
-// factory never merges a change to its own definition, nor one whose files it cannot all see.
+// factory never merges a change to its own definition, nor one GitHub does not show it in full.
 func personOnly(files []ghFile) string {
-	for _, f := range policyFiles(files) {
+	list := policyFiles(files)
+	for _, f := range list {
 		for _, p := range []string{f.Path, f.PreviousPath} {
 			if policy.MatchPath(policy.AlwaysProtected, p) {
 				return fmt.Sprintf("a person merges changes to the factory's definition (%s)", p)
@@ -111,15 +112,26 @@ func personOnly(files []ghFile) string {
 	if len(files) >= maxPRFiles {
 		return fmt.Sprintf("GitHub lists at most %d files: a person checks the rest", maxPRFiles)
 	}
+	if _, complete := policy.Patches(list); !complete {
+		return "the patches are incomplete (missing, binary, cut short or too large): a person reviews the change"
+	}
 	return ""
 }
 
-// classify is policy.classify with the definition's policy.
+// classify is policy.classify with the definition's policy, raised when the patches are incomplete.
 func classify(d *Def, files []ghFile) (policy.Classification, error) {
 	if d.rules == nil {
 		return policy.Classification{}, errors.New("the definition has no policy loaded")
 	}
-	return policy.Classify(&d.rules.Policy, policyFiles(files))
+	list := policyFiles(files)
+	c, err := policy.Classify(&d.rules.Policy, list)
+	if err != nil {
+		return c, err
+	}
+	if _, complete := policy.Patches(list); !complete {
+		c = c.Incomplete()
+	}
+	return c, nil
 }
 
 // executeMerge is merge.execute: approve and merge at head with the merger token, squash.

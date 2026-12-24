@@ -26,7 +26,9 @@ The route is **automatic** only when *all* of these hold:
 - the branch is not behind its base;
 - the round limit was not exceeded;
 - for `security-patch`, the [security patch check](../routing#the-security-patch-check) holds;
-- it does not change `.kfactory/`, and GitHub could list all its files (it lists at most 3000);
+- it does not change `.kfactory/`;
+- GitHub showed the whole change: all its files (it lists at most 3000) and
+  [complete patches](../routing#how-a-diff-is-classified), at most 64 KiB together;
 - the class is listed in the install's `merge.autoClasses`.
 
 If everything but the last holds, the route is **automatic (shadow)**: a person merges, and the
@@ -47,7 +49,8 @@ For an install from a release, add the same `--set` to the
 your values file.
 
 Any [class](../routing#classes) can be listed, each on its own: listing one does not switch on the
-others. A person still merges every change to `.kfactory/` into the default branch, whatever is listed. A repository cannot
+others. A person still merges every change to `.kfactory/`, and every change with incomplete patches, into
+the default branch, whatever is listed. A repository cannot
 switch the automatic route on: it lives in the install only.
 
 > [!WARNING]

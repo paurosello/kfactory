@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -24,6 +25,7 @@ const setupGH = `#!/bin/sh
 case "$*" in
  *contents*) [ -f definition ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; echo .kfactory/factory.yaml ;;
  "api repos/example-org/orders "*) echo Organization ;;
+ "api repos/example-org/orders/commits/HEAD/status"*) [ ! -f reported ] || cat reported ;;
  *) exit 1 ;;
 esac
 `
@@ -38,7 +40,8 @@ case "$*" in
  "create -f -") [ ! -f broken ] || { echo "cluster unavailable" >&2; exit 1; }
    cat > new; name=$(sed 's/.*"name":"\([^"]*\)".*/\1/' new); [ ! -f "$name" ] || exit 1; mv new "$name" ;;
  "get secret "*) [ ! -f "$3" ] || cat "$3" ;;
- "get deployment/"*) [ ! -f deployed ] || printf 1 ;;
+ "get deployment/"*) [ ! -f deployed ] || cat deployed ;;
+ "get modelconfigs.api.kagent.dev -o name") [ ! -f models ] || cat models ;;
  *) exit 1 ;;
 esac
 `
@@ -192,10 +195,56 @@ func TestSetup(t *testing.T) {
 	f.has(f.get("/", 200), "kfactory init")
 	f.touch("definition", "")
 	f.has(f.get("/", 200), "repositories: [example-org/orders]", `gate: {appId: "100", botLogin: "orders-gate[bot]"}`, `merger: {appId: "121"}`)
-	f.touch("deployed", "")
+
+	// A running controller is not enough: it must have read this repository.
+	deployed := func(replicas int, repos string) string {
+		return fmt.Sprintf(`{"spec":{"template":{"spec":{"containers":[{"name":"controller","env":[{"name":"KFACTORY_REPOS","value":%q}]}]}}},"status":{"availableReplicas":%d}}`, repos, replicas)
+	}
+	for _, tc := range []struct{ deployed, reported, want string }{
+		{deployed(0, "example-org/orders"), "", "its pod is not running"},
+		{deployed(1, "example-org/other"), "", "does not watch example-org/orders"},
+		{deployed(1, "example-org/other,example-org/orders"), "", "has not reported on the latest commit"},
+		{deployed(1, "example-org/orders"), "failure factory.yaml: bad key", "refuses the definition: factory.yaml: bad key"},
+	} {
+		f.touch("deployed", tc.deployed)
+		f.touch("reported", tc.reported)
+		page := f.get("/", 200)
+		f.has(page, tc.want, `class="next"`)
+		if strings.Contains(page, "snapshotLocation") {
+			t.Fatal("Helm values offered over a running controller")
+		}
+	}
+	f.touch("reported", "success valid: repository")
 	if page := f.get("/", 200); strings.Contains(page, "To do") || strings.Contains(page, `class="next"`) {
 		t.Fatal(page)
 	}
+}
+
+// A step that is not next still shows its problem and how to do it.
+func TestSetupLaterSteps(t *testing.T) {
+	f := newSetupFixture(t, http.NotFoundHandler())
+	f.touch("deployed", "not json")
+	page := f.get("/", 200)
+	f.has(page, "/created/gate", "/created/author", "create secret generic kfactory-model", "kfactory init", "cannot decode the controller deployment")
+	if strings.Count(page, `class="next"`) != 1 {
+		t.Fatal(page)
+	}
+}
+
+func TestSetupModels(t *testing.T) {
+	f := newSetupFixture(t, http.NotFoundHandler())
+	f.has(f.get("/", 200), "name: MODEL_NAME", "SUBSTRATE_VERSION", "s3://BUCKET/kfactory")
+	// The chart's own ModelConfigs do not bring a key.
+	f.touch("models", "modelconfig.api.kagent.dev/kfactory-model\nmodelconfig.api.kagent.dev/kfactory-model-author\n")
+	f.has(f.get("/", 200), "create secret generic kfactory-model")
+	f.touch("models", "modelconfig.api.kagent.dev/platform\n")
+	page := f.get("/", 200)
+	f.has(page, "existing ModelConfig platform", `existingModelConfig: "platform"`)
+	if strings.Contains(page, "create secret generic kfactory-model") {
+		t.Fatal(page)
+	}
+	f.touch("models", "modelconfig.api.kagent.dev/platform\nmodelconfig.api.kagent.dev/small\n")
+	f.has(f.get("/", 200), "existingModelConfig: MODEL_CONFIG   # one of platform, small")
 }
 
 func TestSetupRefuses(t *testing.T) {

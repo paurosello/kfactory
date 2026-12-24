@@ -464,7 +464,7 @@ function journey(){
   ['Decide',2,'Who can merge the change?',
    'kfactory checks that the required tests and reviews passed for the latest version. It posts a summary on the pull request with the changes, results and reasons for its decision.',
    ['By default','A person reads the evidence and decides whether to merge. If the author cannot finish or runs out of attempts, kfactory explains what still needs attention.'],
-   ['Optional','An operator can allow automatic merging for any risk class, each on its own. A person still merges changes to .kfactory/. GitHub’s branch rules still apply.']]
+   ['Optional','An operator can allow automatic merging for any risk class, each on its own. A person still merges changes to .kfactory/ and those GitHub does not show in full. GitHub’s branch rules still apply.']]
  ]
  $('main').innerHTML=intro(3,'From issue to pull request','Start with a bug report, a feature request or a documentation change. Follow the six steps kfactory uses by default to turn that request into a reviewed proposal. Drawing a blueprint first is optional and happens on your computer.','ops','Explore operations')+`
  <section class="panel">

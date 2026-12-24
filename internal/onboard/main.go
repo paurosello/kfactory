@@ -20,7 +20,8 @@ type options struct {
 	root, repo, namespace, diff         string
 	context                             string
 	files, expect                       []string
-	issue                               int
+	issue, port                         int
+	noBrowser                           bool
 	apply, local, github, cluster, json bool
 	out                                 io.Writer
 }
@@ -150,6 +151,8 @@ func (o *options) flags(cmd string, errOut io.Writer) *flag.FlagSet {
 		f.BoolVar(&o.apply, "apply", false, "create missing labels on GitHub")
 	case "setup":
 		f.StringVar(&o.context, "context", "", "kubeconfig context (default: current context)")
+		f.IntVar(&o.port, "port", 0, "port of the page on 127.0.0.1 (default: a free one)")
+		f.BoolVar(&o.noBrowser, "no-browser", false, "print the address without opening a browser")
 		f.StringVar(&o.namespace, "namespace", "kfactory", "installation namespace")
 	case "plan":
 		f.Func("files", "comma-separated paths relative to repository root; repeat for independent scenarios", func(value string) error {

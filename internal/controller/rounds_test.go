@@ -306,6 +306,10 @@ func TestEveryClassAutomatic(t *testing.T) {
 		}
 		return f
 	}
+	withPatch := func(f map[string]any, patch string) map[string]any {
+		f["patch"] = patch
+		return f
+	}
 	many := make([]map[string]any, maxPRFiles)
 	for i := range many {
 		many[i] = file(fmt.Sprintf("src/f%d.py", i), "")
@@ -321,6 +325,9 @@ func TestEveryClassAutomatic(t *testing.T) {
 		{"sensitive not listed", "sensitive", []string{"low", "normal"}, []map[string]any{file("src/auth.py", "")}, "automatic (shadow)"},
 		{"definition", "sensitive", []string{"sensitive"}, []map[string]any{file("src/a.py", ""), file(".kfactory/policy.yaml", "")}, "human"},
 		{"definition moved away", "sensitive", []string{"sensitive"}, []map[string]any{file("old.yaml", ".kfactory/policy.yaml")}, "human"},
+		{"patch missing", "normal", []string{"normal"}, []map[string]any{file("src/a.py", ""), withPatch(file("logo.png", ""), "")}, "human"},
+		{"patch cut short", "sensitive", []string{"sensitive"}, []map[string]any{withPatch(file("src/auth.py", ""), "@@ -1 +1 @@\n-old")}, "human"},
+		{"patch missing in low", "low", []string{"low"}, []map[string]any{withPatch(file("docs/logo.png", ""), "")}, "human"},
 		{"files cut short", "normal", []string{"normal"}, many, "human"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

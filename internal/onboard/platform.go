@@ -24,14 +24,7 @@ func (o options) platformChecks(add func(string, string)) {
 		add("error", "cannot decode controller deployment")
 		return
 	}
-	env := map[string]string{}
-	for _, container := range dep.Spec.Template.Spec.Containers {
-		if container.Name == "controller" {
-			for _, v := range container.Env {
-				env[v.Name] = v.Value
-			}
-		}
-	}
+	env := controllerEnv(dep)
 	repos, err := definition.ParseRepos(env["KFACTORY_REPOS"])
 	if err != nil {
 		add("error", "controller has no repository")
@@ -44,6 +37,9 @@ func (o options) platformChecks(add func(string, string)) {
 		if env["KFACTORY_"+app+"_APP_ID"] == "" {
 			add("error", "missing "+app+" App ID")
 		}
+	}
+	if env["KFACTORY_GATE_APP_ID"] == "" {
+		add("ok", "no gate App: the gate comments as the author App")
 	}
 	resources, err := platformResources(env)
 	if err != nil {
@@ -59,6 +55,18 @@ func (o options) platformChecks(add func(string, string)) {
 	}
 }
 
+func controllerEnv(dep appsv1.Deployment) map[string]string {
+	env := map[string]string{}
+	for _, container := range dep.Spec.Template.Spec.Containers {
+		if container.Name == "controller" {
+			for _, v := range container.Env {
+				env[v.Name] = v.Value
+			}
+		}
+	}
+	return env
+}
+
 func platformResources(env map[string]string) ([]string, error) {
 	harness := env["KFACTORY_HARNESS_NAME"]
 	if harness == "" {
@@ -71,6 +79,9 @@ func platformResources(env map[string]string) ([]string, error) {
 		}
 	}
 	resources := []string{"harness.api.kagent.dev/" + harness}
+	if env["KFACTORY_GATE_APP_ID"] != "" {
+		resources = append(resources, "remotemcpserver.api.kagent.dev/kfactory-gate")
+	}
 	for _, name := range refs {
 		if len(validation.IsDNS1123Subdomain(name)) != 0 {
 			return nil, fmt.Errorf("invalid AgentTemplate name %q", name)

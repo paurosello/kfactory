@@ -14,8 +14,8 @@ kfactory web                  # open http://127.0.0.1:8080/
 ```
 
 `doctor` checks the checkout, GitHub (labels, branch protection, checks on a recent pull
-request) and the cluster (replicas, App IDs, definition ConfigMap, gateway and MCP bindings).
-It does not check the optional gate App, and cannot verify App permissions, model access or network connectivity. `plan --issue` estimates
+request) and the cluster (replicas, App IDs, definition ConfigMap, gateway and MCP bindings,
+`kfactory-gate` included if you set a gate App). It cannot verify App permissions, model access or network connectivity. `plan --issue` estimates
 the current stage from labels and checks; `web` shows the actual Agent phases, not their errors.
 
 For the [web dashboard](../../reference/cli#web), check the namespace and verify that

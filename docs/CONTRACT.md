@@ -360,8 +360,11 @@ after a second time limit. `Pending` has only its own limit, the Agent's Ready t
 
 The automatic route is off unless the class is listed in `KFACTORY_AUTO_CLASSES` (default
 empty). When a class would merge automatically but is not listed, the `kfactory/decision` description says
-`automatic (shadow)` and a person merges. Any class can be listed. A change to `.kfactory/**`, or a
-`normal` or `sensitive` one with more files than GitHub lists (3000), is `human` whatever is listed.
+`automatic (shadow)` and a person merges. Any class can be listed. A change to `.kfactory/**`, one with
+more files than GitHub lists (3000), or one with incomplete patches is `human` whatever is listed. Patches
+are incomplete when a file has none (binary, very large, a plain rename), when one does not match its
+line counts, or when they exceed 64 KiB together. The floor is then at least `normal`, with or without a
+router. Merges into a feature branch are not held back; its final pull request is.
 
 ### Feature branches
 

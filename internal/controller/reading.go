@@ -325,9 +325,8 @@ func (c *Controller) gather(v View) (*MergeInputs, error) {
 		sp = securityPatchCheck(evidence)
 	}
 	inputs := &MergeInputs{Behind: cmp.BehindBy > 0, SecurityPatch: sp, SecurityFindings: findings, Reviews: reviews}
-	// A change to the definition is always sensitive. normal is checked too: GitHub's list, which
-	// the class came from, may have been cut short.
-	if policy.Rank[route.Class] >= policy.Rank[policy.Normal] && !v.Sub.into(pr) {
+	// Whatever the class: it came from the same list of files, which may not show the whole change.
+	if !v.Sub.into(pr) {
 		files, err := listInto[ghFile](c, fmt.Sprintf("/repos/%s/pulls/%d/files", c.cfg.Repo, pr.Number))
 		if err != nil {
 			return nil, err

@@ -77,7 +77,7 @@ newer kfactory release to change them. See [the definition](../../configuration/
 ## setup
 
 ```
-kfactory setup [--repo OWNER/REPO] [--context NAME] [--namespace NS] [root]
+kfactory setup [--repo OWNER/REPO] [--context NAME] [--namespace NS] [--port N] [--no-browser] [root]
 ```
 
 Opens a page on this computer that lists each part of an installation and shows the next action.
@@ -93,18 +93,20 @@ create and read Secrets there. In an organization, you must be allowed to create
   GitHub hands over each key only once.
 - The App's ID and slug are annotations on the Secret. To check that an App is installed, the
   command reads its key back. For a Secret made by hand it skips that check.
-- The page helps with one step at a time, in order, starting with the gate App. It covers the one
-  repository you name.
-- For the model key and the definition, it shows the commands to run. The model key step looks only for
-  the Secret `kfactory-model`: with another Secret or existing ModelConfigs it stays open, so continue
-  with the [install guide](../../getting-started/install) then.
-- For the chart, it shows the `github` part of your Helm values, not the model, image and Substrate
-  settings, and links to the install guide. It shows no values once a controller runs in the namespace.
-- The installation is "Done" when the controller pod is available. That does not mean that the
-  controller can reach the repository: check `kfactory/definition` on its default branch.
+- The page opens the next step, starting with the gate App. **Show how** opens a later one, and a
+  problem always shows. It covers the one repository you name.
+- For the model and the definition, it shows the commands to run. The model step is "Done" with the
+  Secret `kfactory-model` or a ModelConfig of your own in the namespace. With the key in another
+  Secret it stays open: carry on with the later steps.
+- For the chart, it shows the required Helm values, with what it cannot know in capitals, and links to
+  the [install guide](../../getting-started/install). It shows no values once a controller is deployed in
+  the namespace.
+- The installation is "Done" once the controller watches the repository and has reported
+  `kfactory/definition` as `success` on the latest commit of its default branch.
 
 `--repo` defaults to the checkout's repository, `--context` to the current kubeconfig context and
-`--namespace` to `kfactory`. The page listens on `127.0.0.1`. Everything is read again on each load, so you
+`--namespace` to `kfactory`. The page listens on `127.0.0.1`, on a free port or the one `--port` names, and
+opens in your browser unless you pass `--no-browser`. Everything is read again on each load, so you
 can stop with Ctrl+C and continue later. Run it on the computer where your browser is.
 
 ## config resolve
@@ -129,7 +131,7 @@ kfactory doctor [--local] [--github] [--cluster] [--repo OWNER/REPO] [--namespac
 | --- | --- | --- |
 | `--local` | on when no mode is given | Inspect the checkout, with the advice of `validate --hints` |
 | `--github` | off | Inspect labels, default branch protection and checks on a recent pull request, through `gh` |
-| `--cluster` | off | Inspect replicas, platform references, App IDs, step ModelConfigs and Harnesses, the definition ConfigMap, gateway and MCP bindings, through `kubectl`. Not the optional gate App |
+| `--cluster` | off | Inspect replicas, platform references, App IDs, step ModelConfigs and Harnesses, the definition ConfigMap, gateway and MCP bindings, the gate App's included if there is one, through `kubectl` |
 | `--repo` | from the checkout | GitHub repository |
 | `--namespace` | `kfactory` | Installation namespace |
 | `--json` | off | Print an array of `{level, message}` |
