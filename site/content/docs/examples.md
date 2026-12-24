@@ -14,6 +14,9 @@ proof bundle and the hand-off to a person.
 The demo runs with automatic merging off, so every example ends with a person's review
 request or a hand-off. None of the pull requests was merged by kfactory.
 
+A pull request's description is written in round 1. Where a run took more rounds, read the
+commits and reviews for what changed after that.
+
 ## A clear issue, done in one round
 
 **Issue:** [Sort GET /items by quantity](https://github.com/paurosello/kfactory-demo/issues/54) ·
