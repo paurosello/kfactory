@@ -95,11 +95,12 @@ func (i *fItem) json() map[string]any {
 }
 
 type fComment struct {
-	ID        int64  `json:"id"`
-	Body      string `json:"body"`
-	User      fUser  `json:"user"`
-	CreatedAt string `json:"created_at"`
-	HTMLURL   string `json:"html_url,omitempty"`
+	ID          int64  `json:"id"`
+	Body        string `json:"body"`
+	User        fUser  `json:"user"`
+	CreatedAt   string `json:"created_at"`
+	HTMLURL     string `json:"html_url,omitempty"`
+	Association string `json:"author_association,omitempty"`
 }
 
 type fEvent struct {

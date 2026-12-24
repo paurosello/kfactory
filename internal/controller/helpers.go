@@ -87,19 +87,24 @@ const questionsHeading = "**kfactory spec gate: questions**"
 // the epoch). With the needsInfo label this is the reply to the gate's questions. factory are
 // the logins of the Apps that post both (Config.gateApps). Their other comments, such as a hand-off, and those of
 // any other bot are no reply and do not hide one. When a login is "" (GitHub gave no app_slug) a
-// decision by any bot counts. The server's gateDecision reads the comments the same way.
+// decision by any bot counts. comments are those answers kept: the ones by people whose answer counts.
 func personReply(comments []ghComment, factory ...string) (string, float64) {
 	reply, at := "", 0.0
 	for _, c := range comments {
 		switch {
 		case !isApp(c.User):
 			reply, at = strconv.FormatInt(c.ID, 10), parseISO(c.CreatedAt)
-		case (slices.Contains(factory, "") || slices.Contains(factory, c.User.Login)) &&
-			(strings.HasPrefix(c.Body, questionsHeading) || strings.HasPrefix(c.Body, criteriaHeading)):
+		case isGateDecision(c, factory):
 			reply, at = "", 0
 		}
 	}
 	return reply, at
+}
+
+// isGateDecision says whether an App's comment is the gate's questions or acceptance criteria.
+func isGateDecision(c ghComment, factory []string) bool {
+	return (slices.Contains(factory, "") || slices.Contains(factory, c.User.Login)) &&
+		(strings.HasPrefix(c.Body, questionsHeading) || strings.HasPrefix(c.Body, criteriaHeading))
 }
 
 // stateSkipped is the state of a check run that GitHub skipped: its job never ran, so it neither
