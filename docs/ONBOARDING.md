@@ -81,7 +81,7 @@ Doctor defaults to local hints. Select one or more modes explicitly for addition
 checks. GitHub checks inspect labels, default branch protection, checks on a
 recent PR and, with `features` set, branch rules that cover feature branches. Cluster checks inspect available controller and MCP replicas, platform
 resource references, App IDs, definition ConfigMap, gateway and MCP bindings.
-The optional gate App and its `kfactory-gate` binding are not checked.
+With a gate App, that includes its `kfactory-gate` binding. Without one, doctor says that the gate comments as the author App.
 Resource presence cannot verify GitHub App permissions, model access or network
 connectivity. JSON output is an array of level and message pairs. Errors return
 1, warnings alone return 0.
