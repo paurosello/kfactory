@@ -40,7 +40,7 @@ type Controller struct {
 	appJWT func(app string) (string, error)
 
 	tokens      map[string]string // "author" (controller's own calls), "merger": in memory only
-	tokenRepos  map[string]bool   // watched repositories covered by all five tokens
+	tokenRepos  map[string]bool   // watched repositories covered by every token
 	nextRefresh float64
 	logins      map[string]string    // App -> its bot login, "<app-slug>[bot]"
 	etags       map[string]etagEntry // URL path -> (ETag, body)

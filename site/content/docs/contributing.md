@@ -21,13 +21,18 @@ Start with [How it works](../concepts/how-it-works). Report vulnerabilities
 | `internal/policy/` | Route rules and the security patch check |
 | `internal/definition/` | The `.kfactory/` loader; `starter/` is the starter definition `kfactory init` writes |
 | `internal/validate/` | `kfactory validate` |
-| `internal/onboard/` | `kfactory init`, `doctor`, `plan` and `onboard` |
+| `internal/onboard/` | `kfactory setup`, `init`, `doctor`, `plan` and `onboard` |
+| `internal/blueprint/` | `kfactory blueprint` |
+| `internal/dependency/` | The check for circular issue dependencies |
+| `internal/runs/` | The `KFactoryRun` types and their reader |
 | `internal/configcmd/` | `kfactory config resolve` |
 | `internal/cluster/` | The cluster reader and model behind `kfactory web` |
 | `internal/web/` | `kfactory web` |
 | `internal/charttest/` | The tests of both Helm charts and `scripts/install.sh` |
 | `chart/kfactory/`, `chart/kfactory-platform/` | Helm charts |
-| `skills/` | A skill for agents writing a repository's `.kfactory/` |
+| `tooling/` | Sandbox images with project tools |
+| `plugins/kfactory-studio/` | The Studio plugin for Claude Code and Codex |
+| `skills/` | Skills for agents: writing a repository's `.kfactory/`, and guiding a setup |
 | `docs/CONTRACT.md` | The contract for names and interfaces |
 | `site/` | This documentation site |
 

@@ -32,6 +32,9 @@ cannot verify Secret contents, model access, network isolation or GitHub permiss
 
 ## Overview
 
+You need `kubectl`, Helm, the GitHub CLI signed in (`gh auth login`), a checkout of kfactory at the
+release you install, and the [`kfactory` CLI](../install-cli) of the same release.
+
 1. Prepare the stack: kagent, Agent Substrate and agentgateway.
 2. Create the GitHub Apps and install them on the repository.
 3. Protect the default branch and create the labels.
@@ -89,6 +92,12 @@ kfactory setup --repo example-org/orders
 It opens a page on your computer that creates the four Apps below with the right permissions, stores
 their keys as Secrets in the cluster and shows what is left to do. See the
 [CLI reference](../../reference/cli#setup). To do it by hand instead, follow the rest of this section.
+
+- The page takes one step at a time and starts with the gate App, so it always creates all four.
+- It covers one repository. Install the Apps on your other repositories on GitHub.
+- Its model key step looks only for the Secret `kfactory-model`. With another Secret or existing
+  ModelConfigs it stays open: continue with this guide.
+- The Helm values it shows are only the `github` part.
 
 Create three GitHub Apps, and preferably the fourth for the gate, and install each on every watched
 repository. Each needs Metadata: read plus
@@ -177,7 +186,8 @@ cp chart/kfactory/values.example.yaml ../my-values.yaml
 ```
 
 Set the repository, App IDs and bot logins, the model, the image, the Substrate worker image
-and the snapshot location. Leave `merge.autoClasses` empty. Every value is described in
+and the snapshot location. If you created the gate App, uncomment `github.apps.gate` and fill in both
+fields. Leave `merge.autoClasses` empty. Every value is described in
 [Helm values](../../configuration/helm-values).
 
 ## Install the chart
@@ -232,10 +242,14 @@ to `helm template`, and never apply its output.
 | Deployment `kfactory-controller` (1 replica) | Runs `kfactory controller`: reads the definition, drives each issue, mints tokens into Secrets, publishes the ConfigMap `kfactory-definition`. |
 | Service `kfactory-controller-webhook` | Only with `controller.webhook.enabled`. ClusterIP. |
 | Deployment `kfactory-mcp-server` (2 replicas) and Service | Runs `kfactory mcp-server`: the agents' tools and the author's write path. |
-| Gateway `kfactory-gw`, HTTPRoutes `kfactory-author` and `kfactory-review` | The only path from a session to the tools. Each route verifies the session's JWT and adds its own token header. |
+| Gateway `kfactory-gw`, HTTPRoutes `kfactory-author`, `kfactory-review`, and `kfactory-gate` with a gate App | The only path from a session to the tools. Each route verifies the session's JWT and adds its own token header. |
 | RemoteMCPServers `kfactory-author`, `kfactory-review`, and `kfactory-gate` with a gate App | The tool bindings, one per route. |
 | WorkerPool `kfactory-pool`, Harness `kfactory`, ModelConfigs `kfactory-model` and `kfactory-security-model` | Where agents run and which models they use. |
 | ModelConfig `kfactory-model-<step>` per `stepModels` entry; Harness `kfactory-codex` or `kfactory-kagent` when an entry asks for it | A model for one step. See [A model per step](../../configuration/helm-values#a-model-per-step). |
+| CRD `kfactoryruns.kfactory.dev` | Cluster-wide API for [run history](../../configuration/helm-values#run-history). Installing it needs cluster-level permission. |
+| ConfigMap `kfactory-substrate-ca` | Substrate's CA, with which the gateway and the MCP server read the issuer's keys. |
+| Deployment `kfactory-web` | Only with `web.enabled`: the [dashboard](../../operations/dashboard). |
+| NetworkPolicies | Only with `networkPolicy.enabled` and `networkPolicy.workerEgress.enabled`. See [Network isolation](../../operations/network-isolation). |
 
 The controller creates and patches the token Secrets (`kfactory-git-read`,
 `kfactory-author-token`, `kfactory-review-token`, and `kfactory-gate-token` with a gate App) and the ConfigMap `kfactory-definition`.
@@ -243,7 +257,7 @@ They are not part of the Helm release, so `helm upgrade` never resets them and
 `helm uninstall` leaves them behind. The same holds for the `kfactory-tools-<hash>` Harnesses it
 creates for [tooling images](../../configuration/tooling) when `tooling.allowedImages` is set.
 
-Both workloads run the same image as user 10001 with a read-only root file system.
+Every workload runs the same image as user 10001 with a read-only root file system.
 
 ## Check the installation
 
@@ -255,7 +269,8 @@ kubectl -n kfactory logs deploy/kfactory-controller --tail=50
 kubectl -n kfactory get configmap kfactory-definition -o jsonpath='{.data.<owner>\.<name>\.json}'   # one key per repository
 ```
 
-With the GitHub CLI and kubectl configured:
+From a checkout of the watched repository with its merged `.kfactory/`, and with the GitHub CLI and
+kubectl configured (`--cluster` uses the current context):
 
 ```sh
 kfactory doctor --github --cluster --repo example-org/orders --namespace kfactory

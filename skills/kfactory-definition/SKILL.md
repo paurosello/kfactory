@@ -6,13 +6,14 @@ description: Write or change the kfactory definition of a repository, the files 
 # The kfactory definition of a repository
 
 kfactory takes a labelled issue to a pull request a person can merge. What it does in one
-repository is read from that repository: three kinds of YAML file under `.kfactory/` on the
-default branch. This skill is how to write them for a given repository so that they load, match
+repository is read from that repository: three kinds of YAML file and an optional Markdown issue
+spec, under `.kfactory/` on the default branch. This skill is how to write them for a given repository so that they load, match
 the repository as it really is, and reach the default branch the right way.
 
 Paths below that start with `internal/`, `chart/` or `skills/` are in the kfactory
 checkout, called `$KF` here. The repository being set up is `$REPO`. `kfactory` is the factory's binary
-(`go build -o kfactory .` in `$KF`, or the factory's image, whose entrypoint it is).
+(a release download, see `$KF/docs/install-cli.md`; `go build -o kfactory .` in `$KF`; or the
+factory's image, whose entrypoint it is).
 A worked example, the definition of the demo repository, is in
 `$KF/internal/testdata/demo-repo/.kfactory/`; it is written in the full version 1 format.
 
@@ -28,12 +29,14 @@ resolved prompts and policy, and run `kfactory doctor --local "$REPO"`.
 
 ## The files
 
-- `.kfactory/factory.yaml`: `version`, `labels`, `checks`, `limits`, `stages` (required) and
-  `tooling`.
+- `.kfactory/factory.yaml`: `version`, `labels`, `checks`, `limits`, `stages`, `tooling` and
+  `features` (`version` and `stages` are required).
 - `.kfactory/roles/<role>.yaml`: one complete file for every role a stage names (`kind`,
   `description`, `model`, `security`, `prompt`); a missing file is an error.
 - `.kfactory/policy.yaml`: the route policy; optional, and each key left out takes the value
   [references/format.md](references/format.md) shows.
+- `.kfactory/issue-spec.md`: optional Markdown that says what an issue must and must not contain. The
+  gate checks issues against it.
 
 ## Workflow
 
@@ -63,7 +66,7 @@ kfactory init "$REPO"
 
 It writes `.kfactory/factory.yaml` (with `checks.required` set to the pull request job names when
 it finds 1 to 10 unambiguous ones, otherwise a warning and `[ci, security-scan]`),
-`.kfactory/policy.yaml` and `.kfactory/roles/{spec-gate,author,router,acceptance-tester,security}.yaml`,
+`.kfactory/policy.yaml`, `.kfactory/issue-spec.md` and `.kfactory/roles/{spec-gate,author,router,acceptance-tester,security}.yaml`,
 and refuses to run when `.kfactory/` already exists. A repository that already has a definition
 is edited in place with the same guidance. The complete format is in
 [references/format.md](references/format.md): read it before editing, since unknown keys are
@@ -82,9 +85,10 @@ errors and several names have limits.
 
 - Leave `protected_paths`, `sensitive_paths` and `dependency_manifests` empty unless the
   repository asks for them. The router reads patches in any language. Never generate an
-  inventory of security code or dependency files. Keep entries a repository already has. For
-  unconditional review, use `protected_paths` to warn the author as well, or `sensitive_paths`
-  for routing alone. The factory always protects `.kfactory/**`.
+  inventory of security code or dependency files. Keep entries a repository already has. When
+  every change in a path needs a person, use `protected_paths` to warn the author as well, or
+  `sensitive_paths` for routing alone. This holds while the install does not list `sensitive` in
+  `merge.autoClasses`. The factory always protects `.kfactory/**`.
 - Without a router, `low.paths`: a small diff entirely within these paths can qualify without a test. Check
   that each pattern covers only files safe to change with little review.
 - Without a router, `low.test_paths`: with `bugfix_needs_test` enabled, a single matching file can qualify a
@@ -125,8 +129,8 @@ To add a reviewer, copy the repository's `.kfactory/roles/acceptance-tester.yaml
 ### 3. Keep the second lock in step
 
 `CODEOWNERS` should list the same paths as `protected_paths` and `sensitive_paths`, owned by a
-real user or team, with `/.kfactory/` among them. The policy sends those changes to a person; the
-code owner rule makes GitHub refuse the merge without one. If the repository has no `CODEOWNERS`,
+real user or team, with `/.kfactory/` among them. The policy sends those changes to a person,
+unless the install lists `sensitive` in `merge.autoClasses`; the code owner rule makes GitHub refuse the merge without one. If the repository has no `CODEOWNERS`,
 propose one and say that it only takes effect with "Require review from Code Owners" in branch
 protection, which a person with admin rights switches on.
 
@@ -184,8 +188,8 @@ in these files:
 - the four labels of `labels` in the repository;
 - branch protection on the default branch requiring every `checks.required` context and one
   approval;
-- the GitHub Apps installed on the repository (created by hand, as the prerequisites in
-  `$KF/chart/kfactory/README.md` describe).
+- the GitHub Apps installed on the repository (created on the page `kfactory setup` opens, or by
+  hand as the prerequisites in `$KF/chart/kfactory/README.md` describe).
 
 After the merge, the controller sets the commit status `kfactory/definition` on the default
 branch head: `success`, or `failure` with the loader's message. With an invalid definition it

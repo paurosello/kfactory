@@ -23,7 +23,7 @@ Written for the stack in the build contract: kagent OSS `main` at commit
 | CRD `kfactoryruns.kfactory.dev` | Cluster-wide API for namespaced [run history](#run-history). |
 | Deployment `kfactory-web` (only with `web.enabled`) | Read-only dashboard with a dedicated ServiceAccount, Role, RoleBinding and NetworkPolicy. See [Dashboard](#dashboard). |
 | Deployment `kfactory-mcp-server` (2 replicas) and Service | The agents' tools and the author's write path (`POST /author/change`, `GET /author/submit.sh`). It verifies each session's Actor JWT itself and finds the session's issue, pull request, role and kind on the Agent labelled with the session id; which tools a session may call follows the kind. It reads the definitions from `kfactory-definition` and serves only Agents of the listed repositories, each with its own repository's definition. Its ServiceAccount may list Agents and get that one ConfigMap, nothing else. Runs `kfactory mcp-server`; `submit.sh` is built into the binary. |
-| Gateway `kfactory-gw`, HTTPRoutes `kfactory-author` and `kfactory-review` with their backends and policies | The only path from a session to the tools. Each route verifies the session's Actor JWT (audience `kfactory-mcp`) and adds its own token header: `/author/*` adds `x-github-author-token` from Secret `kfactory-author-token`, `/review/*` adds `x-github-review-token` from Secret `kfactory-review-token`. With `github.apps.gate`, `kfactory-gate` serves `/gate/*` and adds `x-github-gate-token` from Secret `kfactory-gate-token`. |
+| Gateway `kfactory-gw` with its AgentgatewayParameters, HTTPRoutes `kfactory-author` and `kfactory-review` with their backends and policies | The only path from a session to the tools. Each route verifies the session's Actor JWT (audience `kfactory-mcp`) and adds its own token header: `/author/*` adds `x-github-author-token` from Secret `kfactory-author-token`, `/review/*` adds `x-github-review-token` from Secret `kfactory-review-token`. With `github.apps.gate`, `kfactory-gate` serves `/gate/*` and adds `x-github-gate-token` from Secret `kfactory-gate-token`. |
 | RemoteMCPServers `kfactory-author`, `kfactory-review`, and `kfactory-gate` with `github.apps.gate` | The tool bindings, one per route. The chart creates no AgentTemplates. Use inline templates or bind existing ones below. |
 | WorkerPool `kfactory-pool`, Harness `kfactory` (claude), ModelConfigs `kfactory-model` and `kfactory-security-model` | Where the agents run and which models they use. A role file with `model: security` uses `kfactory-security-model`, which is the same model unless `securityModel` says otherwise. `model.existingModelConfig` and `securityModel.existingModelConfig` name existing ModelConfigs to use instead; the chart then skips its own. |
 | ModelConfig `kfactory-model-<step>` per `stepModels` entry, Harnesses `kfactory-codex` and `kfactory-kagent` when an entry asks for them | A model for one step. See [A model per step](#a-model-per-step). |
@@ -172,9 +172,8 @@ updates your templates. Use versioned names and retain old templates while Agent
   `kfactory-gate` for gate. Preserve the role's tool
   instructions and supply the actual sandbox gateway URL wherever the inline prompt uses
   `${KFACTORY_GATEWAY}`. The controller cannot substitute text inside an external template.
-- A repository can use the embedded definition without any files. Version 1 definitions still
-  require valid role files, including prompts. Their kind and security classification still
-  apply. The repository cannot select arbitrary template names.
+- A repository still needs `.kfactory/factory.yaml` and valid role files, including prompts.
+  Their kind and security classification still apply. The repository cannot select arbitrary template names.
 - Check the resources with `kubectl -n kfactory get agenttemplates.api.kagent.dev` before
   enabling the mapping. A missing referenced template leaves resolution to kagent and never
   falls back to inline. Inspect the Agent's conditions if it fails to become ready.
@@ -261,7 +260,7 @@ flight and starts no new issue.
 **While issues are in flight.** Labels, checks, limits and stages follow the current definition on
 every pass. An Agent keeps its original inline prompt or template reference; per-head Agents of a role that is no
 longer in the definition are deleted, and that role's reviews and status stop counting. Every Agent
-carries the annotation `kfactory.dev/definition` (the commit it was made from, or `default`), and
+carries the annotation `kfactory.dev/definition` (the commit the definition was read from), and
 the proof bundle names it.
 
 ## Before you install
@@ -282,7 +281,8 @@ the proof bundle names it.
 4. **A snapshot location** the Substrate install can write to.
 5. **Three GitHub Apps**, and preferably the optional gate App, each installed on every repository in `github.repositories`
    (repository permissions, plus Metadata read). `kfactory setup --repo OWNER/REPO` creates them and
-   their Secrets from a local page ([reference](../../docs/cli.md#setup)); by hand:
+   their Secrets from a local page ([reference](../../docs/cli.md#setup)) once the namespace exists
+   (`kubectl create namespace kfactory`). By hand:
 
    | App | Permissions | Used for |
    |---|---|---|
@@ -344,6 +344,8 @@ cluster of another architecture, or both, use `docker buildx build --platform li
 built with.
 
 ## Install
+
+If you used `kfactory setup`, the namespace and the App keys exist already. Create only the model key.
 
 ```sh
 kubectl create namespace kfactory
@@ -425,7 +427,7 @@ controller rechecks partial access after five minutes or `controller.tokenRefres
 comes first. If none pass it mints no tokens and retries on the next poll. See
 [controller recovery](../../docs/CONTROLLER.md#watched-repositories).
 
-The three token Secrets cover the repositories that passed all three checks. The gateway and
+The token Secrets cover the repositories that passed the check for every App. The gateway and
 Substrate use them on the sessions' behalf. The MCP server acts only on the repository of the
 caller's issue. Use separate installs when repositories must not share credentials or have
 different owners.

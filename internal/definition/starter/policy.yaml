@@ -1,7 +1,8 @@
 # The route policy. Every key may be left out; the values below are the defaults.
 # Globs are anchored at the repository root: "dir/**" is everything below dir, "**/" any depth.
 
-# Optional unconditional review rules. .kfactory/** stays protected.
+# Optional paths whose changes are always sensitive: a person merges them unless the install lists
+# sensitive in merge.autoClasses. .kfactory/** stays protected.
 protected_paths: []
 sensitive_paths: []
 # Optional manifest rules for repositories that want a fixed floor.

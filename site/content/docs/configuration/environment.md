@@ -29,7 +29,7 @@ used when a variable is unset.
 | `KFACTORY_GATE_APP_ID` | `github.apps.gate.appId` | Gate App ID. Empty (default): the gate uses the author App. |
 | `KFACTORY_GATE_APP_KEY` | (mounted `keySecret`) | Path to the gate App's private key. Default `/etc/kfactory/gate/private-key.pem`. |
 | `KFACTORY_GITHUB_API` | `github.apiUrl` | GitHub REST base URL; GraphQL is `<this>/graphql`. Default `https://api.github.com`. |
-| `KFACTORY_KUBE_API` | `kubeApi` | Kubernetes API URL. Default `https://kubernetes.default.svc`. |
+| `KFACTORY_KUBE_API` | `kubeApi` | Kubernetes API URL. Unset: the in-cluster address. An `https` URL uses the pod's ServiceAccount token and CA, so the process must run in a pod. An `http` URL is called without credentials. |
 | `KFACTORY_KAGENT_URL` | `kagent.url` | kagent controller URL. |
 | `KFACTORY_KAGENT_TOKEN_FILE` | (projected token) | ServiceAccount token for kagent (audience `kagent-invocation`). Default `/var/run/secrets/kagent/token`. |
 | `KFACTORY_POLL_SECONDS` | `controller.pollSeconds` | Poll interval. Default `15`. |
@@ -66,7 +66,7 @@ used when a variable is unset.
 | `KFACTORY_JWT_AUDIENCE` | `mcpServer.audience` | Expected audience. Default `kfactory-mcp`. |
 | `KFACTORY_JWKS_URL` | `substrate.idp.*` | Where the issuer's keys are read. |
 | `KFACTORY_JWKS_CA` | (Substrate CA bundle) | CA certificate for the JWKS endpoint. Default `/etc/kfactory/substrate-ca/ca.crt`. |
-| `KFACTORY_KUBE_API` | `kubeApi` | Kubernetes API URL. Default `https://kubernetes.default.svc`. |
+| `KFACTORY_KUBE_API` | `kubeApi` | Kubernetes API URL. Default `https://kubernetes.default.svc`. An `https` URL uses the pod's ServiceAccount token and CA, so the process must run in a pod. An `http` URL is called without credentials. |
 | `KFACTORY_AGENT_RESYNC_SECONDS` | `mcpServer.agentResyncSeconds` | Agent list interval. Default `10`. |
 | `KFACTORY_AUTHOR_BOT_LOGIN` | `github.apps.author.botLogin` | Only this bot's "Acceptance criteria" comment, or the gate App's, counts. Empty (default): none is found. |
 | `KFACTORY_GATE_BOT_LOGIN` | `github.apps.gate.botLogin` | The gate App's bot. Empty (default): the install has no gate App. |

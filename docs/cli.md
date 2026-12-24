@@ -14,6 +14,7 @@ uncommitted changes included; the controller reads the default branch on GitHub.
 | --- | --- |
 | [`validate`](#validate) | Check `.kfactory/` against the factory's rules |
 | [`init`](#init) | Write the starter definition into a repository |
+| [`setup`](#setup) | Create the GitHub Apps from a local page and see what is left |
 | [`config resolve`](#config-resolve) | Print the resolved definition |
 | [`doctor`](#doctor) | Inspect repository and installation readiness |
 | [`plan`](#plan) | Simulate routing or inspect an issue and its checks |
@@ -36,8 +37,8 @@ Choose the same release as your controller so local results match.
 kfactory validate [--hints] [root]
 ```
 
-Loads `<root>/.kfactory/` with the controller's own loader. Prints `valid: .kfactory/`, or one
-line naming the file and key that is wrong. Without `factory.yaml` it fails and points to
+Loads `<root>/.kfactory/` with the controller's own loader. Prints `valid: .kfactory/` with the
+files and roles it loaded, or one line naming the file and key that is wrong. Without `factory.yaml` it fails and points to
 `kfactory init`. Tooling images must be pinned by digest. `--hints` adds a summary of the loaded
 definition and advice: CI workflows and files the definition refers to. It warns when
 
@@ -92,8 +93,15 @@ create and read Secrets there. In an organization, you must be allowed to create
   GitHub hands over each key only once.
 - The App's ID and slug are annotations on the Secret. To check that an App is installed, the
   command reads its key back. For a Secret made by hand it skips that check.
-- For the model key, the definition and the chart, the page shows the commands to run. It ends with
-  the `github` part of your Helm values.
+- The page helps with one step at a time, in order, starting with the gate App. It covers the one
+  repository you name.
+- For the model key and the definition, it shows the commands to run. The model key step looks only for
+  the Secret `kfactory-model`: with another Secret or existing ModelConfigs it stays open, so continue
+  with the [install guide](../../getting-started/install) then.
+- For the chart, it shows the `github` part of your Helm values, not the model, image and Substrate
+  settings, and links to the install guide. It shows no values once a controller runs in the namespace.
+- The installation is "Done" when the controller pod is available. That does not mean that the
+  controller can reach the repository: check `kfactory/definition` on its default branch.
 
 `--repo` defaults to the checkout's repository, `--context` to the current kubeconfig context and
 `--namespace` to `kfactory`. The page listens on `127.0.0.1`. Everything is read again on each load, so you
@@ -121,7 +129,7 @@ kfactory doctor [--local] [--github] [--cluster] [--repo OWNER/REPO] [--namespac
 | --- | --- | --- |
 | `--local` | on when no mode is given | Inspect the checkout, with the advice of `validate --hints` |
 | `--github` | off | Inspect labels, default branch protection and checks on a recent pull request, through `gh` |
-| `--cluster` | off | Inspect replicas, platform references, App IDs, step ModelConfigs and Harnesses, the definition ConfigMap, gateway and MCP bindings, through `kubectl` |
+| `--cluster` | off | Inspect replicas, platform references, App IDs, step ModelConfigs and Harnesses, the definition ConfigMap, gateway and MCP bindings, through `kubectl`. Not the optional gate App |
 | `--repo` | from the checkout | GitHub repository |
 | `--namespace` | `kfactory` | Installation namespace |
 | `--json` | off | Print an array of `{level, message}` |

@@ -151,7 +151,8 @@ acceptanceTesterHarness: ""
 tooling:
   allowedImages: []
   #   - ghcr.io/example-org
-# Disable chart ModelConfigs only when every enabled kind uses a platform AgentTemplate. To use the
+# Disable chart ModelConfigs only when gate, author and reviewer use platform AgentTemplates, and the
+# router has one too or an existing ModelConfig (stepModels.router or securityModel). To use the
 # platform's ModelConfigs with the inline roles instead, set existingModelConfig on the models.
 createModels: true
 
@@ -217,11 +218,12 @@ mcpServer:
   # again at once, so this only bounds how stale its copy gets.
   agentResyncSeconds: 10
   # The audience of the Actor JWT a session presents to the tools. The gateway and the MCP server
-  # both check it, and both RemoteMCPServers request it.
+  # both check it, and every RemoteMCPServer requests it.
   audience: kfactory-mcp
 
-# The kfactory image (the Dockerfile at the top of the kfactory repository). Both workloads run it:
-# the controller with the argument `controller`, the MCP server with `mcp-server`.
+# The kfactory image (the Dockerfile at the top of the kfactory repository). Every workload runs it:
+# the controller with the argument `controller`, the MCP server with `mcp-server`, the optional
+# dashboard with `web`.
 image:
   # Required, for example ghcr.io/<owner>/kfactory/runtime. You build and push (or load) it; see the README.
   repository: ""

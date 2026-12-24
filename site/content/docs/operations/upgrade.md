@@ -34,6 +34,19 @@ their parent issue and the issues they wait for, and the dashboard cannot group 
 Helm uninstall leaves the CRD and any run history in a retained namespace. Deleting
 the CRD erases run history in every namespace.
 
+For an install from a release, set `OWNER` and `VERSION` as in
+[Install the chart](../../getting-started/install#from-a-release):
+
+```sh
+helm upgrade kfactory "oci://ghcr.io/${OWNER:?set OWNER}/kfactory/charts/kfactory" \
+  --version "${VERSION:?set VERSION}" -n kfactory -f ../my-values.yaml \
+  --set-string image.repository="ghcr.io/$OWNER/kfactory/runtime" \
+  --set-string image.tag="$VERSION"
+```
+
+Repeat the image settings on every upgrade, or put them in your values file: Helm does not keep earlier
+`--set` values when you pass a file. From source:
+
 ```sh
 helm upgrade kfactory chart/kfactory -n kfactory -f ../my-values.yaml
 ```
@@ -55,6 +68,33 @@ kubectl -n kfactory rollout restart deploy/kfactory-mcp-server
 With `substrate.caBundle` set, as every [Argo CD](../platform#substrates-ca) install needs, `helm
 upgrade` alone does not refresh the CA: put the new PEM in the values first.
 
+## Upgrade to 0.9.0
+
+- **kagent and Agent Substrate.** kfactory needs kagent `main` at `0295692721c1` or later with Agent
+  Substrate `v1.1.0`. See [The stack](../../getting-started/install#the-stack). Take the CRDs, controller
+  and harness images from one kagent build, and rebuild your
+  [tooling images](../../configuration/tooling) from its runtime images.
+- **Automatic merges.** `merge.autoClasses` accepts `low`, `security-patch`, `normal` and `sensitive`, and
+  stays empty by default. A ready `normal` or `sensitive` change whose class is not listed now shows
+  `automatic (shadow)` in `kfactory/decision`. A person still merges it.
+- **Gate App.** Optional. Without it the gate keeps commenting as the author App.
+
+### Add a gate App to a running install
+
+1. Create the App with Issues: write, and install it on **every** repository in `github.repositories`. The
+   controller skips a repository where one of the Apps is not installed.
+2. Store its key in the Secret `kfactory-gate-app-key`, under `private-key.pem`, **before** you upgrade.
+   Without the Secret the new controller pod cannot start, and the old one is already gone.
+3. Set `github.apps.gate.appId` and `github.apps.gate.botLogin` (`<app-slug>[bot]`), then upgrade.
+4. If `controller.agentTemplates.gate` is set, that template must name the RemoteMCPServer `kfactory-gate`.
+
+`kfactory setup` can do steps 1 and 2 for one repository. It shows no Helm values while a controller runs:
+read the App's ID and slug from the Secret's annotations `kfactory.dev/github-app-id` and
+`kfactory.dev/github-app-slug`.
+
+Open issues carry on, and gate Agents that already exist keep posting as the author App. Before you remove
+the App again, let open issues finish: without it, the comments it posted no longer count.
+
 ## Feature branches and issue specs in existing repositories
 
 `kfactory init` writes the prompts of a new repository. An existing repository owns its role files,
@@ -73,7 +113,7 @@ not know about the issue spec or the feature a sub-issue belongs to.
 4. Run `kfactory validate --hints`, then merge the change to the default branch.
 
 The operator then sets `features.enabled: true` and, in webhook mode, adds the events
-[Sub issues and Issue dependencies](../controller#webhook-mode) to each repository's webhook. The
+[Sub issues and Issue dependencies](../controller#webhook-mode) to each repository's webhook.
 Check the [GitHub App permissions](../../reference/github) before enabling feature branches.
 
 ## Uninstall

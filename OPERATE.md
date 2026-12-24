@@ -42,7 +42,9 @@ For local repository changes only, follow [ONBOARD.md](ONBOARD.md).
   [Substrate's CA](chart/kfactory-platform/README.md#substrates-ca) in the values.
 
 - If App keys are missing, offer the person `kfactory setup --repo OWNER/REPO --context NAME
-  --namespace NAMESPACE`. It opens a page where they create the Apps. Never read the key Secrets.
+  --namespace NAMESPACE`. It opens a page where they create the Apps. The namespace must exist, and the
+  command must run on the computer with their browser, with `gh` and `kubectl` signed in. The Helm
+  values it shows are only the `github` part. Never read the key Secrets.
 
 ## Add a repository
 
@@ -90,7 +92,7 @@ For local repository changes only, follow [ONBOARD.md](ONBOARD.md).
 Run the [workload and gateway checks](chart/kfactory/README.md#check-that-it-works).
 Confirm running versions, App access and the published definition for every affected
 repo, including previous registrations. Check `kfactory/definition` on each default
-branch head. With authorized access run
+branch head. With authorized access, from a checkout of the watched repository, run
 `kfactory doctor --github --cluster --repo OWNER/REPO --namespace NAMESPACE`
 using a kubeconfig scoped to the confirmed context. Report changed, verified and
 blocked items separately. If a sync is pending, say so. For an end-to-end check use

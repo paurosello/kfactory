@@ -27,7 +27,7 @@ enableGitInfo = false
   BookComments = false
   BookPortableLinks = false
   BookRepo = "https://github.com/paurosello/kfactory"
-  BookEditLink = "https://github.com/paurosello/kfactory/edit/main/site/content/{{ .Path }}"
+  BookEditLink = 'https://github.com/paurosello/kfactory/edit/main/{{ if hasPrefix .Path "/content/" }}site{{ .Path }}{{ else }}docs/{{ path.Base .Path }}{{ end }}'
 
 [menu]
   [[menu.after]]

@@ -23,7 +23,8 @@ Two skills an agent can follow to put a repository under the factory. Each is a 
 
 To make one available to an agent, copy or link its folder into the place its harness reads
 skills from (for Claude Code, `.claude/skills/` in a project or in the home directory). The
-skills need the `kfactory` binary on the path (`go build -o kfactory .` in a kfactory checkout).
+skills need the `kfactory` binary on the path ([install it](../docs/install-cli.md)). `kfactory-setup`
+also needs a signed-in `gh`, and `kubectl` with access to the cluster.
 
 Platform AgentTemplate bindings are [installation settings](../chart/kfactory/README.md#platform-managed-agents);
 they apply on top of any repository's definition.

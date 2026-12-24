@@ -99,7 +99,7 @@ listed under their parent, each with what it waits for.
 | Pull request | Who merges |
 | --- | --- |
 | A sub-issue, into the feature branch | The factory, whatever the class, `sensitive` included |
-| The final one, into the default branch | A person, unless its class is in the operator's [`merge.autoClasses`](../../concepts/merging#the-automatic-route) |
+| The final one, into the default branch | A person, unless its class is in the operator's [`merge.autoClasses`](../../concepts/merging#the-automatic-route) and it does not change `.kfactory/` |
 
 A sub-issue merges only when the required checks are green, every reviewer passed, one of them is a
 security reviewer, no security finding is open and its branch is up to date with the feature branch.

@@ -16,9 +16,10 @@ Every install has an author, a reviewer and a merger App. A fourth, for the gate
 | --- | --- | --- | --- |
 | Author | `kfactory-git-read` (contents read) | Substrate, for checkouts | Cloning the repository into sandboxes |
 | Author | `kfactory-author-token` | the gateway, on `/author/*` | Author tools and the write path; the gate's tools without a gate App |
+| Author | in memory only | the controller | Its own calls: comments, labels, feature branches, pull requests and review requests |
 | Reviewer | `kfactory-review-token` | the gateway, on `/review/*` | Router and reviewer tools: reviews and their statuses |
 | Gate (optional) | `kfactory-gate-token` (issues write) | the gateway, on `/gate/*` | Gate tools: its comments and labels |
-| Merger | in memory only | the controller | `kfactory/decision`, `kfactory/definition`, the approval and the merge |
+| Merger | in memory only | the controller | `kfactory/decision`, `kfactory/definition`, `kfactory/route` without a `route` stage, the approval and the merge |
 
 The controller holds the App keys and mints installation tokens into Secrets
 every `controller.tokenRefreshSeconds` (tokens live one hour). The Secrets are patched in place
@@ -32,6 +33,10 @@ counts only reviews by the reviewer App's bot (`github.apps.reviewer.botLogin`),
 The gate App makes GitHub show the spec gate's questions, acceptance criteria and labels under the
 gate's own name. Without it they appear under the author App's, as if the author had written them.
 It also gives the gate a token that can do nothing but read and write issues.
+
+You can add the gate App to a running install. Comments by both Apps count, so open issues carry on. Gate
+Agents that already exist keep posting as the author App, and so does an AgentTemplate bound to `gate`
+until it names `kfactory-gate`. See [Upgrade](../../operations/upgrade#add-a-gate-app-to-a-running-install).
 
 ## Session identity
 
@@ -65,6 +70,7 @@ sequenceDiagram
 
 The definition decides which reviewers run and with which prompts. If it were read from a pull
 request's head, an author could rewrite its own reviewers. It is read only from the default
-branch, and the factory never merges a change to `.kfactory/**`, so changing it always needs a person.
+branch, and the factory never merges a change to `.kfactory/**` into that branch, so changing it always
+needs a person.
 
 See [Security](../../security) for the operator's checklist.

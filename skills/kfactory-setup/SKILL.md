@@ -12,8 +12,15 @@ description: Guide a person through installing kfactory with the local page that
 3. The person clicks through the Apps themselves. Do not open the page's links for them.
 4. When a step is stuck, ask what it says and help with that one step. If the page says a key is not
    stored yet, do not stop the command: GitHub hands over each key only once.
-5. For the later steps the page shows commands. Offer to run them, and wait for a yes before anything
-   that changes the cluster or GitHub. For the definition, use the `kfactory-definition` skill.
-   For the chart, follow [OPERATE.md](https://github.com/paurosello/kfactory/blob/main/OPERATE.md).
+5. For the later steps the page shows commands, one step at a time. Offer to run them, and wait for a
+   yes before anything that changes the cluster or GitHub. For the definition, use the
+   `kfactory-definition` skill. For the chart, follow
+   [OPERATE.md](https://github.com/paurosello/kfactory/blob/main/OPERATE.md).
+   - The Model key step looks only for the Secret `kfactory-model`. If the installation uses existing
+     ModelConfigs or another Secret, the step stays open and hides the help of the steps after it:
+     continue without the page.
+   - The Helm values on the page are only the `github` part. Add the model, image and Substrate settings.
+   - Installation shows Done once the controller pod runs. Check App access and `kfactory/definition`,
+     as OPERATE.md describes, before you report success.
 
 Never read, print or ask for an App's private key or the model key.

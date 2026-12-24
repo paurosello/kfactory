@@ -33,6 +33,7 @@ with the subcommands `controller`, `mcp-server`, `validate`, `web`, `config reso
 - `internal/dependency/`: cycle detection for blueprints and feature plans.
 - `internal/cluster/`: the cluster model `kfactory web` shows: reading and watching Agents,
   installs, published definitions and KFactoryRuns, and parsing them into a snapshot.
+- `internal/runs/`: the KFactoryRun types and their reader, shared by the controller and `kfactory web`.
 - `internal/web/`: `kfactory web`, the read-only browser dashboard (see its `README.md`); the page
   it serves is embedded from `static/`.
 - `internal/charttest/`: the chart tests of both charts (`helm template` and `helm lint`).
@@ -45,7 +46,10 @@ with the subcommands `controller`, `mcp-server`, `validate`, `web`, `config reso
 - `tooling/`: the Go, Python and Node sandbox tooling images for the acceptance tester.
 - `scripts/`: `install.sh` (checks and installs the local chart), `e2e.sh`, and `release.sh` and
   `checksums.sh` for the release archives.
-- `skills/`: skills for an agent setting up a repository.
+- `skills/`: skills for an agent setting up a repository or an installation.
+- `plugins/kfactory-studio/`: the Studio plugin for Claude Code and Codex.
+  `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json` list it.
+- `testdata/e2e/`: the cluster objects `scripts/e2e.sh` applies.
 - `ONBOARD.md`, `OPERATE.md`, `llms.txt`: the entry points for coding agents (repository setup,
   cluster operation, questions); `kfactory llm` serves them offline.
 - `docs/`: `CONTRACT.md`, the CLI reference (`cli.md`), the CLI install, onboarding,
@@ -90,9 +94,11 @@ scripts/e2e.sh     # starts a throwaway API server with kwokctl and runs the bui
 
 Run the first three before every commit. After changing the links in `llms.txt`, run
 `go generate .` and commit `sources_gen.go` and `.dockerignore`; CI fails when they are stale.
-Two tests skip rather than fail when a tool is missing:
-the chart test (`internal/charttest`) needs `helm` on the path, and the `submit.sh` tests
-(`internal/server`) need a POSIX shell, `git`, `tar`, and `curl` or `wget`. A skipped test checked
+Some tests skip rather than fail when a tool is missing:
+the chart test (`internal/charttest`) needs `helm` on the path, the `submit.sh` tests
+(`internal/server`) need a POSIX shell, `git`, `tar`, and `curl` or `wget`, the acceptance tester's
+checkout test (`internal/definition`) needs `sh`, `git` and `mktemp`, and one test of
+`internal/blueprint` needs `ps`. A skipped test checked
 nothing, so install the tools when the change touches the chart or `submit.sh`.
 
 Run `scripts/e2e.sh` as well when the change touches what `kfactory web` reads from the cluster, or
@@ -122,7 +128,8 @@ Releases are cut by release-please (`release-please-config.json`, `.release-plea
 It opens the release pull request, which sets the version in the manifest and adds that version's
 section to `CHANGELOG.md`. The `feat`, `fix` and `perf` commits since the last release decide the
 version and the text. Through its extra files, release-please also bumps `version` and
-`appVersion` in `chart/kfactory/Chart.yaml`.
+`appVersion` in `chart/kfactory/Chart.yaml`, and `version` in both `plugin.json` files of
+`plugins/kfactory-studio/`.
 
 Merging the release pull request is the release, so only the owner merges it. Merging it tags
 `vX.Y.Z`; the `release` workflow then runs the tests, builds the binary archives with

@@ -12,6 +12,8 @@ to verify the workflows you depend on before upgrading.
 
 ## Limits
 
+- No kagent release has the workspace `depth` field yet. Use kagent `main` at `0295692721c1` or later: see
+  [The stack](../getting-started/install#the-stack).
 - The repositories of one installation share one owner and one set of tokens; each has its own
   definition, read from its default branch. There is no per-issue or per-branch definition.
 - Only the first round's description becomes the pull request body. The router's reasons are

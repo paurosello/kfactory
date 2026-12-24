@@ -11,8 +11,9 @@ repository owns from then on. The file is optional and every key in it is option
 out takes the default shown below. See [Routing and classes](../../concepts/routing) for what
 the classes mean.
 
-Use path lists only for unconditional rules. For example, set
-`sensitive_paths: ["payments/**"]` when even comments there need a person.
+Use path lists only when every change there needs the `sensitive` class. For example, set
+`sensitive_paths: ["payments/**"]` when even comments there need a person. That holds while the
+install does not list `sensitive` in `merge.autoClasses`.
 The starter's router recognizes dependency changes without a manifest list.
 
 ## Keys and defaults
@@ -33,7 +34,7 @@ low:
 
 | Key | Effect |
 | --- | --- |
-| `protected_paths` | Any change here makes the class `sensitive`, as for `sensitive_paths`. `.kfactory/**` is always added, and only a person merges a change there. These are also the paths the author is told are protected. |
+| `protected_paths` | Any change here makes the class `sensitive`, as for `sensitive_paths`. `.kfactory/**` is always added, and only a person merges a change there into the default branch. These are also the paths the author is told are protected. |
 | `sensitive_paths` | Any change here makes the class `sensitive`. A person merges it unless the operator lists `sensitive` in [`merge.autoClasses`](../../concepts/merging#the-automatic-route). |
 | `dependency_manifests` | One of these modified alone makes a `security-patch` candidate; with anything else, `sensitive`. A `go.mod` and the `go.sum` next to it, both listed and both modified, count as one. The [security patch check](../../concepts/routing#the-security-patch-check) works across ecosystems without this list. |
 | `low.max_files` | Most files a `low` diff may touch. |

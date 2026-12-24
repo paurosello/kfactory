@@ -153,7 +153,7 @@ stepModels:
 > [!WARNING]
 > Treat the Codex Harness as experimental. Verify each step in a disposable repository.
 > Step models, the kagent harness and tooling images for the `kagent` runtime have run on one
-> local cluster; see [Project status](../../status).
+> local cluster.
 
 ## Agent Substrate
 
@@ -231,7 +231,7 @@ stepModels:
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `image.repository` | `""` | The kfactory image, for example `ghcr.io/<owner>/kfactory/runtime`. Both workloads run it. |
+| `image.repository` | `""` | The kfactory image, for example `ghcr.io/<owner>/kfactory/runtime`. Every workload runs it, the optional dashboard included. |
 | `image.tag` | `""` | Empty means the chart's `appVersion`. |
 | `image.pullPolicy` | `IfNotPresent` | Image pull policy. |
 
