@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.0](https://github.com/paurosello/kfactory/compare/v0.8.0...v0.9.0) (2026-12-24)
+
+
+### Features
+
+* create the GitHub Apps from a local page with kfactory setup ([#25](https://github.com/paurosello/kfactory/issues/25)) ([9008fa4](https://github.com/paurosello/kfactory/commit/9008fa41aa1f3dcde397e423ff1bc7e4736813c8))
+* let any risk class merge automatically ([#22](https://github.com/paurosello/kfactory/issues/22)) ([970cc32](https://github.com/paurosello/kfactory/commit/970cc32b8577cf0a2c7ea6bc3f5c933c8611708c))
+* let the spec gate comment under its own GitHub App ([#23](https://github.com/paurosello/kfactory/issues/23)) ([cdc9024](https://github.com/paurosello/kfactory/commit/cdc902472b789261ebce60c70fcd36b65ce6e353))
+
 ## [0.8.0](https://github.com/paurosello/kfactory/compare/v0.7.0...v0.8.0) (2026-12-22)
 
 
