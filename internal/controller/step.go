@@ -127,6 +127,7 @@ type MergeInputs struct {
 //	Rebased       why what was checked may be about another base branch than the pull request's, or ""
 //	ByPerson      why only a person may merge the pull request, or ""
 //	Parent        the plan and the branch of a labelled issue with sub-issues, nil for any other
+//	Unapproved    why the start of the issue is not approved (startApproval), or ""
 //	Sub           a sub-issue's place in its feature, nil for any other issue
 type View struct {
 	Now            float64
@@ -149,6 +150,7 @@ type View struct {
 	FeatureStarted bool
 	Rebased        string
 	ByPerson       string
+	Unapproved     string
 	Parent         *ParentView
 	Sub            *SubView
 }
@@ -252,6 +254,9 @@ func nextStep(v View) Step {
 	}
 	if !slices.Contains(labels, names.Trigger) {
 		return waitAt("", "TriggerRemoved", fmt.Sprintf("no %s label", names.Trigger))
+	}
+	if v.Unapproved != "" {
+		return waitAt("", "NeedsApproval", v.Unapproved)
 	}
 	if pr != nil && v.Sub != nil && !v.Sub.into(pr) && featureBranchRE.MatchString(pr.Base) {
 		// The sub-issue was moved to another parent after its pull request was opened.

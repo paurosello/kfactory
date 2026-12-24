@@ -279,7 +279,7 @@ func observedStatus(s runs.Status, v View, step Step) runs.Status {
 			s.Phase = "Paused"
 		case "InvalidDefinition":
 			s.Phase = "Pending"
-		case "AwaitingReply":
+		case "AwaitingReply", "NeedsApproval":
 			s.Phase = "NeedsInput"
 		case "AgentRunning", "ReviewsPending":
 			s.Phase = "Running"

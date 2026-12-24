@@ -246,6 +246,30 @@ hint: CODEOWNERS still holds the placeholder @OWNER
 	}
 }
 
+// startApproval depends on CODEOWNERS, which the loader does not read.
+func TestHintsStartApproval(t *testing.T) {
+	root := scratch(t)
+	appendTo(t, kf(root, "factory.yaml"), "\nstartApproval: codeowners\n")
+	for _, tc := range []struct{ owners, want string }{
+		{"", "there is no CODEOWNERS file, so no issue starts"},
+		{"* olga@example.com\n", "names no user, so no issue starts"},
+		{"* @olga @example-org/core\n", "names a team (@example-org/core)"},
+	} {
+		if tc.owners != "" {
+			if err := os.WriteFile(filepath.Join(root, "CODEOWNERS"), []byte(tc.owners), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		code, out, _ := run("--hints", root)
+		if code != 0 || !strings.Contains(out, tc.want) || !strings.Contains(out, "start:    approved by codeowners") {
+			t.Errorf("%q: %d\n%s", tc.owners, code, out)
+		}
+		if strings.Contains(out, "is not in protected_paths") { // the fixture protects CODEOWNERS
+			t.Errorf("%q: a protected CODEOWNERS is reported\n%s", tc.owners, out)
+		}
+	}
+}
+
 // TestHintsScratchFolder: hints in a folder that is not a git work tree, with no workflows and
 // no CODEOWNERS; hints never change the exit code.
 func TestHintsScratchFolder(t *testing.T) {

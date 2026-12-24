@@ -694,3 +694,6 @@ func AcceptRoute(floor Classification, proposed string) (Route, error) {
 func InputFields() ([]string, []string) {
 	return append([]string(nil), topKeys...), append([]string(nil), lowKeys...)
 }
+
+// Protects says whether protected_paths covers the path.
+func (p *Policy) Protects(path string) bool { return firstMatch(p.ProtectedPaths, path) != "" }

@@ -47,6 +47,7 @@ type Controller struct {
 	said        map[int]string       // issue number -> last wait reason logged
 
 	defState
+	approvals
 	runs *runPass // observational only, replaced on each full pass
 
 	wake wakeEvent // set by a webhook delivery: the next pass starts now

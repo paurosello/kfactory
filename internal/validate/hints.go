@@ -38,6 +38,9 @@ func writeSummary(out io.Writer, d *definition.Definition) {
 	if d.IssueSpec != "" {
 		fmt.Fprintf(out, "  issues:   %s\n", definition.IssueSpecPath)
 	}
+	if d.StartApproval != "" {
+		fmt.Fprintf(out, "  start:    approved by %s\n", d.StartApproval)
+	}
 	if d.Features != nil {
 		fmt.Fprintf(out, "  features: parallel=%d\n", d.Features.Parallel)
 	}
@@ -313,11 +316,15 @@ func ProjectHints(repo string, d *definition.Definition, jobs map[string]bool, f
 		}
 	}
 	owners := ""
-	for _, f := range []string{"CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS"} {
+	for _, f := range definition.CodeOwnersPaths {
 		if slices.Contains(files, f) {
 			owners = f
 			break
 		}
+	}
+	byOwner := d.StartApproval == definition.StartByCodeOwners
+	if byOwner && owners == "" {
+		out = append(out, "startApproval is codeowners but there is no CODEOWNERS file, so no issue starts")
 	}
 	if owners == "" {
 		out = append(out, "no CODEOWNERS file: nothing but the policy makes a person review the protected paths")
@@ -335,6 +342,19 @@ func ProjectHints(repo string, d *definition.Definition, jobs map[string]bool, f
 		}
 		if !strings.Contains(text, ".kfactory") {
 			out = append(out, fmt.Sprintf("%s does not list /.kfactory/", owners))
+		}
+		if users, teams := definition.CodeOwners(text); byOwner {
+			if len(users) == 0 {
+				out = append(out, fmt.Sprintf("startApproval is codeowners but %s names no user, so no issue starts", owners))
+			}
+			if len(teams) > 0 {
+				out = append(out, fmt.Sprintf("%s names a team (@%s): startApproval counts only the users named there, so members of the team "+
+					"cannot start an issue unless they are listed themselves", owners, strings.Join(teams, ", @")))
+			}
+			if !p.Protects(owners) {
+				out = append(out, fmt.Sprintf("%s decides who starts the factory but is not in protected_paths: add it, so that a person reviews "+
+					"every change to it", owners))
+			}
 		}
 	}
 	security := false

@@ -72,8 +72,8 @@ To tell the author how the repository is built and tested, edit its prompt in
 ## All keys
 
 `version` and `stages` are required; every other key is optional. The values shown for
-`labels`, `checks` and `limits` are what a key takes when you leave it out. `tooling` and `features` are off
-unless you write them, and the starter does not.
+`labels`, `checks` and `limits` are what a key takes when you leave it out. `tooling`, `features` and
+`startApproval` are off unless you write them, and the starter does not.
 
 ```yaml
 version: 1                       # required
@@ -106,6 +106,8 @@ tooling:                         # images with the project's tools, see Tooling 
 
 features:
   parallel: 1                    # sub-issues of one parent built at the same time
+
+startApproval: codeowners        # only a code owner's label starts the factory
 ```
 
 Unknown keys are errors everywhere, so a typo cannot silently fall back to a default.
@@ -230,6 +232,23 @@ Building an issue from its sub-issues needs both this key and the operator's swi
 the Helm values). Without `features` in `factory.yaml` a labelled issue is built on its own; `features: {}`
 turns it on with the default. With more than one at a time, sub-issues that touch the same
 files are more likely to conflict; say in GitHub which one is blocked by which.
+
+## `startApproval`
+
+`startApproval: codeowners` starts the factory on an issue only when a user named in the
+repository's `CODEOWNERS` file applied the trigger label. Use it on a
+[public repository](../../operations/public-repository), where anyone can open an issue. Left out, anyone who can
+apply the label starts the factory.
+
+- The user can be named for any path, and needs write access, as GitHub asks of a code owner. Teams and
+  email addresses do not count: name the users.
+- `CODEOWNERS` is read from the default branch. Without a user in it, no issue starts.
+- The approval is for the issue as it was. When anyone but a code owner then edits the title or body, the
+  issue pauses until a code owner removes the label and applies it again.
+- For a [feature](../../concepts/how-it-works#feature-branches), the label on the parent approves its
+  sub-issues too.
+
+When you turn it on, open issues that someone else labelled pause until a code owner labels them again.
 
 ## `tooling`
 

@@ -8,7 +8,7 @@
 //
 // The files (docs/CONTRACT.md section 13), each complete on its own:
 //
-//	.kfactory/factory.yaml        version, labels, checks, limits, stages, tooling, features
+//	.kfactory/factory.yaml        version, labels, checks, limits, stages, tooling, features, startApproval
 //	.kfactory/policy.yaml         the route policy (optional; policy.Load fills defaults)
 //	.kfactory/issue-spec.md       what an issue must and must not contain (optional Markdown)
 //	.kfactory/roles/<role>.yaml   one file for each role a stage names
@@ -69,14 +69,14 @@ var (
 	shaRE       = regexp.MustCompile(`^[0-9A-Za-z._-]{1,64}$`)
 	sourceKinds = []string{SourceRepository}
 
-	factoryKeys = []string{"version", "labels", "checks", "limits", "stages", "tooling", "features"}
+	factoryKeys = []string{"version", "labels", "checks", "limits", "stages", "tooling", "features", "startApproval"}
 	labelKeys   = []string{"trigger", "needsInfo", "ready", "needsHuman"}
 	checkKeys   = []string{"required"}
 	limitKeys   = []string{"rounds", "checksTimeoutSeconds", "replyWaitSeconds"}
 	roleKeys    = []string{"kind", "description", "model", "security", "prompt"}
-	topKeys     = []string{"version", "source", "labels", "checks", "limits", "stages", "roles", "policy", "tooling", "issueSpec", "features"}
+	topKeys     = []string{"version", "source", "labels", "checks", "limits", "stages", "roles", "policy", "tooling", "issueSpec", "features", "startApproval"}
 	// These are optional in definition.json: a definition without one leaves the key out.
-	optionalTopKeys = []string{"tooling", "issueSpec", "features"}
+	optionalTopKeys = []string{"tooling", "issueSpec", "features", "startApproval"}
 	toolingKeys     = []string{"images"}
 	featureKeys     = []string{"parallel"}
 	// ToolingHarnesses are the kagent runtimes a tooling image can be built on.
@@ -132,7 +132,12 @@ type Definition struct {
 	// Features asks for feature branches, nil when factory.yaml has no features. The install must
 	// allow them too (features.enabled).
 	Features *Features `json:"features,omitempty"`
+	// StartApproval says whose trigger label starts the factory: "" for anyone's, or StartByCodeOwners.
+	StartApproval string `json:"startApproval,omitempty"`
 }
+
+// StartByCodeOwners is the StartApproval that asks for the label of a user named in CODEOWNERS.
+const StartByCodeOwners = "codeowners"
 
 // Features is how the sub-issues of a labelled parent are built, each merged into the parent's
 // branch.
@@ -607,7 +612,7 @@ func factory(raw any, file string) (*Definition, error) {
 	return d, nil
 }
 
-// settings reads labels, checks, limits, tooling and features, shared by factory.yaml and definition.json.
+// settings reads labels, checks, limits, tooling, features and startApproval, shared by factory.yaml and definition.json.
 func (d *Definition) settings(m map[string]any, file string) (err error) {
 	if d.Labels, err = labels(get(m, "labels", map[string]any{}), file); err != nil {
 		return err
@@ -624,9 +629,17 @@ func (d *Definition) settings(m map[string]any, file string) (err error) {
 		}
 	}
 	if f, ok := m["features"]; ok {
-		d.Features, err = features(f, file)
+		if d.Features, err = features(f, file); err != nil {
+			return err
+		}
 	}
-	return err
+	if a, ok := m["startApproval"]; ok {
+		if a != StartByCodeOwners {
+			return errf(file, "startApproval must be %s; leave the key out to let anyone who can apply the label start the factory", StartByCodeOwners)
+		}
+		d.StartApproval = StartByCodeOwners
+	}
+	return nil
 }
 
 func features(raw any, file string) (*Features, error) {
@@ -922,7 +935,7 @@ func Loads(text string) (*Definition, error) {
 	for _, k := range []string{"version", "labels", "checks", "limits"} {
 		fm[k] = raw[k]
 	}
-	for _, k := range []string{"tooling", "features"} {
+	for _, k := range []string{"tooling", "features", "startApproval"} {
 		if v, ok := raw[k]; ok {
 			fm[k] = v
 		}

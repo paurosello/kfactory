@@ -12,7 +12,7 @@ lists what it writes and reads. Label and check names are the definition's; defa
 
 | Label | Key | On | Set by |
 | --- | --- | --- | --- |
-| `kfactory` | `trigger` | issue (of a feature, the parent only) | a person |
+| `kfactory` | `trigger` | issue (of a feature, the parent only) | a person; with [`startApproval`](../../configuration/definition#startapproval), a code owner |
 | `kfactory:needs-info` | `needsInfo` | issue | the gate (removed by the controller when [someone whose answer counts](../../concepts/how-it-works#the-issue-flow-step-by-step) replies, or the issue is edited) |
 | `kfactory:ready` | `ready` | issue | the gate |
 | `kfactory:needs-human` | `needsHuman` | issue | the controller, on a hand-off |

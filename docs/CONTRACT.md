@@ -279,6 +279,19 @@ section 6 and 13). An issue with the `needsHuman` label waits, except that an un
 published decision is completed while the `trigger` label is there. While the definition is invalid,
 no new issue starts. A final `kfactory/decision` ends work on that head.
 
+With `startApproval: codeowners` the `trigger` label counts only while the start is approved; otherwise the
+issue waits (`NeedsApproval`) and starts no further step, except an unfinished delivery. It is approved when:
+
+- the newest `labeled` event of the trigger label is by a user, not an App, whom `CODEOWNERS` at the default
+  branch head names for any path and who has `write` or `admin` permission. The file is the first of
+  `.github/CODEOWNERS`, `CODEOWNERS` and `docs/CODEOWNERS`. Teams and email addresses do not count;
+- nobody else changed the title (`renamed` event) or the body (GraphQL `lastEditedAt`, `editor`) at or after
+  that event.
+
+For a sub-issue of a feature the parent's label counts, and a sub-issue that anyone but a code owner wrote after
+it is not approved. Applying the label again approves the text as it is then. A turn already started
+ends as usual.
+
 1. `gate` stage present, issue open, `trigger` label, no `ready`, no pull request: gate turn
    (once per issue and once per newer comment by a person). With `needsInfo` and a comment by
    a person newer than the gate's last questions or acceptance criteria: gate turn (the
@@ -792,7 +805,7 @@ could otherwise rewrite its own reviewer. `.kfactory/**` is always a protected p
 `policy.yaml` says.
 
 ```
-.kfactory/factory.yaml        version, labels, checks, limits, stages, tooling, features
+.kfactory/factory.yaml        version, labels, checks, limits, stages, tooling, features, startApproval
 .kfactory/policy.yaml         optional route policy
 .kfactory/roles/<role>.yaml   one complete file for each role a stage names
 .kfactory/issue-spec.md       optional issue spec, Markdown for the gate and for people
@@ -849,6 +862,8 @@ tooling:
 # optional: how many sub-issues of one parent are built at the same time
 features:
   parallel: 1
+# optional: only a code owner's trigger label starts the factory
+startApproval: codeowners
 ```
 
 ```yaml
@@ -865,6 +880,9 @@ prompt: |
 16 KiB; an empty file counts as no issue spec. The gate receives it from `get_issue` and asks when an issue
 breaks it. Without the file the gate judges only whether the issue is clear enough to build.
 The spec states rules about issues only; it gives no agent a permission.
+
+**Start approval.** `startApproval` takes only `codeowners` (section 7). Without the key any
+person's trigger label starts the factory.
 
 **Features.** `features.parallel` (1 to 5, default 1) is the repository's part of building an issue
 from its sub-issues. Whether that happens at all is the install's choice (`features.enabled` in the
@@ -952,7 +970,8 @@ The definition, as returned (and as published, in JSON):
                             only when it differs from the default, loads fills it back in)
  "tooling": {"images": {"claude" | "codex" | "kagent": string}},   (only when factory.yaml has tooling)
  "issueSpec": string,                                              (only with an issue spec)
- "features": {"parallel": int}}                                    (only when factory.yaml has features)
+ "features": {"parallel": int},                                    (only when factory.yaml has features)
+ "startApproval": "codeowners"}                                    (only when factory.yaml has startApproval)
 ```
 
 Limits on what is accepted: `rounds` 1 to 10, `checksTimeoutSeconds` 60 to 86400,
