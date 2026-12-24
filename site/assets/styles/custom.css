@@ -359,6 +359,7 @@ code, pre, kbd {font-family: var(--kf-mono)}
   /* KeywordPseudo */ .chroma .kp { color:#79c0ff }
   /* KeywordReserved */ .chroma .kr { color:#ff7b72 }
   /* KeywordType */ .chroma .kt { color:#ff7b72 }
+  /* NameBuiltin */ .chroma .nb { color:#ffa657 }
   /* NameClass */ .chroma .nc { color:#f0883e;font-weight:bold }
   /* NameConstant */ .chroma .no { color:#79c0ff;font-weight:bold }
   /* NameDecorator */ .chroma .nd { color:#d2a8ff;font-weight:bold }
