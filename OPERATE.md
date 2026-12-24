@@ -41,6 +41,9 @@ For local repository changes only, follow [ONBOARD.md](ONBOARD.md).
   and the dedicated namespace procedure below. Argo CD needs
   [Substrate's CA](chart/kfactory-platform/README.md#substrates-ca) in the values.
 
+- If App keys are missing, offer the person `kfactory setup --repo OWNER/REPO --context NAME
+  --namespace NAMESPACE`. It opens a page where they create the Apps. Never read the key Secrets.
+
 ## Add a repository
 
 - Confirm the full owner/name, the definition on the default branch (a repository without

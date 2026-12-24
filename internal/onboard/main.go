@@ -2,6 +2,7 @@
 package onboard
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -17,6 +18,7 @@ import (
 type options struct {
 	agentsMD                            string
 	root, repo, namespace, diff         string
+	context                             string
 	files, expect                       []string
 	issue                               int
 	apply, local, github, cluster, json bool
@@ -50,6 +52,10 @@ func Main(cmd string, args []string, out, errOut io.Writer) int {
 			return 2
 		}
 	}
+	if cmd == "setup" && o.repo != "" && !validRepo(o.repo) {
+		fmt.Fprintln(errOut, "--repo requires OWNER/REPO")
+		return 2
+	}
 	if err := o.run(cmd); err != nil {
 		fmt.Fprintln(errOut, err)
 		return 1
@@ -66,6 +72,8 @@ func (o options) run(cmd string) error {
 		return o.onboard()
 	case "init":
 		return o.init()
+	case "setup":
+		return o.setup()
 	}
 	// A repository without .kfactory/factory.yaml fails here with validate.ErrNoDefinition,
 	// which names kfactory init.
@@ -85,10 +93,15 @@ func (o options) run(cmd string) error {
 }
 
 func (o options) command(name string, args ...string) ([]byte, error) {
+	return o.commandInput(nil, name, args...)
+}
+
+func (o options) commandInput(stdin []byte, name string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	c := exec.CommandContext(ctx, name, args...)
 	c.Dir = o.root
+	c.Stdin = bytes.NewReader(stdin)
 	if name == "gh" {
 		c.Env = append(c.Environ(), "GH_PROMPT_DISABLED=1")
 		if o.repo != "" {
@@ -135,6 +148,9 @@ func (o *options) flags(cmd string, errOut io.Writer) *flag.FlagSet {
 		f.BoolVar(&o.cluster, "cluster", false, "inspect installed resources via kubectl")
 		f.StringVar(&o.namespace, "namespace", "kfactory", "installation namespace")
 		f.BoolVar(&o.apply, "apply", false, "create missing labels on GitHub")
+	case "setup":
+		f.StringVar(&o.context, "context", "", "kubeconfig context (default: current context)")
+		f.StringVar(&o.namespace, "namespace", "kfactory", "installation namespace")
 	case "plan":
 		f.Func("files", "comma-separated paths relative to repository root; repeat for independent scenarios", func(value string) error {
 			o.files = append(o.files, value)

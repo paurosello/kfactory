@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kfactory setup</title>
+<style>
+body { max-width: 44em; margin: 2.5em auto; padding: 0 1em; font: 15px/1.5 system-ui, sans-serif; color: #172326 }
+h1 { font-size: 1.6em; margin: 0 }
+p { margin: .4em 0 }
+ul { list-style: none; padding: 0 }
+li { padding: .7em 1em; border-top: 1px solid #dde4e7 }
+.next { border: 2px solid #00745c; border-radius: 8px }
+.state { float: right }
+.quiet { color: #5e6b76 }
+.done { color: #00745c }
+.problem { color: #b42a3c }
+pre { background: #f0f3f5; padding: .7em; border-radius: 6px; overflow-x: auto }
+button, .button { display: inline-block; font: inherit; padding: .5em 1em; border: 0; border-radius: 6px; background: #00745c; color: #fff; text-decoration: none; cursor: pointer }
+a { color: #00745c }
+</style>
+</head>
+<body>
+<h1>Set up kfactory</h1>
+<p class="quiet">{{.Repo}}, namespace {{.Namespace}}, cluster {{.Context}}. <a href="/">Check again</a></p>
+<ul>
+{{- range .Steps}}
+<li{{if .Next}} class="next"{{end}}>
+<strong>{{.Name}}</strong> {{with .Detail}}<span class="quiet">{{.}}</span>{{end}}
+{{if .Done}}<span class="state done">✓ Done</span>{{else if .Next}}<strong class="state done">Next</strong>{{else}}<span class="state quiet">To do</span>{{end}}
+{{- if .Next}}
+{{with .Problem}}<p class="problem">{{.}}</p>{{end}}
+{{with .Help}}<p>{{.}}</p>{{end}}
+{{with .Command}}<pre>{{.}}</pre>{{end}}
+{{if .Form}}<form method="post" action="{{.Form}}"><input type="hidden" name="manifest" value="{{.Fields}}"><button>{{.Label}}</button></form>
+{{else if .Link}}<a class="button" href="{{.Link}}" target="_blank" rel="noopener">{{.Label}}</a>{{end}}
+{{- end}}
+</li>
+{{- end}}
+</ul>
+</body>
+</html>

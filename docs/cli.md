@@ -73,6 +73,32 @@ sensitive files or dependencies.
 The repository owns the files from then on: edit them like any other source, and expect no
 newer kfactory release to change them. See [the definition](../../configuration/definition).
 
+## setup
+
+```
+kfactory setup [--repo OWNER/REPO] [--context NAME] [--namespace NS] [root]
+```
+
+Opens a page on this computer that lists each part of an installation and shows the next action.
+It creates the GitHub Apps (gate, author, reviewer and merger): for each, GitHub opens with the name
+and permissions filled in, you confirm, and you install the App on the repository.
+
+The command uses your own `gh` and `kubectl`. It needs an existing namespace and permission to
+create and read Secrets there. In an organization, you must be allowed to create GitHub Apps.
+
+- Each private key goes straight into the Secret `kfactory-<app>-app-key`. It is not printed,
+  written to disk or shown on the page. An existing Secret is never replaced.
+- If the cluster cannot store a key, keep the command running, fix the problem and check again.
+  GitHub hands over each key only once.
+- The App's ID and slug are annotations on the Secret. To check that an App is installed, the
+  command reads its key back. For a Secret made by hand it skips that check.
+- For the model key, the definition and the chart, the page shows the commands to run. It ends with
+  the `github` part of your Helm values.
+
+`--repo` defaults to the checkout's repository, `--context` to the current kubeconfig context and
+`--namespace` to `kfactory`. The page listens on `127.0.0.1`. Everything is read again on each load, so you
+can stop with Ctrl+C and continue later. Run it on the computer where your browser is.
+
 ## config resolve
 
 ```

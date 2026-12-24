@@ -41,6 +41,7 @@ func commands() []command {
 		{"llm", "[topic] [--json]", "explore embedded documentation and commands offline", nil, func(a []string) int { return guide(a, os.Stdout, os.Stderr) }},
 	}
 	for _, c := range []command{
+		{Name: "setup", Summary: "open a local page that creates the GitHub Apps and shows what is left"},
 		{Name: "init", Summary: "write a local repository definition"},
 		{Name: "doctor", Summary: "inspect repository and installation readiness"},
 		{Name: "plan", Summary: "simulate routing or inspect an issue and its checks"},
