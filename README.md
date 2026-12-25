@@ -121,6 +121,7 @@ running untrusted tasks.
 | --- | --- |
 | Use an existing installation | [Set up a repository](#set-up-a-repository) and [run your first issue](#run-your-first-issue) |
 | Operate the platform | [Install on Kubernetes](#install-on-kubernetes) |
+| See it work on real issues | [Examples](https://paurosello.github.io/kfactory/docs/examples/) |
 
 ## Set up a repository
 
